@@ -46,6 +46,15 @@ export async function fetchRazorpayPayment(razorpayPaymentId: string) {
   return razorpay.payments.fetch(razorpayPaymentId);
 }
 
+export async function captureRazorpayPayment(
+  razorpayPaymentId: string,
+  amountPaise: number,
+  currency: string
+) {
+  const razorpay = getClient();
+  return razorpay.payments.capture(razorpayPaymentId, amountPaise, currency);
+}
+
 export async function fetchRazorpayOrderPayments(razorpayOrderId: string) {
   const razorpay = getClient();
   return razorpay.orders.fetchPayments(razorpayOrderId);

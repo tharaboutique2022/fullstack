@@ -13,6 +13,7 @@ import {
   formatRazorpayError,
   verifyRazorpaySignature,
 } from './razorpay.service';
+import { ensurePaymentCaptured, findCapturedPayment } from './payment.capture';
 import type { VerifyPaymentInput } from './payment.validation';
 
 async function loadPayableOrder(userId: string, orderId: string) {
@@ -174,7 +175,7 @@ export async function verifyOrderPayment(userId: string, input: VerifyPaymentInp
     throw AppError.badRequest('Payment amount mismatch');
   }
 
-  if (payment.status !== 'captured' && payment.status !== 'authorized') {
+  if (!(await ensurePaymentCaptured(payment))) {
     await markOrderPaymentFailed(orderId, input.razorpayOrderId);
     throw AppError.badRequest('Payment was not completed');
   }
@@ -212,12 +213,7 @@ export async function syncOrderPayment(userId: string, orderId: string) {
 
   const paymentsResponse = await fetchRazorpayOrderPayments(order.paymentTxnId);
   const expectedAmount = toAmountPaise(order.totalAmount);
-  const captured = (paymentsResponse.items ?? []).find(
-    (payment) =>
-      (payment.status === 'captured' || payment.status === 'authorized') &&
-      Number(payment.amount) === expectedAmount &&
-      payment.currency === 'INR'
-  );
+  const captured = await findCapturedPayment(paymentsResponse.items ?? [], expectedAmount);
 
   if (!captured) {
     return serializeOrder(order);
@@ -369,7 +365,7 @@ export async function verifyBookingPayment(
   if (
     Number(payment.amount) !== toAmountPaise(booking.totalAmount) ||
     payment.currency !== 'INR' ||
-    (payment.status !== 'captured' && payment.status !== 'authorized')
+    !(await ensurePaymentCaptured(payment))
   ) {
     throw AppError.badRequest('Payment was not completed');
   }
@@ -400,12 +396,7 @@ export async function syncBookingPayment(userId: string, bookingId: string) {
 
   const paymentsResponse = await fetchRazorpayOrderPayments(booking.paymentTxnId);
   const expectedAmount = toAmountPaise(booking.totalAmount);
-  const captured = (paymentsResponse.items ?? []).find(
-    (payment) =>
-      (payment.status === 'captured' || payment.status === 'authorized') &&
-      Number(payment.amount) === expectedAmount &&
-      payment.currency === 'INR'
-  );
+  const captured = await findCapturedPayment(paymentsResponse.items ?? [], expectedAmount);
 
   if (!captured) return serializeBooking(booking);
 

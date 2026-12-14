@@ -1,5 +1,45 @@
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
+const DEFAULT_API_PORT = process.env.EXPO_PUBLIC_API_PORT ?? '4000';
+
+/**
+ * Host of the machine running the Expo dev server, as seen by this device
+ * (e.g. "192.168.1.20" from hostUri "192.168.1.20:8081"). The backend runs on
+ * the same machine, so this is the IP the app should call.
+ */
+function getDevServerHost(): string | null {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    return window.location.hostname || null;
+  }
+
+  const hostUri = Constants.expoConfig?.hostUri ?? Constants.expoGoConfig?.debuggerHost;
+
+  if (!hostUri) {
+    return null;
+  }
+
+  const host = hostUri.split(':')[0];
+  return host || null;
+}
+
+/**
+ * EXPO_PUBLIC_API_BASE_URL set to a URL → used as-is (e.g. the Render backend).
+ * Unset or "auto" → http://<dev-server IP>:<EXPO_PUBLIC_API_PORT|4000>.
+ */
+function resolveApiBaseUrl(): string {
+  const configured = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
+
+  if (configured && configured.toLowerCase() !== 'auto') {
+    return configured;
+  }
+
+  const host = getDevServerHost();
+  return `http://${host ?? 'localhost'}:${DEFAULT_API_PORT}`;
+}
+
 export const env = {
-  apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:4000',
+  apiBaseUrl: resolveApiBaseUrl(),
   debugApi: process.env.EXPO_PUBLIC_DEBUG_API !== 'false',
   supportPhone: process.env.EXPO_PUBLIC_SUPPORT_PHONE ?? '+919876543210',
   supportEmail: process.env.EXPO_PUBLIC_SUPPORT_EMAIL ?? 'support@tharaboutique.com',

@@ -16,6 +16,8 @@ import { useServiceProvider } from '@/hooks/useCatalog';
 import { useInitiateBookingPayment } from '@/hooks/usePayments';
 import {
   canCancelBooking,
+  CANCELLATION_NOTICE_HOURS,
+  isInsideCancellationWindow,
   canRescheduleBooking,
   canRetryBookingPayment,
   formatBookingSchedule,
@@ -87,7 +89,12 @@ export function BookingDetailScreen() {
       await cancelBooking.mutateAsync({ id: booking.id, reason: cancelReason.trim() });
       setShowCancelModal(false);
       setCancelReason('');
-      Alert.alert('Booking cancelled', 'Your appointment has been cancelled.');
+      Alert.alert(
+        'Booking cancelled',
+        booking?.paymentStatus === 'paid'
+          ? 'Your appointment has been cancelled and your payment will be refunded in full.'
+          : 'Your appointment has been cancelled.'
+      );
     } catch (error) {
       setCancelError(getErrorMessage(error));
     }
@@ -245,6 +252,12 @@ export function BookingDetailScreen() {
                   <Text style={styles.cancelText}>Cancel booking</Text>
                 </Pressable>
               ) : null}
+              {isInsideCancellationWindow(booking) ? (
+                <Text style={styles.cancelNote}>
+                  Bookings can be cancelled in the app up to {CANCELLATION_NOTICE_HOURS} hours before the
+                  appointment. Please contact support to cancel this one.
+                </Text>
+              ) : null}
             </ScrollView>
           ) : null}
         </QueryState>
@@ -315,4 +328,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cancelText: { color: colors.danger, fontWeight: '600' },
+  cancelNote: { fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: 8 },
 });

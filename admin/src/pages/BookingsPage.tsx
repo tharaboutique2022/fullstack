@@ -68,10 +68,9 @@ export function BookingsPage() {
 
   async function handleStatusUpdate() {
     if (!selectedBooking) return;
-    await statusMutation.mutateAsync({ id: selectedBooking.id, status: nextStatus });
-    setSelectedBooking((current) =>
-      current ? { ...current, status: nextStatus } : null
-    );
+    const updated = await statusMutation.mutateAsync({ id: selectedBooking.id, status: nextStatus });
+    // The response carries the refund result, so a failed refund shows up immediately.
+    setSelectedBooking((current) => (current ? { ...current, ...updated, user: current.user } : null));
   }
 
   async function handlePaymentUpdate() {
@@ -321,6 +320,16 @@ export function BookingsPage() {
                     </option>
                   ))}
                 </select>
+                {selectedBooking.refundedAt ? (
+                  <div className="muted">
+                    Refunded ₹{selectedBooking.refundAmount} ({selectedBooking.refundId})
+                  </div>
+                ) : null}
+                {selectedBooking.refundError ? (
+                  <div className="form-error">
+                    Refund failed: {selectedBooking.refundError}. Refund manually in the Razorpay dashboard.
+                  </div>
+                ) : null}
               </div>
               <div>
                 <div className="muted">Final amount (₹)</div>

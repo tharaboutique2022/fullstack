@@ -15,6 +15,10 @@ type BookingRow = {
   paymentTxnId: string | null;
   paymentRef: string | null;
   paidAt: Date | null;
+  refundId: string | null;
+  refundedAt: Date | null;
+  refundError: string | null;
+  refundAmount: { toString(): string } | null;
   status: Booking['status'];
   contactPhone: string | null;
   alternatePhone: string | null;
@@ -86,6 +90,10 @@ export function serializeBooking(
     paymentTxnId: booking.paymentTxnId,
     paymentRef: booking.paymentRef,
     paidAt: booking.paidAt?.toISOString() ?? null,
+    refundId: booking.refundId,
+    refundedAt: booking.refundedAt?.toISOString() ?? null,
+    refundError: booking.refundError,
+    refundAmount: booking.refundAmount?.toString() ?? null,
     status: booking.status,
     contactPhone: booking.contactPhone,
     alternatePhone: booking.alternatePhone,

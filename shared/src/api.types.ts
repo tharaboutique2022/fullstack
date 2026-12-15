@@ -298,6 +298,10 @@ export interface Booking {
   paymentTxnId: string | null;
   paymentRef: string | null;
   paidAt: string | null;
+  refundId: string | null;
+  refundedAt: string | null;
+  refundError: string | null;
+  refundAmount: string | null;
   status: BookingStatus;
   contactPhone: string | null;
   alternatePhone: string | null;

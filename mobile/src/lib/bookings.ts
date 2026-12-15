@@ -1,4 +1,4 @@
-import { todayDateOnly } from '@ecomm/shared';
+import { BOOKING_FULL_REFUND_HOURS, isFullRefundWindow } from '@ecomm/shared';
 import type { Booking } from '@ecomm/shared/api.types';
 
 export function formatBookingSchedule(bookingDate: string, bookingTime: string): string {
@@ -26,8 +26,18 @@ export function canCancelBooking(booking: Booking): boolean {
   if (booking.status !== 'pending' && booking.status !== 'confirmed') {
     return false;
   }
-  return booking.bookingDate > todayDateOnly();
+  return isFullRefundWindow(booking.bookingDate, booking.bookingTime);
 }
+
+/** Active booking that is inside the notice window: the app no longer lets the customer cancel. */
+export function isInsideCancellationWindow(booking: Booking): boolean {
+  return (
+    (booking.status === 'pending' || booking.status === 'confirmed') &&
+    !isFullRefundWindow(booking.bookingDate, booking.bookingTime)
+  );
+}
+
+export const CANCELLATION_NOTICE_HOURS = BOOKING_FULL_REFUND_HOURS;
 
 export function canRescheduleBooking(booking: Booking): boolean {
   return booking.status === 'pending' || booking.status === 'confirmed';

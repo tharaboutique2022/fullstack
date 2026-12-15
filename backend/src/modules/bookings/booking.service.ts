@@ -1,5 +1,5 @@
 import { AppError } from '../../errors/AppError';
-import { dateOnlyToUtcDate, isDateOnlyString, todayDateOnly, toDateOnlyString } from '@ecomm/shared';
+import { dateOnlyToUtcDate, isDateOnlyString } from '@ecomm/shared';
 import { prisma } from '../../config/prisma';
 import type {
   CancelBookingInput,
@@ -11,6 +11,37 @@ import type {
 import { serializeBooking } from './booking.serializer';
 import { generateBookingNumber } from '../../utils/bookingNumber';
 import { notifyBookingUpdate } from '../../services/notification.service';
+import { refundPayment } from '../payments/razorpay.service';
+import { BOOKING_FULL_REFUND_HOURS, hoursUntilAppointment } from './booking.time';
+
+type BookingRefundTarget = {
+  id: string;
+  bookingNumber: string;
+  paymentRef: string | null;
+  refundId: string | null;
+  totalAmount: { toString(): string };
+};
+
+/** Full refund of a paid booking. Failure is recorded on the booking (refundError), never thrown. */
+async function refundPaidBooking(booking: BookingRefundTarget) {
+  return refundPayment(
+    {
+      id: booking.id,
+      kind: 'booking',
+      number: booking.bookingNumber,
+      paymentRef: booking.paymentRef,
+      refundId: booking.refundId,
+    },
+    Number(booking.totalAmount.toString())
+  );
+}
+
+function cancellationMessage(bookingNumber: string, paid: boolean, refunded: boolean) {
+  if (!paid) return `Your booking ${bookingNumber} was cancelled.`;
+  return refunded
+    ? `Your booking ${bookingNumber} was cancelled and your payment is being refunded in full.`
+    : `Your booking ${bookingNumber} was cancelled. We could not start your refund automatically; our team will process it shortly.`;
+}
 
 const bookingAdminInclude = {
   provider: true,
@@ -155,17 +186,50 @@ export async function getAdminBookingById(bookingId: string) {
 }
 
 export async function updateBookingStatus(bookingId: string, input: UpdateBookingStatusInput) {
-  const existing = await prisma.booking.findUnique({ where: { id: bookingId } });
+  const existing = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: { user: { select: { id: true, email: true } } },
+  });
   if (!existing) {
     throw AppError.notFound('Booking not found');
   }
 
-  const booking = await prisma.booking.update({
+  if (input.status !== 'cancelled') {
+    const booking = await prisma.booking.update({
+      where: { id: bookingId },
+      data: { status: input.status },
+      include: bookingAdminInclude,
+    });
+    return serializeBooking(booking, { includeUser: true });
+  }
+
+  // Admin cancel: exactly once, always a full refund of a paid booking, whatever the notice.
+  const { count } = await prisma.booking.updateMany({
+    where: { id: bookingId, status: { in: ['pending', 'confirmed'] } },
+    data: { status: 'cancelled', cancelReason: 'Cancelled by admin' },
+  });
+  if (count !== 1) {
+    throw AppError.badRequest(`Booking is already ${existing.status} and cannot be cancelled`);
+  }
+
+  let refunded = false;
+  if (existing.paymentStatus === 'paid') {
+    refunded = await refundPaidBooking(existing);
+  }
+
+  void notifyBookingUpdate(
+    existing.user.id,
+    existing.user.email,
+    existing.bookingNumber,
+    `Booking ${existing.bookingNumber} cancelled`,
+    cancellationMessage(existing.bookingNumber, existing.paymentStatus === 'paid', refunded),
+    existing.id
+  );
+
+  const booking = await prisma.booking.findUniqueOrThrow({
     where: { id: bookingId },
-    data: { status: input.status },
     include: bookingAdminInclude,
   });
-
   return serializeBooking(booking, { includeUser: true });
 }
 
@@ -211,14 +275,6 @@ export async function getBookingById(userId: string, bookingId: string) {
 
 const USER_CANCELLABLE_BOOKING_STATUSES = new Set(['pending', 'confirmed']);
 
-function bookingDateToDateOnly(date: Date): string {
-  return toDateOnlyString({
-    year: date.getUTCFullYear(),
-    month: date.getUTCMonth() + 1,
-    day: date.getUTCDate(),
-  });
-}
-
 export async function cancelBookingByUser(
   userId: string,
   bookingId: string,
@@ -226,6 +282,7 @@ export async function cancelBookingByUser(
 ) {
   const booking = await prisma.booking.findFirst({
     where: { id: bookingId, userId },
+    include: { user: { select: { email: true } } },
   });
 
   if (!booking) {
@@ -236,20 +293,38 @@ export async function cancelBookingByUser(
     throw AppError.badRequest('This booking can no longer be cancelled');
   }
 
-  const appointmentDate = bookingDateToDateOnly(booking.bookingDate);
-  if (appointmentDate <= todayDateOnly()) {
-    throw AppError.badRequest('Bookings on or before today cannot be cancelled from the app');
+  if (hoursUntilAppointment(booking.bookingDate, booking.bookingTime) < BOOKING_FULL_REFUND_HOURS) {
+    throw AppError.badRequest(
+      `Bookings can only be cancelled in the app at least ${BOOKING_FULL_REFUND_HOURS} hours before the appointment. Please contact support.`
+    );
   }
 
-  const updated = await prisma.booking.update({
+  const { count } = await prisma.booking.updateMany({
+    where: { id: bookingId, userId, status: { in: ['pending', 'confirmed'] } },
+    data: { status: 'cancelled', cancelReason: input.reason },
+  });
+  if (count !== 1) {
+    throw AppError.badRequest('This booking can no longer be cancelled');
+  }
+
+  let refunded = false;
+  if (booking.paymentStatus === 'paid') {
+    refunded = await refundPaidBooking(booking);
+  }
+
+  void notifyBookingUpdate(
+    userId,
+    booking.user.email,
+    booking.bookingNumber,
+    `Booking ${booking.bookingNumber} cancelled`,
+    cancellationMessage(booking.bookingNumber, booking.paymentStatus === 'paid', refunded),
+    booking.id
+  );
+
+  const updated = await prisma.booking.findUniqueOrThrow({
     where: { id: bookingId },
-    data: {
-      status: 'cancelled',
-      cancelReason: input.reason,
-    },
     include: bookingInclude,
   });
-
   return serializeBooking(updated);
 }
 

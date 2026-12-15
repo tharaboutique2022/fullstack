@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Backend API for E-Commerce & Beauty Service Booking Application",
   "main": "dist/server.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build:shared": "npm run build --workspace=@ecomm/shared",
     "dev": "tsx watch src/server.ts",

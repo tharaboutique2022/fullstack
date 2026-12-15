@@ -1,0 +1,24 @@
+# Keep the build context small and keep secrets out of image layers.
+.git
+.github
+.githooks
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+coverage
+docs
+*.docx
+.claude
+.expo
+.vscode
+
+# Only the manifests of the frontends are needed (npm validates workspaces against the lockfile).
+admin/*
+!admin/package.json
+mobile/*
+!mobile/package.json
+
+backend/tests

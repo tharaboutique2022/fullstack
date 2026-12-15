@@ -11,12 +11,13 @@ Rules: after each task run `npm run build` (backend), `npx tsc --noEmit` (admin,
 - 2.4 Auth hardening (migration `20261216100000_refresh_tokens`: `refresh_tokens` table, `users.token_version`; shared client refresh coalescing; admin and mobile updated; removed prefilled default credentials from the admin login page; no new dependencies, `expo-secure-store` was already installed)
 - 2.5 CORS 403 envelope, strict CSP + Permissions-Policy, body limits per route group, request id on every response and log line, no internals in production errors
 - 2.6 Graceful shutdown (`src/lifecycle.ts`), `/ready`, process error handlers, keep-alive tuning
+- 2.7 Dockerfile (multi-stage, non-root, tini), `.dockerignore`, compose (fixed volume path, healthchecks, `stack` profile, `migrate` step), `engines` Node >=20, `docs/DEPLOYMENT.md`. **Not built locally: Docker is not installed here.**
 
 ## In progress
-- 2.7 Docker and compose
+- 2.9 Indexes, pool size, backups
 
 ## Next
-2.9, 2.8, 2.10, 2.11, 2.12, 2.13, 2.14
+2.8, 2.10, 2.11, 2.12, 2.13, 2.14
 
 ## Blockers
 None.
@@ -30,3 +31,6 @@ None.
 1. **Rotate** everything that was ever in a committed `.env.example`: the Postgres password (also the old seed admin password; they were the same value), JWT secret, SMTP password, Razorpay test keys and webhook secret. Do it even though the repo is private.
 2. Optional but recommended before the repo is ever shared: purge history with `git filter-repo --replace-text` (or recreate the repo) and force-push; everyone re-clones afterwards.
 3. Install gitleaks locally and enable the hook once per clone: `git config core.hooksPath .githooks`.
+4. **Restart the dev servers** after pulling Phase 2 (Prisma client was regenerated; `prisma generate` may have hit EPERM while `npm run dev:backend` was running) and run `npm run prisma:generate --workspace=backend` once after stopping it. Set `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `backend/.env` before the next seed; set `JWT_EXPIRES_IN="30m"` in your own `.env`.
+5. **Docker** (2.7): install Docker Desktop and run the first `docker build -f backend/Dockerfile -t thara-api .`; back up local Postgres data before the compose volume path change (see `docs/DEPLOYMENT.md`).
+6. **Render** (2.7/2.8): create staging and production services, environment variables, pre-deploy migration command and Razorpay webhooks as listed in `docs/DEPLOYMENT.md` section 3.

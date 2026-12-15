@@ -1,3 +1,12 @@
+# Local development database (default) and a full local stack (profile "stack").
+#
+#   docker compose up -d postgres                 # database only; run the API with `npm run dev:backend`
+#   docker compose --profile stack up --build     # database + API container
+#
+# Passwords below are local-only defaults. Override them with a root .env file (not committed):
+#   POSTGRES_PASSWORD=...   JWT_SECRET=...
+# Never reuse these values in staging or production; each environment has its own database.
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -5,12 +14,66 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ecomm_beauty_dev
     ports:
-      - "5432:5432"
+      # Bound to localhost only, so the database is not reachable from the LAN.
+      - "127.0.0.1:5432:5432"
     volumes:
-      - postgres_data:/data
+      # Postgres keeps its data in /var/lib/postgresql/data. (The old mount was `/data`, which Postgres never
+      # writes to, so data lived in an anonymous volume and was lost when the container was recreated.)
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ecomm_beauty_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  backend:
+    profiles: ["stack"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: ecomm-beauty-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+    environment:
+      # NODE_ENV=development keeps local conveniences (open CORS, dev OTP) and lenient env validation.
+      NODE_ENV: development
+      APP_ENV: development
+      PORT: "4000"
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/ecomm_beauty_dev
+      JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me}
+      PAYMENT_MODE: test
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # One-off release step. Migrations are never run when the API starts:
+  #   docker compose --profile stack run --rm migrate
+  migrate:
+    profiles: ["stack"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/ecomm_beauty_dev
+    working_dir: /app/backend
+    command: ["npx", "prisma", "migrate", "deploy"]
 
 volumes:
   postgres_data:

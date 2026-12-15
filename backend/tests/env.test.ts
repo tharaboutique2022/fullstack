@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import { describeEnv, EnvValidationError, loadEnv } from '../src/config/env.schema';
+import { resolveSeedAdmin } from '../src/config/seedAdmin';
+
+const strongSecret = 'k3Jx9vQ2mT7pL0aZ5nB8cD1eF4gH6iJ9wX2yU5rV8tS';
+const prod = (over: Record<string, string | undefined> = {}) => ({
+  NODE_ENV: 'production',
+  DATABASE_URL: 'postgresql://u:p@db.internal:5432/app',
+  JWT_SECRET: strongSecret,
+  CORS_ORIGIN: 'https://admin.example-shop.in',
+  APP_PUBLIC_URL: 'https://api.example-shop.in',
+  PAYMENT_MODE: 'live',
+  RAZORPAY_KEY_ID: 'rzp_live_abc123',
+  RAZORPAY_KEY_SECRET: 'rzp-key-secret-value',
+  RAZORPAY_WEBHOOK_SECRET: 'whsec-value-123456',
+  SMTP_HOST: 'smtp.mail.test',
+  SMTP_USER: 'mailer',
+  SMTP_PASS: 'mailer-pass',
+  ...over,
+});
+const problemsOf = (source: Record<string, string | undefined>) => {
+  try {
+    loadEnv(source);
+  } catch (error) {
+    expect(error).toBeInstanceOf(EnvValidationError);
+    return (error as EnvValidationError).problems.join('\n');
+  }
+  return '';
+};
+
+describe('loadEnv (production)', () => {
+  it('accepts a complete, strong configuration', () => {
+    const env = loadEnv(prod());
+    expect(env.isProduction).toBe(true);
+    expect(env.trustProxy).toBe(1);
+    expect(env.paymentMode).toBe('live');
+    expect(env.corsOrigins).toEqual(['https://admin.example-shop.in']);
+  });
+
+  it.each([
+    ['a short JWT secret', { JWT_SECRET: 'short-but-random-1A' }, /JWT_SECRET must be at least 32/],
+    ['a placeholder JWT secret', { JWT_SECRET: 'change-this-to-a-long-random-secret-please-ok' }, /placeholder/],
+    ['missing CORS_ORIGIN', { CORS_ORIGIN: undefined }, /CORS_ORIGIN is required/],
+    ['localhost CORS_ORIGIN', { CORS_ORIGIN: 'http://localhost:5173' }, /CORS_ORIGIN must be a public/],
+    ['a plain http CORS origin', { CORS_ORIGIN: 'http://admin.example-shop.in' }, /CORS_ORIGIN must use https/],
+    ['a private-IP APP_PUBLIC_URL', { APP_PUBLIC_URL: 'https://192.168.1.5:4000' }, /APP_PUBLIC_URL must be a public/],
+    ['missing APP_PUBLIC_URL', { APP_PUBLIC_URL: undefined }, /APP_PUBLIC_URL is required/],
+    ['an http APP_PUBLIC_URL', { APP_PUBLIC_URL: 'http://api.example-shop.in' }, /APP_PUBLIC_URL must use https/],
+    ['missing Razorpay key id', { RAZORPAY_KEY_ID: undefined }, /RAZORPAY_KEY_ID is required/],
+    ['missing Razorpay secret', { RAZORPAY_KEY_SECRET: '' }, /RAZORPAY_KEY_SECRET is required/],
+    ['missing webhook secret', { RAZORPAY_WEBHOOK_SECRET: undefined }, /RAZORPAY_WEBHOOK_SECRET is required/],
+    ['a test key in live mode', { RAZORPAY_KEY_ID: 'rzp_test_abc' }, /PAYMENT_MODE=live but RAZORPAY_KEY_ID is a test key/],
+    ['a live key in test mode', { PAYMENT_MODE: 'test' }, /LIVE key/],
+    ['missing SMTP host', { SMTP_HOST: undefined }, /SMTP_HOST is required/],
+    ['missing SMTP password', { SMTP_PASS: undefined }, /SMTP_PASS is required/],
+  ])('refuses %s', (_name, over, pattern) => {
+    expect(problemsOf(prod(over as Record<string, string | undefined>))).toMatch(pattern);
+  });
+
+  it('lists every problem at once, and never echoes secret values', () => {
+    const text = problemsOf(prod({ JWT_SECRET: 'weak', CORS_ORIGIN: undefined, SMTP_HOST: undefined, RAZORPAY_KEY_SECRET: 'super-secret-do-not-leak' }));
+    expect(text).toMatch(/JWT_SECRET/);
+    expect(text).toMatch(/CORS_ORIGIN/);
+    expect(text).toMatch(/SMTP_HOST/);
+    expect(text).not.toContain('weak');
+    expect(text).not.toContain('super-secret-do-not-leak');
+  });
+
+  it('honours TRUST_PROXY and APP_ENV', () => {
+    const env = loadEnv(prod({ TRUST_PROXY: '2', APP_ENV: 'staging' }));
+    expect(env.trustProxy).toBe(2);
+    expect(env.appEnv).toBe('staging');
+  });
+});
+
+describe('loadEnv (development / test)', () => {
+  const dev = { NODE_ENV: 'development', DATABASE_URL: 'postgresql://u:p@localhost:5432/x', JWT_SECRET: 'dev-secret' };
+
+  it('stays convenient: defaults, empty Razorpay and SMTP are fine', () => {
+    const env = loadEnv(dev);
+    expect(env.isProduction).toBe(false);
+    expect(env.trustProxy).toBe(0);
+    expect(env.paymentMode).toBe('test');
+    expect(env.jwtExpiresIn).toBe('30m');
+    expect(env.corsOrigins).toEqual(['http://localhost:5173']);
+    expect(env.razorpay.keyId).toBe('');
+  });
+
+  it('still requires DATABASE_URL and JWT_SECRET, and rejects a bad NODE_ENV', () => {
+    expect(problemsOf({ NODE_ENV: 'development' })).toMatch(/DATABASE_URL/);
+    expect(problemsOf({ ...dev, JWT_SECRET: '' })).toMatch(/JWT_SECRET/);
+    expect(problemsOf({ ...dev, NODE_ENV: 'prod' })).toMatch(/NODE_ENV/);
+  });
+
+  it('rejects a mode/key mismatch even in development', () => {
+    expect(problemsOf({ ...dev, PAYMENT_MODE: 'live', RAZORPAY_KEY_ID: 'rzp_test_x' })).toMatch(/test key/);
+  });
+
+  it('has no default admin credentials', () => {
+    expect(loadEnv(dev)).not.toHaveProperty('admin');
+  });
+});
+
+describe('describeEnv', () => {
+  it('summarises config without any secret value', () => {
+    const summary = JSON.stringify(describeEnv(loadEnv(prod())));
+    expect(summary).toContain('"webhookConfigured":true');
+    expect(summary).toContain('https://admin.example-shop.in');
+    for (const secret of [strongSecret, 'rzp-key-secret-value', 'whsec-value-123456', 'mailer-pass', 'postgresql://']) {
+      expect(summary).not.toContain(secret);
+    }
+  });
+});
+
+describe('resolveSeedAdmin', () => {
+  it('has no defaults', () => {
+    expect(() => resolveSeedAdmin({})).toThrow(/ADMIN_EMAIL is required[\s\S]*ADMIN_PASSWORD is required/);
+  });
+
+  it('needs 12+ characters in production and a real address', () => {
+    expect(() => resolveSeedAdmin({ NODE_ENV: 'production', ADMIN_EMAIL: 'owner@shop.in', ADMIN_PASSWORD: 'short-pass1' })).toThrow(/at least 12/);
+    expect(() => resolveSeedAdmin({ NODE_ENV: 'production', ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'long-enough-password' })).toThrow(/real address/);
+    expect(resolveSeedAdmin({ NODE_ENV: 'production', ADMIN_EMAIL: 'Owner@Shop.in', ADMIN_PASSWORD: 'long-enough-password' })).toEqual({
+      email: 'owner@shop.in',
+      password: 'long-enough-password',
+      name: 'Admin',
+    });
+  });
+
+  it('allows 8+ characters outside production', () => {
+    expect(resolveSeedAdmin({ ADMIN_EMAIL: 'dev@shop.in', ADMIN_PASSWORD: 'devpass88' }).email).toBe('dev@shop.in');
+    expect(() => resolveSeedAdmin({ ADMIN_EMAIL: 'dev@shop.in', ADMIN_PASSWORD: 'short' })).toThrow(/at least 8/);
+  });
+
+  it('never includes the password in an error message', () => {
+    try {
+      resolveSeedAdmin({ NODE_ENV: 'production', ADMIN_EMAIL: 'owner@shop.in', ADMIN_PASSWORD: 'tooshort1' });
+    } catch (error) {
+      expect(String(error)).not.toContain('tooshort1');
+    }
+  });
+});

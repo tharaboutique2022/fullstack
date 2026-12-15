@@ -1,6 +1,6 @@
 import { networkInterfaces } from 'os';
 import app from './app';
-import { env } from './config/env';
+import { describeEnv, env } from './config/env';
 import { prisma } from './config/prisma';
 import { startOrderExpiryJob } from './services/orderExpiry.service';
 
@@ -20,6 +20,7 @@ function getLanAddresses(): string[] {
 
 async function startServer(): Promise<void> {
   try {
+    console.log('Starting with config:', JSON.stringify(describeEnv(env)));
     await prisma.$connect();
     console.log('Connected to PostgreSQL');
 

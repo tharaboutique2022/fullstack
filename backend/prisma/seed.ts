@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import bcrypt from 'bcrypt';
 import { PrismaClient } from '@prisma/client';
+import { resolveSeedAdmin } from '../src/config/seedAdmin';
 
 dotenv.config();
 
@@ -404,9 +405,8 @@ async function repairShopTiles() {
 }
 
 async function main(): Promise<void> {
-  const adminEmail = process.env.ADMIN_EMAIL ?? 'admin@example.com';
-  const adminPassword = process.env.ADMIN_PASSWORD ?? 'Admin@123';
-  const adminName = process.env.ADMIN_NAME ?? 'Admin';
+  // No defaults: ADMIN_EMAIL / ADMIN_PASSWORD must be set (12+ characters in production).
+  const { email: adminEmail, password: adminPassword, name: adminName } = resolveSeedAdmin(process.env);
 
   const passwordHash = await bcrypt.hash(adminPassword, 12);
 
@@ -712,7 +712,7 @@ async function main(): Promise<void> {
   });
 
   console.log('Seed completed');
-  console.log(`Admin login: ${adminEmail} / ${adminPassword}`);
+  console.log(`Admin account ready: ${adminEmail} (password is the ADMIN_PASSWORD you provided; it is never printed)`);
 }
 
 main()

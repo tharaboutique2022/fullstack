@@ -1,0 +1,182 @@
+import { z } from 'zod';
+
+export type PaymentMode = 'test' | 'live';
+export type AppEnvironment = 'development' | 'test' | 'staging' | 'production';
+
+export class EnvValidationError extends Error {
+  constructor(public readonly problems: string[]) {
+    super(`Invalid environment configuration:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+    this.name = 'EnvValidationError';
+  }
+}
+
+const PLACEHOLDER_SECRET = /(change[-_ ]?(this|me)|replace[-_ ]?(with|me)|placeholder|your[-_ ]?(long[-_ ])?(random[-_ ])?secret|example|secret)/i;
+const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?|0\.0\.0\.0|.*\.local|.*\.localhost)$/i;
+/** RFC1918 / link-local addresses are not reachable from the internet either. */
+const PRIVATE_IP = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/;
+
+function emptyToUndefined(value: unknown) {
+  return typeof value === 'string' && value.trim() === '' ? undefined : value;
+}
+const optionalString = z.preprocess(emptyToUndefined, z.string().trim().optional());
+
+const rawSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  APP_ENV: z.preprocess(emptyToUndefined, z.enum(['development', 'test', 'staging', 'production']).optional()),
+  PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).default(4000)),
+  DATABASE_URL: z.string().trim().min(1, 'DATABASE_URL is required'),
+  JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
+  JWT_EXPIRES_IN: z.preprocess(emptyToUndefined, z.string().regex(/^\d+(s|m|h|d)$/, 'must look like 30m, 12h or 7d').default('30m')),
+  CORS_ORIGIN: optionalString,
+  APP_PUBLIC_URL: optionalString,
+  TRUST_PROXY: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(10).optional()),
+  PAYMENT_MODE: z.preprocess(emptyToUndefined, z.enum(['test', 'live']).default('test')),
+  RAZORPAY_KEY_ID: optionalString,
+  RAZORPAY_KEY_SECRET: optionalString,
+  RAZORPAY_WEBHOOK_SECRET: optionalString,
+  RAZORPAY_MERCHANT_NAME: z.preprocess(emptyToUndefined, z.string().default('Thara Boutique')),
+  SMTP_HOST: optionalString,
+  SMTP_PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).default(587)),
+  SMTP_USER: optionalString,
+  SMTP_PASS: optionalString,
+  SMTP_FROM: z.preprocess(emptyToUndefined, z.string().default('Thara Boutique <noreply@tharaboutique.com>')),
+  APP_NAME: z.preprocess(emptyToUndefined, z.string().default('Thara Boutique')),
+});
+
+function parseOrigins(value: string | undefined): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+}
+
+function urlProblem(name: string, value: string, opts: { httpsRequired: boolean; allowPath: boolean }): string | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return `${name} "${value}" is not a valid URL`;
+  }
+  const host = url.hostname;
+  if (LOCAL_HOST.test(host) || PRIVATE_IP.test(host)) {
+    return `${name} must be a public address in production (got host "${host}")`;
+  }
+  if (opts.httpsRequired && url.protocol !== 'https:') {
+    return `${name} must use https in production`;
+  }
+  if (!opts.allowPath && url.pathname !== '/' && url.pathname !== '') {
+    return `${name} must be an origin without a path (got "${url.pathname}")`;
+  }
+  return null;
+}
+
+/**
+ * Validates the environment. Throws EnvValidationError listing EVERY problem at once.
+ * Production (NODE_ENV=production, which staging also uses) is strict; development stays convenient.
+ */
+export function loadEnv(source: Record<string, string | undefined>) {
+  const parsed = rawSchema.safeParse(source);
+  const problems: string[] = [];
+
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      problems.push(`${issue.path.join('.') || 'env'}: ${issue.message}`);
+    }
+    throw new EnvValidationError(problems);
+  }
+
+  const v = parsed.data;
+  const isProduction = v.NODE_ENV === 'production';
+  const appEnv: AppEnvironment = v.APP_ENV ?? (isProduction ? 'production' : v.NODE_ENV);
+  const corsOrigins = parseOrigins(v.CORS_ORIGIN);
+  const keyId = v.RAZORPAY_KEY_ID ?? '';
+
+  // Mode and key prefix must agree in every environment (a live key in test mode, or the reverse, is a mistake).
+  if (keyId) {
+    if (v.PAYMENT_MODE === 'live' && keyId.startsWith('rzp_test_')) {
+      problems.push('PAYMENT_MODE=live but RAZORPAY_KEY_ID is a test key (rzp_test_...)');
+    }
+    if (v.PAYMENT_MODE === 'test' && keyId.startsWith('rzp_live_')) {
+      problems.push('RAZORPAY_KEY_ID is a LIVE key (rzp_live_...) but PAYMENT_MODE is not "live"; set PAYMENT_MODE=live on purpose');
+    }
+  }
+
+  if (isProduction) {
+    if (v.JWT_SECRET.length < 32) problems.push('JWT_SECRET must be at least 32 characters in production');
+    if (PLACEHOLDER_SECRET.test(v.JWT_SECRET)) problems.push('JWT_SECRET looks like a placeholder; generate a random one');
+
+    if (!corsOrigins.length) {
+      problems.push('CORS_ORIGIN is required in production (comma-separated https origins of the admin site)');
+    }
+    for (const origin of corsOrigins) {
+      const problem = urlProblem('CORS_ORIGIN', origin, { httpsRequired: true, allowPath: false });
+      if (problem) problems.push(problem);
+    }
+
+    if (!v.APP_PUBLIC_URL) {
+      problems.push('APP_PUBLIC_URL is required in production (public https URL of this API)');
+    } else {
+      const problem = urlProblem('APP_PUBLIC_URL', v.APP_PUBLIC_URL, { httpsRequired: true, allowPath: true });
+      if (problem) problems.push(problem);
+    }
+
+    if (!keyId) problems.push('RAZORPAY_KEY_ID is required in production');
+    if (!v.RAZORPAY_KEY_SECRET) problems.push('RAZORPAY_KEY_SECRET is required in production');
+    if (!v.RAZORPAY_WEBHOOK_SECRET) problems.push('RAZORPAY_WEBHOOK_SECRET is required in production');
+    if (keyId && !/^rzp_(test|live)_/.test(keyId)) problems.push('RAZORPAY_KEY_ID must start with rzp_test_ or rzp_live_');
+
+    if (!v.SMTP_HOST) problems.push('SMTP_HOST is required in production (password reset emails)');
+    if (!v.SMTP_USER) problems.push('SMTP_USER is required in production');
+    if (!v.SMTP_PASS) problems.push('SMTP_PASS is required in production');
+  }
+
+  if (problems.length) throw new EnvValidationError(problems);
+
+  return {
+    nodeEnv: v.NODE_ENV,
+    appEnv,
+    isProduction,
+    port: v.PORT,
+    databaseUrl: v.DATABASE_URL,
+    jwtSecret: v.JWT_SECRET,
+    jwtExpiresIn: v.JWT_EXPIRES_IN,
+    corsOrigin: v.CORS_ORIGIN ?? 'http://localhost:5173',
+    corsOrigins: corsOrigins.length ? corsOrigins : ['http://localhost:5173'],
+    appPublicUrl: v.APP_PUBLIC_URL ?? `http://localhost:${v.PORT}`,
+    trustProxy: v.TRUST_PROXY ?? (isProduction ? 1 : 0),
+    paymentMode: v.PAYMENT_MODE as PaymentMode,
+    razorpay: {
+      keyId,
+      keySecret: v.RAZORPAY_KEY_SECRET ?? '',
+      merchantName: v.RAZORPAY_MERCHANT_NAME,
+      webhookSecret: v.RAZORPAY_WEBHOOK_SECRET ?? '',
+    },
+    smtp: {
+      host: v.SMTP_HOST ?? '',
+      port: v.SMTP_PORT,
+      user: v.SMTP_USER ?? '',
+      pass: v.SMTP_PASS ?? '',
+      from: v.SMTP_FROM,
+    },
+    appName: v.APP_NAME,
+  };
+}
+
+export type Env = ReturnType<typeof loadEnv>;
+
+/** Non-secret summary for the startup log. Never includes keys, passwords or connection strings. */
+export function describeEnv(env: Env) {
+  return {
+    mode: env.nodeEnv,
+    environment: env.appEnv,
+    port: env.port,
+    paymentMode: env.paymentMode,
+    corsOrigins: env.corsOrigins,
+    appPublicUrl: env.appPublicUrl,
+    trustProxy: env.trustProxy,
+    webhookConfigured: Boolean(env.razorpay.webhookSecret),
+    razorpayConfigured: Boolean(env.razorpay.keyId && env.razorpay.keySecret),
+    smtpConfigured: Boolean(env.smtp.host),
+    jwtExpiresIn: env.jwtExpiresIn,
+  };
+}

@@ -6,14 +6,19 @@
 |----------|----------|---------|-------------|
 | `DATABASE_URL` | Yes | `postgresql://postgres:postgres@localhost:5432/ecomm_beauty_dev` | PostgreSQL connection string |
 | `JWT_SECRET` | Yes | `your-long-random-secret` | Secret for signing JWT tokens |
-| `JWT_EXPIRES_IN` | No | `7d` | JWT expiry duration |
+| `JWT_EXPIRES_IN` | No | `30m` | Access-token lifetime (default 30 minutes). In production `JWT_SECRET` must be 32+ characters and not a placeholder |
 | `PORT` | No | `4000` | API server port |
-| `NODE_ENV` | No | `development` | Runtime environment |
+| `NODE_ENV` | No | `development` | `development`, `test` or `production`. Staging also runs `production`. In production the server refuses to start (readable error listing every problem) if a required value is weak or missing |
+| `APP_ENV` | No | `staging` | Label only: `development`, `test`, `staging`, `production`. Shown in the startup summary |
+| `PAYMENT_MODE` | No | `test` | `test` or `live`. Must match the Razorpay key prefix (`rzp_test_` / `rzp_live_`); a mismatch is refused in every environment |
+| `TRUST_PROXY` | No | `1` | Number of reverse-proxy hops to trust (default `1` in production, `0` otherwise) |
 | `LOG_LEVEL` | No | `debug` (dev) / `info` (prod) | Server log verbosity: `debug`, `info`, `warn`, `error` |
-| `CORS_ORIGIN` | No | `http://localhost:5173` | Allowed frontend origin(s), comma-separated |
+| `CORS_ORIGIN` | Production | `https://admin.example.com` | Allowed frontend origin(s), comma-separated. Production: required, https, not localhost/private IP |
+| `APP_PUBLIC_URL` | Production | `https://api.example.com` | Public base URL of the API. Production: required, https, not localhost |
+| `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` | Production | | Required in production (OTP and owner emails) |
 | `ADMIN_NAME` | No | `Admin` | Seed admin display name |
-| `ADMIN_EMAIL` | No | `admin@example.com` | Seed admin email |
-| `ADMIN_PASSWORD` | No | `Admin@123` | Seed admin password |
+| `ADMIN_EMAIL` | Seed only | `owner@yourshop.in` | Seed admin email. **No default**; the seed fails without it |
+| `ADMIN_PASSWORD` | Seed only | | Seed admin password. **No default**; 12+ characters in production (8+ otherwise). Never printed |
 | `RAZORPAY_KEY_ID` | Yes (payments) | `rzp_test_...` | Razorpay Key ID (Dashboard → Settings → API Keys) |
 | `RAZORPAY_KEY_SECRET` | Yes (payments) | `your_secret` | Razorpay Key Secret (server only, never in mobile app) |
 | `RAZORPAY_WEBHOOK_SECRET` | Yes (payments) | `whsec_...` | Secret entered when creating the webhook in Razorpay Dashboard → Settings → Webhooks. Used to verify `X-Razorpay-Signature`; without it the webhook endpoint rejects every call |

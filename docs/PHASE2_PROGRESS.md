@@ -6,12 +6,13 @@ Rules: after each task run `npm run build` (backend), `npx tsc --noEmit` (admin,
 
 ## Done
 - 2.1 Secrets and repo hygiene
+- 2.2 Environment validation (zod loader `src/config/env.schema.ts`, seed admin without defaults, startup summary, tests in `tests/env.test.ts`)
 
 ## In progress
-- 2.2 Environment validation
+- 2.3 Rate limiting
 
 ## Next
-2.3, 2.4, 2.5, 2.6, 2.7, 2.9, 2.8, 2.10, 2.11, 2.12, 2.13, 2.14
+ 2.4, 2.5, 2.6, 2.7, 2.9, 2.8, 2.10, 2.11, 2.12, 2.13, 2.14
 
 ## Blockers
 None.

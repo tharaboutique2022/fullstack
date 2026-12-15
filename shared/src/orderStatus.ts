@@ -13,3 +13,6 @@ export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[
 export function canTransitionOrderStatus(from: OrderStatus, to: OrderStatus): boolean {
   return ORDER_STATUS_TRANSITIONS[from].includes(to);
 }
+
+/** An online order that is still unpaid after this long is cancelled automatically. */
+export const UNPAID_ORDER_EXPIRY_MINUTES = 30;

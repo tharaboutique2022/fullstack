@@ -4,6 +4,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { Image } from 'expo-image';
+import { UNPAID_ORDER_EXPIRY_MINUTES } from '@ecomm/shared';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen, ScreenContent } from '@/components/layout/Screen';
 import { CheckoutSectionCard } from '@/components/orders/OrderBlocks';
@@ -180,6 +181,12 @@ export function OrderDetailScreen() {
                   </Text>
                 </Pressable>
               ) : null}
+              {canRetryPayment(order) ? (
+                <Text style={styles.retryNote}>
+                  Your payment is not complete. Unpaid orders are cancelled automatically after{' '}
+                  {UNPAID_ORDER_EXPIRY_MINUTES} minutes.
+                </Text>
+              ) : null}
 
               {canCancelOrder(order) ? (
                 <Pressable style={styles.cancelBtn} onPress={() => setShowCancelModal(true)}>
@@ -266,6 +273,7 @@ const styles = StyleSheet.create({
   },
   retryBtnDisabled: { opacity: 0.6 },
   retryText: { color: colors.white, fontWeight: '600' },
+  retryNote: { fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: 8 },
   cancelBtn: {
     height: 48,
     borderRadius: 12,

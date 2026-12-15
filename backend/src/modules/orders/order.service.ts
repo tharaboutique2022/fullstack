@@ -52,10 +52,15 @@ function assertCartAvailable(items: Array<Parameters<typeof isLineAvailable>[0] 
 export async function cancelOrderAndRestore(
   tx: Prisma.TransactionClient,
   orderId: string,
-  data: { cancelReason: string }
+  data: { cancelReason: string; onlyIfUnpaid?: boolean }
 ): Promise<boolean> {
   const { count } = await tx.order.updateMany({
-    where: { id: orderId, status: { notIn: ['cancelled', 'delivered'] } },
+    where: {
+      id: orderId,
+      status: { notIn: ['cancelled', 'delivered'] },
+      // The expiry job passes this so an order paid a moment ago is never cancelled.
+      ...(data.onlyIfUnpaid ? { paymentStatus: { in: ['pending', 'failed'] as Array<'pending' | 'failed'> } } : {}),
+    },
     data: { status: 'cancelled', cancelReason: data.cancelReason },
   });
   if (count !== 1) return false;

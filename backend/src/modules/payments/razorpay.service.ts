@@ -1,6 +1,8 @@
 import crypto from 'crypto';
 import Razorpay from 'razorpay';
 import { env } from '../../config/env';
+import { prisma } from '../../config/prisma';
+import { logger } from '../../utils/logger';
 import { assertRazorpayConfigured } from './razorpay.config';
 
 let client: Razorpay | null = null;
@@ -60,11 +62,69 @@ export async function fetchRazorpayOrderPayments(razorpayOrderId: string) {
   return razorpay.orders.fetchPayments(razorpayOrderId);
 }
 
-export async function createRazorpayRefund(paymentId: string, amountInr: number) {
+export async function createRazorpayRefund(
+  paymentId: string,
+  amountInr: number,
+  options: { receipt?: string; notes?: Record<string, string> } = {}
+) {
   const razorpay = getClient();
   return razorpay.payments.refund(paymentId, {
     amount: Math.round(amountInr * 100),
+    receipt: options.receipt?.slice(0, 40),
+    notes: options.notes,
   });
+}
+
+type RefundableEntity = {
+  id: string;
+  kind: 'order' | 'booking';
+  number: string;
+  paymentRef: string | null;
+  refundId: string | null;
+};
+
+/**
+ * Refunds a paid order/booking. Idempotent (skips if refundId is set) and never
+ * swallows failures: on error the message is stored in refundError and logged.
+ * Returns true if the entity is refunded (now or previously).
+ */
+export async function refundPayment(entity: RefundableEntity, amountInr: number): Promise<boolean> {
+  if (entity.refundId) return true;
+
+  const save = async (data: Record<string, unknown>) => {
+    if (entity.kind === 'order') {
+      await prisma.order.update({ where: { id: entity.id }, data });
+    } else {
+      await prisma.booking.update({ where: { id: entity.id }, data });
+    }
+  };
+
+  if (!entity.paymentRef) {
+    const message = 'No Razorpay payment reference on record; refund must be done manually';
+    logger.error(`Refund failed for ${entity.kind} ${entity.number}: ${message}`);
+    await save({ refundError: message });
+    return false;
+  }
+
+  try {
+    const refund = await createRazorpayRefund(entity.paymentRef, amountInr, {
+      receipt: `refund-${entity.number}`,
+      notes: { [`${entity.kind}Id`]: entity.id, [`${entity.kind}Number`]: entity.number },
+    });
+    await save({
+      refundId: refund.id,
+      refundedAt: new Date(),
+      refundAmount: amountInr,
+      refundError: null,
+      paymentStatus: 'refunded',
+    });
+    return true;
+  } catch (error) {
+    const message = formatRazorpayError(error);
+    logger.error(`Refund failed for ${entity.kind} ${entity.number}: ${message}`);
+    await save({ refundError: message });
+    return false;
+  }
 }
 
 export function formatRazorpayError(error: unknown): string {

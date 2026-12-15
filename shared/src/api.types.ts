@@ -472,6 +472,10 @@ export interface Order {
   paymentTxnId: string | null;
   paymentRef: string | null;
   paidAt: string | null;
+  refundId: string | null;
+  refundedAt: string | null;
+  refundError: string | null;
+  refundAmount: string | null;
   couponCode: string | null;
   trackingId: string | null;
   totalAmount: string;

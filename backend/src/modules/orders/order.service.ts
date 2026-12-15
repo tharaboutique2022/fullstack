@@ -5,7 +5,7 @@ import { prisma } from '../../config/prisma';
 import { generateOrderNumber } from '../../utils/helpers';
 import { cartInclude } from '../cart/cart.serializer';
 import { calculateCouponDiscount, incrementCouponUsage, validateCouponCode } from '../coupons/coupon.service';
-import { createRazorpayRefund } from '../payments/razorpay.service';
+import { refundPayment } from '../payments/razorpay.service';
 import { notifyOrderUpdate } from '../../services/notification.service';
 import { calculateOrderTotal } from './order.constants';
 import type { CreateOrderInput, CancelOrderInput, ListAdminOrdersQuery, UpdateOrderStatusInput } from './order.validation';
@@ -260,19 +260,6 @@ export async function updateOrderStatus(orderId: string, input: UpdateOrderStatu
 
 const USER_CANCELLABLE_ORDER_STATUSES = new Set(['pending', 'confirmed', 'processing']);
 
-async function refundPaidOrder(order: { id: string; paymentRef: string | null; totalAmount: { toString(): string } }) {
-  if (!order.paymentRef) return;
-  try {
-    await createRazorpayRefund(order.paymentRef, Number(order.totalAmount));
-    await prisma.order.update({
-      where: { id: order.id },
-      data: { paymentStatus: 'refunded' },
-    });
-  } catch {
-    // Refund may fail in test mode without captured payment — order still cancelled
-  }
-}
-
 export async function cancelOrderByUser(userId: string, orderId: string, input: CancelOrderInput) {
   const order = await prisma.order.findFirst({
     where: { id: orderId, userId },
@@ -288,7 +275,10 @@ export async function cancelOrderByUser(userId: string, orderId: string, input: 
   }
 
   if (order.paymentStatus === 'paid') {
-    await refundPaidOrder(order);
+    await refundPayment(
+      { id: order.id, kind: 'order', number: order.orderNumber, paymentRef: order.paymentRef, refundId: order.refundId },
+      Number(order.totalAmount)
+    );
   }
 
   const updated = await prisma.order.update({

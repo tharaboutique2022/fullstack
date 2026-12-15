@@ -96,6 +96,7 @@ All routes require a valid JWT (`user` or `admin` role).
 - Variant products: `variantId` is required.
 - Duplicate lines merge by increasing `quantity` (max 99 per line).
 - Out-of-stock or inactive products/variants are rejected on add/update.
+- Quantity above the available stock is rejected with `400` and `Only N left in stock` (checked on add and update, including the quantity already in the cart).
 
 ### Cart response shape
 
@@ -114,6 +115,8 @@ All routes require a valid JWT (`user` or `admin` role).
       "unitPrice": "999.00",
       "lineTotal": "999.00",
       "isAvailable": true,
+      "availableQuantity": 8,
+      "lowStockThreshold": 5,
       "imageUrl": "https://...",
       "product": { "id": "...", "name": "...", "slug": "...", "imageUrl": null, "hasVariants": true },
       "variant": { "id": "...", "title": "M / Red", "price": "999.00", "stockStatus": "in_stock", "imageUrl": null, "sku": null }
@@ -164,6 +167,12 @@ All routes require a valid JWT.
 
 `bookingDate` format: `YYYY-MM-DD`. `bookingTime` must match an active provider time slot (e.g. `"07:00 AM"`).
 
+### Cancelling and refunds
+
+- `POST /api/bookings/:id/cancel` is allowed only while the appointment (date + time slot, Asia/Kolkata) is at least **24 hours** away. Inside 24 hours it returns `400 BAD_REQUEST` ("...at least 24 hours before the appointment. Please contact support.").
+- A paid booking cancelled in time is refunded **in full** through Razorpay and the user is notified. An admin cancel (`PATCH /api/admin/bookings/:id/status` with `cancelled`) always refunds a paid booking in full, whatever the notice.
+- Booking responses include `refundId`, `refundedAt`, `refundAmount` and `refundError`. The booking is cancelled even if the refund call fails; `refundError` is then set and `paymentStatus` stays `paid` so it can be refunded manually. A cancelled booking cannot be cancelled again.
+
 ## Orders
 
 All routes require a valid JWT.
@@ -173,7 +182,7 @@ All routes require a valid JWT.
 | GET | `/api/orders/checkout-quote` | User | - |
 | GET | `/api/orders` | User | - |
 | GET | `/api/orders/:id` | User | - |
-| POST | `/api/orders` | User | `{ notes?, shippingOption?, addressId?, contactPhone, paymentMethod: "online" }` |
+| POST | `/api/orders` | User | `{ notes?, shippingOption?, addressId?, contactPhone, paymentMethod: "online", couponCode? }`. Optional header `Idempotency-Key` (max 100 chars) |
 | POST | `/api/orders/:id/cancel` | User | `{ reason }` (min 5 chars) |
 
 `POST /api/orders` creates an order from the current cart (platform fee ₹7 + standard shipping ₹44), clears the cart, and creates a **Razorpay** order. Response:
@@ -195,13 +204,31 @@ All routes require a valid JWT.
 }
 ```
 
+### Order creation rules
+
+- The cart is read and emptied inside one database transaction. Two simultaneous submits of the same cart create one order; the other gets `400` ("Cart is empty") or `409 CONFLICT`.
+- **Idempotency-Key**: send the same key on a retry (double tap, lost response) and the original order is returned (`200`, instead of `201`) rather than a new order. Keys are scoped per user.
+- **Stock**: every line is decremented atomically (`stock_quantity >= qty`). If an item is short the whole order is rejected with `400` and `Only N left of <name>` (or `<name> is out of stock`); nothing is reserved or charged.
+- **Coupons**: validated and redeemed inside the same transaction. Errors: `Invalid coupon code`, `This coupon has expired`, `This coupon has reached its usage limit` (global `maxUses`), `You have already used this coupon` (per-customer `perUserLimit`, default 1; admin-configurable per coupon).
+- **Unpaid orders** are cancelled automatically after **30 minutes** (job runs every 5 minutes). Stock and the coupon use are restored and `cancelReason` is `Payment not completed`. Before cancelling, Razorpay is asked for a captured payment; if one exists the order is marked paid instead. A payment captured after the order was cancelled is refunded automatically (webhook).
+- **Cancelling** (user or admin) restores stock and the coupon use exactly once. A paid order is refunded in full; failures are recorded in `refundError` and never lost. Order responses include `refundId`, `refundedAt`, `refundAmount`, `refundError`.
+
+Order error cases: `400` cart empty / items unavailable / not enough stock / coupon rejected / over-long `Idempotency-Key`; `409` cart changed while ordering; `400` order can no longer be cancelled.
+
 ## Payments (Razorpay)
 
 | Method | Endpoint | Auth | Notes |
 |--------|----------|------|-------|
 | POST | `/api/payments/orders/:id/initiate` | User | Retry payment for a pending/failed order |
-| POST | `/api/payments/razorpay/verify` | User | Verify payment after Razorpay checkout |
+| POST | `/api/payments/orders/:id/sync` | User | Ask Razorpay whether the order was paid (e.g. after losing signal) and update it |
+| POST | `/api/payments/bookings/:id/initiate` | User | Start payment for a booking |
+| POST | `/api/payments/bookings/:id/sync` | User | Same as order sync, for a booking |
+| POST | `/api/payments/razorpay/verify` | User | Verify payment after Razorpay checkout (`orderId` **or** `bookingId`) |
+| GET | `/api/payments/razorpay/callback?orderId=…` or `?bookingId=…` | None | Browser redirect after checkout; verifies the payment and redirects to `/api/payments/razorpay/complete?status=success\|failure&orderId=…\|bookingId=…` |
+| POST | `/api/payments/razorpay/webhook` | Signature | Razorpay server-to-server events (see below) |
 | GET | `/api/payments/orders/:id/status` | User | Order + payment fields |
+
+Only a payment with Razorpay status `captured` marks an order/booking paid. An `authorized` payment is captured for the exact amount first; if that does not end in `captured` the payment is rejected. Amount and currency (INR) must match. A paid, refunded or cancelled order is never moved back to paid by a late verify/sync/webhook.
 
 `POST /api/payments/razorpay/verify` body:
 
@@ -225,6 +252,10 @@ Handled events: `payment.captured` (marks the order/booking paid and confirmed, 
 ## Admin catalog
 
 All routes require admin JWT under `/api/admin/*`.
+
+Products (`POST/PUT /api/admin/products`) take `stockQuantity` and `lowStockThreshold` (default 5), and the same two fields on each variant. `stockQuantity` is the source of truth: `stockStatus` is derived from it (`in_stock` when quantity > 0) and any `stockStatus` sent by a client is ignored. Product and variant responses return `stockQuantity`, `lowStockThreshold` and `stockStatus`. Existing items were migrated with a placeholder quantity of 10 (in stock) or 0 (out of stock): enter real counts before launch.
+
+Coupons (`POST/PATCH /api/admin/coupons`) take `perUserLimit` (default 1) in addition to `maxUses`.
 
 Service provider CRUD uses `/api/admin/service-providers` (legacy `/api/admin/services` aliases remain).
 

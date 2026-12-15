@@ -85,6 +85,25 @@ curl -X POST http://localhost:4000/api/auth/login ^
   -d "{\"email\":\"admin@example.com\",\"password\":\"Admin@123\"}"
 ```
 
+## 6. Razorpay webhooks and tests
+
+Use Razorpay **test** keys only.
+
+1. In the Razorpay Dashboard (Test Mode) → Settings → Webhooks → Add new webhook.
+2. URL: `https://<public-url>/api/payments/razorpay/webhook`. Razorpay cannot reach `localhost`, so expose the API with a tunnel, for example `cloudflared tunnel --url http://localhost:4000` or `ngrok http 4000`.
+3. Choose a secret and put the same value in `backend/.env` as `RAZORPAY_WEBHOOK_SECRET`. Restart the API.
+4. Subscribe to `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed`.
+5. Pay for a test order in the app: the order becomes paid and confirmed from the webhook alone. The dashboard's "test webhook" sends sample events; use the Webhooks → event log to replay a delivery (replays are safe, they change nothing).
+6. A wrong or missing signature returns `400`, so check the secret if deliveries show as failed.
+7. Turn on **auto-capture** (Settings → Payment Capture) so payments are captured by Razorpay itself.
+
+Run the automated tests (they use `DATABASE_URL_TEST`, never your dev data):
+
+```bash
+cd backend
+npm test
+```
+
 ## Useful commands
 
 ```bash

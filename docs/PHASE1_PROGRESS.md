@@ -1,6 +1,6 @@
 # Phase 1 progress
 
-Source of truth for tasks: `docs/phase-1-payments-orders-tasks.md`. Order of work: harness, 1.2, 1.9, 1.7, 1.3, 1.4, 1.8, 1.10, 1.12.
+Source of truth for tasks: `docs/phase-1-payments-orders-tasks.md`. Order of work: harness, 1.2, 1.6, 1.5, 1.9, 1.7, 1.3, 1.4, 1.8, 1.10, 1.12.
 
 Rules: tests only run against `DATABASE_URL_TEST` (guarded in `backend/tests/setup.ts`); every schema change has a migration; after each task run `npm run build` + `npm test` in backend (and `npx tsc --noEmit` in admin/mobile if touched), then commit.
 
@@ -16,12 +16,13 @@ Rules: tests only run against `DATABASE_URL_TEST` (guarded in `backend/tests/set
 - Task 1.4 booking refunds (24h rule in shared/bookingTime.ts, mobile cancel button uses same rule)
 - Task 1.8 unpaid-order expiry job (services/orderExpiry.service.ts, started in server.ts; mobile retry note)
 - Task 1.10 safer order creation (cart read in tx, Idempotency-Key, mobile sends key)
+- Task 1.12 docs (API.md, ENV.md, SETUP.md) + payment verify/sync tests
 
 ## In progress
 - (none)
 
 ## Next
-1.12
+(none: all tasks implemented)
 
 ## Blockers
 None.

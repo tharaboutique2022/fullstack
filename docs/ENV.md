@@ -19,6 +19,8 @@
 | `RAZORPAY_WEBHOOK_SECRET` | Yes (payments) | `whsec_...` | Secret entered when creating the webhook in Razorpay Dashboard → Settings → Webhooks. Used to verify `X-Razorpay-Signature`; without it the webhook endpoint rejects every call |
 | `RAZORPAY_MERCHANT_NAME` | No | `Thara Boutique` | Name shown on Razorpay checkout |
 
+| `DATABASE_URL_TEST` | Tests only | `postgresql://postgres:postgres@localhost:5432/ecomm_beauty_test` | **Separate** database used by `npm test`. The name must contain `test` and differ from `DATABASE_URL`; the tests refuse to run otherwise. Migrations are applied to it automatically |
+
 Copy from `backend/.env.example` and update values before production deployment.
 
 ## Mobile (`mobile/.env`)

@@ -19,6 +19,7 @@ import wishlistRoutes from './modules/wishlist/wishlist.routes';
 import { couponRouter, couponAdminRouter } from './modules/coupons/coupon.routes';
 import userAdminRoutes from './modules/users/user.routes';
 import paymentRoutes from './modules/payments/payment.routes';
+import reconciliationRoutes from './modules/reconciliation/reconciliation.routes';
 import { razorpayWebhook } from './modules/payments/webhook.controller';
 import { globalLimiter } from './middleware/rateLimit';
 import { env } from './config/env';
@@ -87,6 +88,7 @@ app.use('/api/admin', authenticate, authorize('admin'), serviceRoutes.adminRoute
 app.use('/api/admin/users', authenticate, authorize('admin'), userAdminRoutes);
 app.use('/api/admin/coupons', authenticate, authorize('admin'), couponAdminRouter);
 app.use('/api/admin/orders', authenticate, authorize('admin'), orderAdminRouter);
+app.use('/api/admin/reconciliation', authenticate, authorize('admin'), reconciliationRoutes);
 app.use('/api/admin/bookings', authenticate, authorize('admin'), bookingAdminRouter);
 
 app.use(notFoundHandler);

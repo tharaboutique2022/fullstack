@@ -43,6 +43,9 @@ export function ProtectedLayout() {
           <NavLink to="/coupons" className={navLinkClass}>
             Coupons
           </NavLink>
+          <NavLink to="/payment-issues" className={navLinkClass}>
+            Payment issues
+          </NavLink>
         </nav>
         <button className="btn btn-secondary" style={{ marginTop: 24 }} onClick={logout}>
           Logout

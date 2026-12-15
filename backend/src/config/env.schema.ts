@@ -41,6 +41,7 @@ const rawSchema = z.object({
   SMTP_PASS: optionalString,
   SMTP_FROM: z.preprocess(emptyToUndefined, z.string().default('Thara Boutique <noreply@tharaboutique.com>')),
   APP_NAME: z.preprocess(emptyToUndefined, z.string().default('Thara Boutique')),
+  OWNER_EMAIL: z.preprocess(emptyToUndefined, z.string().trim().email('must be an email address').optional()),
   LOG_FORMAT: z.preprocess(emptyToUndefined, z.enum(['json', 'pretty']).optional()),
   SENTRY_DSN: optionalString,
   SENTRY_RELEASE: optionalString,
@@ -168,6 +169,7 @@ export function loadEnv(source: Record<string, string | undefined>) {
       from: v.SMTP_FROM,
     },
     appName: v.APP_NAME,
+    ownerEmail: v.OWNER_EMAIL ?? '',
     logFormat: (v.LOG_FORMAT ?? (isProduction ? 'json' : 'pretty')) as 'json' | 'pretty',
     sentry: {
       dsn: v.SENTRY_DSN ?? '',
@@ -206,6 +208,7 @@ export function describeEnv(env: Env) {
     smtpConfigured: Boolean(env.smtp.host),
     jwtExpiresIn: env.jwtExpiresIn,
     logFormat: env.logFormat,
+    ownerEmailConfigured: Boolean(env.ownerEmail),
     sentryConfigured: Boolean(env.sentry.dsn),
     release: env.sentry.release ?? null,
     // Prisma's default pool is (CPU cores x 2 + 1); set connection_limit in DATABASE_URL to control it.

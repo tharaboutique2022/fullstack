@@ -335,3 +335,28 @@ Counters live in process memory, so they are exact only for a **single API insta
 | `GET /ready` | `SELECT 1` succeeds (3 s timeout) and the server is not shutting down; otherwise `503`. | Load-balancer health check, deploy gate |
 
 On `SIGTERM`/`SIGINT` the server stops the expiry job, stops accepting connections, lets in-flight requests finish for up to **30 s** (then force-closes the rest and exits 1), disconnects Prisma and exits. `/ready` returns 503 from the first moment of shutdown. `unhandledRejection` and `uncaughtException` are logged and end the process with exit code 1 so the platform restarts it. Keep-alive is 65 s, above Render's 60 s idle limit.
+
+## Payment reconciliation (task 2.13)
+
+A daily job (02:30 UTC, 08:00 IST) compares the last **72 hours** of Razorpay payments and refunds with orders and bookings and records each mismatch in `payment_issues` (an issue disappears from "Open" by itself once the data is fixed). Items younger than 15 minutes are not judged, because webhooks and refunds are asynchronous. Flags:
+
+| Kind | Meaning |
+|---|---|
+| `captured_no_paid_entity` | Captured at Razorpay (not fully refunded) but no order, booking or extra-payment record owns that payment |
+| `paid_no_captured_payment` | Marked paid here (online) but Razorpay's payment is missing, not captured, or the reference is empty |
+| `cancelled_paid_no_refund` | Cancelled after payment with no refund id and no recorded refund error |
+| `refund_error` | An order/booking has a `refundError` (use **Retry refund**) |
+| `extra_payment_not_refunded` | A duplicate payment whose refund is not done |
+| `refund_not_recorded` | Razorpay refunded a payment that is still "paid" here |
+| `refund_unmatched` | Razorpay refund for a payment we do not know |
+| `refund_failed_at_razorpay` | Razorpay reports the refund as failed |
+
+The owner gets **one e-mail per scheduled run, and only when issues are open** (or when the run itself failed). Set `OWNER_EMAIL`. Manual runs never send e-mail.
+
+| Method | Endpoint | Auth |
+|---|---|---|
+| GET | `/api/admin/reconciliation/issues?status=open\|resolved\|all&page&limit` | Admin |
+| GET | `/api/admin/reconciliation/latest` | Admin |
+| POST | `/api/admin/reconciliation/run` ("Run now") | Admin |
+
+Admin site: **Payment issues**. Needs live Razorpay credentials in the environment (a failed Razorpay call fails the run, is recorded, reported to Sentry as `area:reconciliation`, and e-mailed).

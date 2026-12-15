@@ -17,12 +17,13 @@ Rules: after each task run `npm run build` (backend), `npx tsc --noEmit` (admin,
 - 2.10 `ci.yml`, `deploy.yml`, `dependabot.yml`; `npm audit fix` on backend and admin (critical `proxy-addr`, `zod`, `body-parser`, `react-router`), `nodemailer` 9 to 10 (high advisories); mobile audit is report-only (Expo tooling)
 - 2.11 Sentry (backend `@sentry/node`, admin `@sentry/react`, mobile `@sentry/react-native` via the Expo plugin and `getSentryExpoConfig`), shared scrubber, structured JSON logs, `reportError` with `area` tags for alert rules, `npm run sentry:test`, test pages in non-production. New dependencies: `@sentry/node`, `@sentry/react`, `@sentry/react-native`
 - 2.12 `docs/RUNBOOK.md`: triage, rollback, DB restore, rotation of JWT / Razorpay keys / webhook secret, payment failures, uptime monitor setup, contacts, drills
+- 2.13 Daily reconciliation (`services/reconciliation.service.ts`, tables `payment_issues` / `reconciliation_runs`, migration `20261217090000_payment_reconciliation`), admin API, admin **Payment issues** page with Run now, owner e-mail only when flagged (`OWNER_EMAIL`)
 
 ## In progress
-- 2.13 Reconciliation job
+- 2.14 Authorization and security tests
 
 ## Next
-2.14
+(none after 2.14: final verification and summary)
 
 ## Blockers
 None.
@@ -43,3 +44,4 @@ None.
 8. **GitHub** (2.10): create `staging` and `production` environments (secret `RENDER_DEPLOY_HOOK`, variable `API_URL`, required reviewers on production), branch protection, Render auto-deploy off, optional `GITLEAKS_LICENSE` for org repos, Dependabot alerts. Details in `docs/DEPLOYMENT.md` section 8.
 9. **Sentry** (2.11): create 3 projects, set DSNs per environment, `SENTRY_AUTH_TOKEN` as an EAS secret, verify the test error from each app on staging, create the alert rules. Details: `docs/DEPLOYMENT.md` section 9.
 10. **Uptime + runbook** (2.12): create an uptime monitor on `/ready` (email + phone push), fill in the contacts table in `docs/RUNBOOK.md` section 8, and run the rollback and secret-rotation drills on staging.
+11. **Reconciliation** (2.13): set `OWNER_EMAIL` and the SMTP variables in each environment; after the first deploy open admin, Payment issues, press Run now once and confirm it completes against live Razorpay data.

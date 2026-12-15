@@ -578,6 +578,44 @@ model Notification {
 
 // A second captured payment for an order/booking that was already paid. It is refunded in full and
 // recorded here; the original payment on the order/booking is never touched.
+/// One row per distinct money mismatch found by the reconciliation job. Re-found issues update lastSeenAt;
+/// an issue that is no longer found is marked resolved automatically.
+model PaymentIssue {
+  id                String    @id @default(uuid())
+  /// kind + reference, so the same problem is never listed twice.
+  dedupeKey         String    @unique @map("dedupe_key")
+  kind              String
+  entityType        String?   @map("entity_type") /// order | booking
+  entityId          String?   @map("entity_id")
+  razorpayPaymentId String?   @map("razorpay_payment_id")
+  amount            Decimal?  @db.Decimal(10, 2)
+  detail            String
+  firstSeenAt       DateTime  @default(now()) @map("first_seen_at")
+  lastSeenAt        DateTime  @default(now()) @map("last_seen_at")
+  resolvedAt        DateTime? @map("resolved_at")
+
+  @@index([resolvedAt, lastSeenAt])
+  @@map("payment_issues")
+}
+
+model ReconciliationRun {
+  id              String    @id @default(uuid())
+  trigger         String /// scheduled | manual
+  windowFrom      DateTime  @map("window_from")
+  windowTo        DateTime  @map("window_to")
+  startedAt       DateTime  @default(now()) @map("started_at")
+  finishedAt      DateTime? @map("finished_at")
+  paymentsChecked Int       @default(0) @map("payments_checked")
+  refundsChecked  Int       @default(0) @map("refunds_checked")
+  openIssues      Int       @default(0) @map("open_issues")
+  newIssues       Int       @default(0) @map("new_issues")
+  error           String?
+  emailSent       Boolean   @default(false) @map("email_sent")
+
+  @@index([startedAt])
+  @@map("reconciliation_runs")
+}
+
 model ExtraPaymentRefund {
   id         String    @id @default(uuid())
   paymentId  String    @unique @map("payment_id")

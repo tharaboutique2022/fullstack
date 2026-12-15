@@ -78,6 +78,66 @@ export async function fetchRazorpayOrderPayments(razorpayOrderId: string) {
   return razorpay.orders.fetchPayments(razorpayOrderId);
 }
 
+export interface RazorpayPaymentRow {
+  id: string;
+  order_id?: string | null;
+  amount: number | string;
+  currency: string;
+  status: string;
+  refund_status?: string | null;
+  amount_refunded?: number | string | null;
+  created_at: number;
+}
+
+export interface RazorpayRefundRow {
+  id: string;
+  payment_id: string;
+  amount: number | string;
+  status?: string;
+  created_at: number;
+}
+
+const PAGE_SIZE = 100;
+const MAX_PAGES = 100; // 10 000 rows per window is far beyond this shop's volume; stop rather than loop forever
+
+async function listAll<T>(fetchPage: (skip: number) => Promise<{ items?: T[] }>): Promise<T[]> {
+  const all: T[] = [];
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const { items = [] } = await fetchPage(page * PAGE_SIZE);
+    all.push(...items);
+    if (items.length < PAGE_SIZE) break;
+  }
+  return all;
+}
+
+/** Every payment Razorpay recorded between two instants (used by the reconciliation job). */
+export async function listRazorpayPayments(from: Date, to: Date): Promise<RazorpayPaymentRow[]> {
+  const razorpay = getClient();
+  return listAll<RazorpayPaymentRow>(
+    (skip) =>
+      razorpay.payments.all({
+        from: Math.floor(from.getTime() / 1000),
+        to: Math.floor(to.getTime() / 1000),
+        count: PAGE_SIZE,
+        skip,
+      }) as unknown as Promise<{ items?: RazorpayPaymentRow[] }>
+  );
+}
+
+/** Every refund Razorpay created between two instants. */
+export async function listRazorpayRefunds(from: Date, to: Date): Promise<RazorpayRefundRow[]> {
+  const razorpay = getClient();
+  return listAll<RazorpayRefundRow>(
+    (skip) =>
+      razorpay.refunds.all({
+        from: Math.floor(from.getTime() / 1000),
+        to: Math.floor(to.getTime() / 1000),
+        count: PAGE_SIZE,
+        skip,
+      }) as unknown as Promise<{ items?: RazorpayRefundRow[] }>
+  );
+}
+
 export async function createRazorpayRefund(
   paymentId: string,
   amountInr: number,

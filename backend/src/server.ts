@@ -9,6 +9,7 @@ import app from './app';
 import { prisma } from './config/prisma';
 import { startOrderExpiryJob } from './services/orderExpiry.service';
 import { createShutdown, registerProcessHandlers } from './lifecycle';
+import { startReconciliationJob } from './services/reconciliation.service';
 
 function getLanAddresses(): string[] {
   const addresses = new Set<string>();
@@ -31,6 +32,7 @@ async function startServer(): Promise<void> {
     console.log('Connected to PostgreSQL');
 
     const expiryTimer = startOrderExpiryJob();
+    const stopReconciliation = startReconciliationJob();
 
     const server = app.listen(env.port, '0.0.0.0', () => {
       const lanAddresses = getLanAddresses();
@@ -55,7 +57,10 @@ async function startServer(): Promise<void> {
     registerProcessHandlers(
       createShutdown({
         server,
-        stopJobs: () => clearInterval(expiryTimer),
+        stopJobs: () => {
+          clearInterval(expiryTimer);
+          stopReconciliation();
+        },
         disconnect: () => prisma.$disconnect(),
         exit: (code) => process.exit(code),
       })

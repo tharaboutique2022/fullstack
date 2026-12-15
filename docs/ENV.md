@@ -25,6 +25,7 @@
 | `RAZORPAY_MERCHANT_NAME` | No | `Thara Boutique` | Name shown on Razorpay checkout |
 
 | `LOG_FORMAT` | No | `json` | `json` (default in production) or `pretty` (default otherwise). JSON logs carry `requestId`, `userId` (never the email), `route`, `status`, `durationMs`; PII and secrets are filtered |
+| `OWNER_EMAIL` | No | `owner@yourshop.in` | Receives the daily payment-reconciliation e-mail when something is flagged; empty = no e-mail |
 | `SENTRY_DSN` | No | `https://<key>@o0.ingest.sentry.io/<id>` | Backend Sentry project DSN; empty disables Sentry. Must be https |
 | `SENTRY_RELEASE` | No | `v1.4.0` | Release tag; defaults to Render's `RENDER_GIT_COMMIT` |
 | `SENTRY_TRACES_SAMPLE_RATE` | No | `0` | 0 to 1; share of requests sent as performance traces (0 = off) |

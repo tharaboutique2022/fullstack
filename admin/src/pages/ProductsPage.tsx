@@ -139,11 +139,28 @@ export function ProductsPage() {
                         )}
                       </td>
                       <td>
-                        {product.hasVariants
-                          ? `${product.variants?.filter((v) => v.stockStatus === 'in_stock').length ?? 0} in stock`
-                          : product.stockStatus === 'in_stock'
-                            ? 'In stock'
-                            : 'Out of stock'}
+                        {product.hasVariants ? (
+                          <>
+                            {product.variants?.filter((v) => v.stockQuantity > 0).length ?? 0} of{' '}
+                            {product.variants?.length ?? 0} in stock
+                            {product.variants?.some((v) => v.stockQuantity > 0 && v.stockQuantity <= v.lowStockThreshold) ? (
+                              <div style={{ color: '#b45309', fontWeight: 600, fontSize: '0.85rem' }}>Low stock</div>
+                            ) : null}
+                          </>
+                        ) : product.stockQuantity <= 0 ? (
+                          <span style={{ color: '#b91c1c', fontWeight: 600 }}>Out of stock</span>
+                        ) : (
+                          <span
+                            style={
+                              product.stockQuantity <= product.lowStockThreshold
+                                ? { color: '#b45309', fontWeight: 600 }
+                                : undefined
+                            }
+                          >
+                            {product.stockQuantity} in stock
+                            {product.stockQuantity <= product.lowStockThreshold ? ' (low)' : ''}
+                          </span>
+                        )}
                       </td>
                       <td>
                         <span className={`status-pill ${product.isActive ? 'active' : 'inactive'}`}>

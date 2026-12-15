@@ -15,7 +15,8 @@ export function getOptionValueText(value: ProductOptionValueInput): string {
 export interface ProductVariantInput {
   optionValues: string[];
   price: number;
-  stockStatus?: 'in_stock' | 'out_of_stock';
+  stockQuantity?: number;
+  lowStockThreshold?: number;
   sku?: string | null;
   imageUrl?: string | null;
   isActive?: boolean;
@@ -43,7 +44,7 @@ export function generateVariantCombinations(
   return cartesianProduct(valueGroups).map((optionValues) => ({
     optionValues,
     price: basePrice,
-    stockStatus: 'in_stock' as const,
+    stockQuantity: 0,
     isActive: true,
   }));
 }

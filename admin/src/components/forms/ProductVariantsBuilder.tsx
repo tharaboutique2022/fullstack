@@ -33,7 +33,8 @@ export function generateVariantCombinations(
   return cartesianProduct(valueGroups).map((optionValues) => ({
     optionValues,
     price: basePrice,
-    stockStatus: 'in_stock',
+    stockQuantity: 0,
+    lowStockThreshold: 5,
     isActive: true,
   }));
 }
@@ -152,7 +153,8 @@ export function ProductVariantsBuilder({
       return {
         ...variant,
         price: existing.price,
-        stockStatus: existing.stockStatus,
+        stockQuantity: existing.stockQuantity,
+        lowStockThreshold: existing.lowStockThreshold,
         sku: existing.sku,
         imageUrl: existing.imageUrl,
         isActive: existing.isActive,
@@ -269,18 +271,18 @@ export function ProductVariantsBuilder({
                     />
                   </td>
                   <td>
-                    <select
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
                       className="table-input"
-                      value={variant.stockStatus ?? 'in_stock'}
+                      value={variant.stockQuantity ?? 0}
                       onChange={(e) =>
                         updateVariant(index, {
-                          stockStatus: e.target.value as 'in_stock' | 'out_of_stock',
+                          stockQuantity: Math.max(0, Math.floor(Number(e.target.value) || 0)),
                         })
                       }
-                    >
-                      <option value="in_stock">In stock</option>
-                      <option value="out_of_stock">Out of stock</option>
-                    </select>
+                    />
                   </td>
                   <td>
                     <input

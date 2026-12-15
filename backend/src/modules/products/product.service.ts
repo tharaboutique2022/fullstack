@@ -15,6 +15,7 @@ import {
   type ProductWithVariants,
 } from './product.serializer';
 import type { ProductOptionInput, ProductVariantInput } from './variant.utils';
+import { deriveStockStatus } from '../stock/stock.service';
 import { getOptionValueText } from './variant.utils';
 
 interface ListOptions extends Partial<PaginationQuery> {
@@ -110,7 +111,9 @@ async function syncProductVariants(
         productId,
         sku: variant.sku ?? null,
         price: variant.price ?? basePrice,
-        stockStatus: variant.stockStatus ?? 'in_stock',
+        stockQuantity: variant.stockQuantity ?? 0,
+        stockStatus: deriveStockStatus(variant.stockQuantity ?? 0),
+        ...(variant.lowStockThreshold !== undefined ? { lowStockThreshold: variant.lowStockThreshold } : {}),
         imageUrl: variant.imageUrl ?? null,
         isActive: variant.isActive ?? true,
         optionValues: {
@@ -349,7 +352,9 @@ export async function createProduct(data: ProductInput) {
       description: data.description,
       price: data.price,
       imageUrl: data.imageUrl,
-      stockStatus: data.stockStatus ?? 'in_stock',
+      stockQuantity: data.stockQuantity ?? 0,
+      stockStatus: deriveStockStatus(data.stockQuantity ?? 0),
+      ...(data.lowStockThreshold !== undefined ? { lowStockThreshold: data.lowStockThreshold } : {}),
       isActive: data.isActive ?? true,
       hasVariants,
     },
@@ -383,7 +388,10 @@ export async function updateProduct(id: string, data: Partial<ProductInput>) {
       description: data.description,
       price: data.price,
       imageUrl: data.imageUrl,
-      stockStatus: data.stockStatus,
+      ...(data.stockQuantity !== undefined
+        ? { stockQuantity: data.stockQuantity, stockStatus: deriveStockStatus(data.stockQuantity) }
+        : {}),
+      lowStockThreshold: data.lowStockThreshold,
       isActive: data.isActive,
       hasVariants,
     },

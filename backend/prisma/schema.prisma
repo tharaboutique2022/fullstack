@@ -143,6 +143,8 @@ model Product {
   price       Decimal     @db.Decimal(10, 2)
   imageUrl    String?     @map("image_url")
   stockStatus StockStatus @default(in_stock) @map("stock_status")
+  stockQuantity     Int @default(0) @map("stock_quantity")
+  lowStockThreshold Int @default(5) @map("low_stock_threshold")
   isActive    Boolean     @default(true) @map("is_active")
   hasVariants Boolean     @default(false) @map("has_variants")
   createdAt   DateTime    @default(now()) @map("created_at")
@@ -199,6 +201,8 @@ model ProductVariant {
   sku         String?
   price       Decimal     @db.Decimal(10, 2)
   stockStatus StockStatus @default(in_stock) @map("stock_status")
+  stockQuantity     Int @default(0) @map("stock_quantity")
+  lowStockThreshold Int @default(5) @map("low_stock_threshold")
   imageUrl    String?     @map("image_url")
   isActive    Boolean     @default(true) @map("is_active")
   createdAt   DateTime    @default(now()) @map("created_at")

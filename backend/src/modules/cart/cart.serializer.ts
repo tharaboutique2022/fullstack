@@ -14,6 +14,8 @@ export const cartInclude = {
           price: true,
           hasVariants: true,
           stockStatus: true,
+          stockQuantity: true,
+          lowStockThreshold: true,
           isActive: true,
         },
       },
@@ -86,6 +88,8 @@ export function serializeCart(cart: CartWithItems) {
       unitPrice: unitPrice.toFixed(2),
       lineTotal: lineTotal.toFixed(2),
       isAvailable: getLineAvailability(item),
+      availableQuantity: item.variant ? item.variant.stockQuantity : item.product.stockQuantity,
+      lowStockThreshold: item.variant ? item.variant.lowStockThreshold : item.product.lowStockThreshold,
       imageUrl: getDisplayImageUrl(item),
       product: {
         id: item.product.id,

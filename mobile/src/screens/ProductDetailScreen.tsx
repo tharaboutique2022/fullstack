@@ -60,6 +60,7 @@ export function ProductDetailScreen() {
     displayPrice,
     displayImageUrl,
     isAvailable,
+    lowStockLeft,
   } = useProductVariantSelection(product);
 
   const wishlisted = wishlistStatusQuery.data?.wishlisted ?? false;
@@ -212,8 +213,11 @@ export function ProductDetailScreen() {
                 {!isAvailable && product.hasVariants ? (
                   <Text style={styles.stockNote}>Select all options to check availability</Text>
                 ) : null}
-                {product.stockStatus === 'out_of_stock' && !product.hasVariants ? (
+                {product.stockQuantity <= 0 && !product.hasVariants ? (
                   <Text style={styles.outOfStock}>Out of stock</Text>
+                ) : null}
+                {lowStockLeft !== null ? (
+                  <Text style={styles.lowStock}>Only {lowStockLeft} left</Text>
                 ) : null}
 
                 {product.description ? (
@@ -267,5 +271,6 @@ const styles = StyleSheet.create({
   section: { gap: 8 },
   stockNote: { fontSize: 12, color: colors.muted },
   outOfStock: { fontSize: 14, fontWeight: '600', color: colors.danger },
+  lowStock: { fontSize: 13, fontWeight: '600', color: colors.danger },
   added: { fontSize: 14, fontWeight: '600', color: colors.primary },
 });

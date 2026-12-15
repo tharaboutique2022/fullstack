@@ -69,7 +69,15 @@ export async function createProduct(price = 500, overrides: Record<string, unkno
   const n = uid();
   const category = await prisma.productCategory.create({ data: { name: `PCat ${n}`, slug: `pcat-${n}` } });
   return prisma.product.create({
-    data: { categoryId: category.id, name: `Product ${n}`, slug: `prod-${n}`, price, ...overrides },
+    data: {
+      categoryId: category.id,
+      name: `Product ${n}`,
+      slug: `prod-${n}`,
+      price,
+      stockQuantity: 100,
+      stockStatus: 'in_stock',
+      ...overrides,
+    },
   });
 }
 
@@ -92,4 +100,12 @@ export async function createCoupon(overrides: Record<string, unknown> = {}) {
   return prisma.coupon.create({
     data: { code: `SAVE${uid()}`, discountType: 'fixed', discountValue: 50, ...overrides },
   });
+}
+
+export async function createVariantProduct(price = 500, stockQuantity = 5) {
+  const product = await createProduct(price, { hasVariants: true });
+  const variant = await prisma.productVariant.create({
+    data: { productId: product.id, price, stockQuantity, stockStatus: stockQuantity > 0 ? 'in_stock' : 'out_of_stock' },
+  });
+  return { product, variant };
 }

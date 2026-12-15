@@ -48,7 +48,9 @@ export const productSchema = z.object({
   description: z.string().trim().optional().nullable(),
   price: z.coerce.number().positive(),
   imageUrl: optionalImageUrl,
-  stockStatus: z.enum(['in_stock', 'out_of_stock']).optional(),
+  // stockStatus is derived from stockQuantity on the server (in_stock when quantity > 0).
+  stockQuantity: z.coerce.number().int().min(0).optional(),
+  lowStockThreshold: z.coerce.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
   hasVariants: z.boolean().optional(),
   options: z
@@ -64,7 +66,8 @@ export const productSchema = z.object({
       z.object({
         optionValues: z.array(z.string().trim().min(1)).min(1),
         price: z.coerce.number().positive(),
-        stockStatus: z.enum(['in_stock', 'out_of_stock']).optional(),
+        stockQuantity: z.coerce.number().int().min(0).optional(),
+        lowStockThreshold: z.coerce.number().int().min(0).optional(),
         sku: z.string().trim().optional().nullable(),
         imageUrl: optionalImageUrl,
         isActive: z.boolean().optional(),

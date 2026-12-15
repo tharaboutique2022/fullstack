@@ -358,6 +358,7 @@ async function seedProductCatalog() {
         price: product.price,
         imageUrl: PLACEHOLDER_IMAGE,
         stockStatus: 'in_stock',
+        stockQuantity: 10,
         isActive: true,
       },
       create: {
@@ -369,6 +370,7 @@ async function seedProductCatalog() {
         price: product.price,
         imageUrl: PLACEHOLDER_IMAGE,
         stockStatus: 'in_stock',
+        stockQuantity: 10,
         isActive: true,
       },
     });

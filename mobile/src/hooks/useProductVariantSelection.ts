@@ -45,8 +45,20 @@ export function useProductVariantSelection(product?: Product) {
   }, [product, selectedVariant]);
 
   const isAvailable = product?.hasVariants
-    ? !!selectedVariant && selectedVariant.stockStatus === 'in_stock'
-    : product?.stockStatus === 'in_stock';
+    ? !!selectedVariant && selectedVariant.stockQuantity > 0
+    : (product?.stockQuantity ?? 0) > 0;
+
+  // Units left for the current selection (null until a variant is chosen).
+  const stockLeft = product?.hasVariants
+    ? selectedVariant
+      ? selectedVariant.stockQuantity
+      : null
+    : (product?.stockQuantity ?? null);
+  const lowStockThreshold = product?.hasVariants
+    ? (selectedVariant?.lowStockThreshold ?? 0)
+    : (product?.lowStockThreshold ?? 0);
+  const lowStockLeft =
+    stockLeft !== null && stockLeft > 0 && stockLeft <= lowStockThreshold ? stockLeft : null;
 
   return {
     selectedValueIds,
@@ -56,5 +68,6 @@ export function useProductVariantSelection(product?: Product) {
     displayPrice,
     displayImageUrl,
     isAvailable,
+    lowStockLeft,
   };
 }

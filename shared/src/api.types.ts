@@ -102,6 +102,8 @@ export interface Product {
   priceFrom: string;
   imageUrl: string | null;
   stockStatus: StockStatus;
+  stockQuantity: number;
+  lowStockThreshold: number;
   isActive: boolean;
   hasVariants: boolean;
   createdAt: string;
@@ -133,6 +135,8 @@ export interface ProductVariant {
   sku: string | null;
   price: string;
   stockStatus: StockStatus;
+  stockQuantity: number;
+  lowStockThreshold: number;
   imageUrl: string | null;
   isActive: boolean;
   title: string;
@@ -357,7 +361,9 @@ export interface ProductInput {
   description?: string | null;
   price: number;
   imageUrl?: string | null;
-  stockStatus?: StockStatus;
+  /** Source of truth for stock; stockStatus is derived from it on the server. */
+  stockQuantity?: number;
+  lowStockThreshold?: number;
   isActive?: boolean;
   hasVariants?: boolean;
   options?: ProductOptionInput[];
@@ -377,7 +383,8 @@ export interface ProductOptionInput {
 export interface ProductVariantInput {
   optionValues: string[];
   price: number;
-  stockStatus?: StockStatus;
+  stockQuantity?: number;
+  lowStockThreshold?: number;
   sku?: string | null;
   imageUrl?: string | null;
   isActive?: boolean;
@@ -426,6 +433,9 @@ export interface CartItem {
   unitPrice: string;
   lineTotal: string;
   isAvailable: boolean;
+  /** Units currently in stock for this line (product or variant). */
+  availableQuantity: number;
+  lowStockThreshold: number;
   imageUrl: string | null;
   product: CartProductSummary;
   variant: CartVariantSummary | null;

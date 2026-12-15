@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { AppError } from '../../errors/AppError';
 import { formatAddress } from '@ecomm/shared';
 import { resolveOrderAddress } from '../addresses/address.service';
@@ -5,6 +6,7 @@ import { prisma } from '../../config/prisma';
 import { generateOrderNumber } from '../../utils/helpers';
 import { cartInclude } from '../cart/cart.serializer';
 import { calculateCouponDiscount, redeemCoupon, releaseCouponRedemption, validateCouponCode } from '../coupons/coupon.service';
+import { decrementStock, restoreStockForOrder } from '../stock/stock.service';
 import { refundPayment } from '../payments/razorpay.service';
 import { notifyOrderUpdate } from '../../services/notification.service';
 import { calculateOrderTotal } from './order.constants';
@@ -30,6 +32,37 @@ function isLineAvailable(item: {
     return !!item.variant?.isActive && item.variant.stockStatus === 'in_stock';
   }
   return item.product.stockStatus === 'in_stock';
+}
+
+function assertCartAvailable(items: Array<Parameters<typeof isLineAvailable>[0] & { product: { name: string } }>) {
+  const unavailable = items.filter((item) => !isLineAvailable(item));
+  if (unavailable.length) {
+    const names = unavailable.map((item) => item.product.name).join(', ');
+    throw AppError.badRequest(
+      `${names} ${unavailable.length > 1 ? 'are' : 'is'} out of stock or unavailable. Update your cart before checkout.`
+    );
+  }
+}
+
+/**
+ * Cancels an order exactly once and gives back everything it held (stock, coupon use).
+ * The status update is conditional, so when two actors race (user, admin, expiry job) only the
+ * winner restores; the loser gets `false` and does nothing.
+ */
+export async function cancelOrderAndRestore(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+  data: { cancelReason: string }
+): Promise<boolean> {
+  const { count } = await tx.order.updateMany({
+    where: { id: orderId, status: { not: 'cancelled' } },
+    data: { status: 'cancelled', cancelReason: data.cancelReason },
+  });
+  if (count !== 1) return false;
+
+  await restoreStockForOrder(tx, orderId);
+  await releaseCouponRedemption(tx, orderId);
+  return true;
 }
 
 function getVariantTitle(item: {
@@ -59,10 +92,7 @@ export async function getCheckoutQuote(userId: string, couponCode?: string) {
     throw AppError.badRequest('Cart is empty');
   }
 
-  const unavailable = cart.items.filter((item) => !isLineAvailable(item));
-  if (unavailable.length) {
-    throw AppError.badRequest('Some cart items are unavailable. Update your cart before checkout.');
-  }
+  assertCartAvailable(cart.items);
 
   const subtotal = cart.items.reduce(
     (sum, item) => sum + getLineUnitPrice(item) * item.quantity,
@@ -114,10 +144,7 @@ export async function createOrderFromCart(userId: string, input: CreateOrderInpu
     throw AppError.badRequest('Cart is empty');
   }
 
-  const unavailable = cart.items.filter((item) => !isLineAvailable(item));
-  if (unavailable.length) {
-    throw AppError.badRequest('Some cart items are unavailable. Update your cart before checkout.');
-  }
+  assertCartAvailable(cart.items);
 
   const subtotal = cart.items.reduce(
     (sum, item) => sum + getLineUnitPrice(item) * item.quantity,
@@ -167,6 +194,16 @@ export async function createOrderFromCart(userId: string, input: CreateOrderInpu
     if (couponCode) {
       await redeemCoupon(tx, { code: couponCode, userId, orderId: created.id });
     }
+
+    await decrementStock(
+      tx,
+      cart.items.map((item) => ({
+        productId: item.productId,
+        variantId: item.variantId,
+        quantity: item.quantity,
+        name: item.product.name,
+      }))
+    );
 
     await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
 
@@ -274,6 +311,14 @@ export async function cancelOrderByUser(userId: string, orderId: string, input: 
     throw AppError.badRequest('This order can no longer be cancelled');
   }
 
+  // Cancel first (exactly once), then refund: a failed refund is recorded on the order, never lost.
+  await prisma.$transaction(async (tx) => {
+    const won = await cancelOrderAndRestore(tx, orderId, { cancelReason: input.reason });
+    if (!won) {
+      throw AppError.badRequest('This order can no longer be cancelled');
+    }
+  });
+
   if (order.paymentStatus === 'paid') {
     await refundPayment(
       { id: order.id, kind: 'order', number: order.orderNumber, paymentRef: order.paymentRef, refundId: order.refundId },
@@ -281,18 +326,7 @@ export async function cancelOrderByUser(userId: string, orderId: string, input: 
     );
   }
 
-  const updated = await prisma.$transaction(async (tx) => {
-    const cancelled = await tx.order.update({
-      where: { id: orderId },
-      data: {
-        status: 'cancelled',
-        cancelReason: input.reason,
-      },
-      include: orderInclude,
-    });
-    await releaseCouponRedemption(tx, orderId);
-    return cancelled;
-  });
+  const updated = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: orderInclude });
 
   void notifyOrderUpdate(
     userId,

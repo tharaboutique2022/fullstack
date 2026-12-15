@@ -54,13 +54,14 @@ async function resolveCartLine(productId: string, variantId?: string | null) {
       throw AppError.notFound('Product variant not found or unavailable');
     }
 
-    if (variant.stockStatus === 'out_of_stock') {
+    if (variant.stockQuantity <= 0) {
       throw AppError.badRequest('Selected variant is out of stock');
     }
 
     return {
       cartLineKey: buildCartLineKey(productId, variantId),
       variantId,
+      available: variant.stockQuantity,
     };
   }
 
@@ -68,13 +69,14 @@ async function resolveCartLine(productId: string, variantId?: string | null) {
     throw AppError.badRequest('variantId is not allowed for products without variants');
   }
 
-  if (product.stockStatus === 'out_of_stock') {
+  if (product.stockQuantity <= 0) {
     throw AppError.badRequest('Product is out of stock');
   }
 
   return {
     cartLineKey: buildCartLineKey(productId),
     variantId: null,
+    available: product.stockQuantity,
   };
 }
 
@@ -99,7 +101,13 @@ async function getOwnedCartItem(userId: string, itemId: string) {
 }
 
 async function assertLineAvailable(productId: string, variantId: string | null) {
-  await resolveCartLine(productId, variantId);
+  return resolveCartLine(productId, variantId);
+}
+
+function assertWithinStock(quantity: number, available: number) {
+  if (quantity > available) {
+    throw AppError.badRequest(`Only ${available} left in stock`);
+  }
 }
 
 export async function getCart(userId: string) {
@@ -108,7 +116,7 @@ export async function getCart(userId: string) {
 }
 
 export async function addCartItem(userId: string, input: AddCartItemInput) {
-  const { cartLineKey, variantId } = await resolveCartLine(input.productId, input.variantId);
+  const { cartLineKey, variantId, available } = await resolveCartLine(input.productId, input.variantId);
   const cart = await getOrCreateCart(userId);
 
   const existingItem = cart.items.find((item) => item.cartLineKey === cartLineKey);
@@ -117,6 +125,7 @@ export async function addCartItem(userId: string, input: AddCartItemInput) {
   if (nextQuantity > MAX_CART_QUANTITY) {
     throw AppError.badRequest(`Maximum quantity per item is ${MAX_CART_QUANTITY}`);
   }
+  assertWithinStock(nextQuantity, available);
 
   if (existingItem) {
     await prisma.cartItem.update({
@@ -145,7 +154,8 @@ export async function updateCartItem(
   input: UpdateCartItemInput
 ) {
   const item = await getOwnedCartItem(userId, itemId);
-  await assertLineAvailable(item.productId, item.variantId);
+  const { available } = await assertLineAvailable(item.productId, item.variantId);
+  assertWithinStock(input.quantity, available);
 
   await prisma.cartItem.update({
     where: { id: itemId },

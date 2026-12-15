@@ -4,7 +4,6 @@ import type {
   ProductInput,
   ProductOptionInput,
   ProductVariantInput,
-  StockStatus,
 } from '@ecomm/shared/api.types';
 import { getErrorMessage } from '@/lib/apiClient';
 import { ProductVariantsBuilder } from '@/components/forms/ProductVariantsBuilder';
@@ -16,7 +15,8 @@ export interface ProductFormValues {
   slug: string;
   description: string;
   price: string;
-  stockStatus: StockStatus;
+  stockQuantity: string;
+  lowStockThreshold: string;
   isActive: boolean;
   imageUrl: string;
   hasVariants: boolean;
@@ -31,7 +31,8 @@ export const emptyProductForm: ProductFormValues = {
   slug: '',
   description: '',
   price: '',
-  stockStatus: 'in_stock',
+  stockQuantity: '0',
+  lowStockThreshold: '5',
   isActive: true,
   imageUrl: '',
   hasVariants: false,
@@ -47,7 +48,8 @@ export function productToFormValues(product: Product): ProductFormValues {
     slug: product.slug,
     description: product.description ?? '',
     price: product.price,
-    stockStatus: product.stockStatus,
+    stockQuantity: String(product.stockQuantity),
+    lowStockThreshold: String(product.lowStockThreshold),
     isActive: product.isActive,
     imageUrl: product.imageUrl ?? '',
     hasVariants: product.hasVariants,
@@ -65,7 +67,8 @@ export function productToFormValues(product: Product): ProductFormValues {
           .sort((a, b) => a.optionName.localeCompare(b.optionName))
           .map((selection) => selection.value),
         price: Number(variant.price),
-        stockStatus: variant.stockStatus,
+        stockQuantity: variant.stockQuantity,
+        lowStockThreshold: variant.lowStockThreshold,
         sku: variant.sku,
         imageUrl: variant.imageUrl,
         isActive: variant.isActive,
@@ -81,7 +84,8 @@ export function formValuesToProductInput(values: ProductFormValues): ProductInpu
     slug: values.slug.trim() || undefined,
     description: values.description.trim() || null,
     price: Number(values.price),
-    stockStatus: values.stockStatus,
+    stockQuantity: Math.max(0, Math.floor(Number(values.stockQuantity) || 0)),
+    lowStockThreshold: Math.max(0, Math.floor(Number(values.lowStockThreshold) || 0)),
     isActive: values.isActive,
     imageUrl: values.imageUrl.trim() || null,
     hasVariants: values.hasVariants,
@@ -100,7 +104,8 @@ export function formValuesToProductInput(values: ProductFormValues): ProductInpu
     payload.variants = values.variants.map((variant) => ({
       optionValues: variant.optionValues,
       price: variant.price,
-      stockStatus: variant.stockStatus,
+      stockQuantity: variant.stockQuantity ?? 0,
+      lowStockThreshold: variant.lowStockThreshold ?? 5,
       sku: variant.sku ?? null,
       imageUrl: variant.imageUrl ?? null,
       isActive: variant.isActive ?? true,
@@ -218,16 +223,28 @@ export function ProductForm({ values, categories, onChange, error }: ProductForm
       </label>
 
       {!values.hasVariants ? (
-        <label className="form-field">
-          Stock status
-          <select
-            value={values.stockStatus}
-            onChange={(e) => update('stockStatus', e.target.value as StockStatus)}
-          >
-            <option value="in_stock">In stock</option>
-            <option value="out_of_stock">Out of stock</option>
-          </select>
-        </label>
+        <>
+          <label className="form-field">
+            Stock quantity
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={values.stockQuantity}
+              onChange={(e) => update('stockQuantity', e.target.value)}
+            />
+          </label>
+          <label className="form-field">
+            Low-stock alert at
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={values.lowStockThreshold}
+              onChange={(e) => update('lowStockThreshold', e.target.value)}
+            />
+          </label>
+        </>
       ) : null}
 
       <label className="form-field">

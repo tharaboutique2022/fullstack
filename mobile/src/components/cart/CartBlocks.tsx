@@ -61,6 +61,11 @@ export const CartItemRow = memo(function CartItemRow({
           </View>
           <PriceBlock price={parsePrice(item.unitPrice)} size="sm" />
           {!item.isAvailable ? <Text style={styles.unavailable}>Unavailable</Text> : null}
+          {item.isAvailable && item.quantity > item.availableQuantity ? (
+            <Text style={styles.unavailable}>Only {item.availableQuantity} available</Text>
+          ) : item.isAvailable && item.availableQuantity <= item.lowStockThreshold ? (
+            <Text style={styles.unavailable}>Only {item.availableQuantity} left</Text>
+          ) : null}
         </View>
       </View>
 

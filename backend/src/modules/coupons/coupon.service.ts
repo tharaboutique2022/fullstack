@@ -16,8 +16,13 @@ export function calculateCouponDiscount(coupon: Coupon, subtotal: number): numbe
   return Math.min(Math.max(raw, 0), subtotal);
 }
 
-export async function validateCouponCode(code: string, subtotal: number, userId?: string) {
-  const coupon = await prisma.coupon.findFirst({
+export async function validateCouponCode(
+  code: string,
+  subtotal: number,
+  userId?: string,
+  db: Pick<Prisma.TransactionClient, 'coupon' | 'couponRedemption'> = prisma
+) {
+  const coupon = await db.coupon.findFirst({
     where: {
       code: code.trim().toUpperCase(),
       isActive: true,
@@ -37,7 +42,7 @@ export async function validateCouponCode(code: string, subtotal: number, userId?
   }
 
   if (userId) {
-    const used = await prisma.couponRedemption.count({
+    const used = await db.couponRedemption.count({
       where: { couponId: coupon.id, userId, order: { status: { not: 'cancelled' } } },
     });
     if (used >= coupon.perUserLimit) {

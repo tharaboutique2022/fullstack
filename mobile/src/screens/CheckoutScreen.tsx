@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
@@ -54,6 +54,9 @@ export function CheckoutScreen() {
   const [showBreakdown, setShowBreakdown] = useState(false);
   const [contactPhone, setContactPhone] = useState('');
   const [phoneError, setPhoneError] = useState<string | null>(null);
+  // One key per checkout attempt: a double tap or a retry after a lost response returns the same order.
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const placingRef = useRef(false);
 
   const quote = quoteQuery.data;
   const defaultAddress = defaultAddressQuery.data;
@@ -111,6 +114,7 @@ export function CheckoutScreen() {
   }
 
   async function handlePlaceOrder() {
+    if (placingRef.current) return;
     const phoneValidationError = getPhoneValidationError(contactPhone, true);
     setPhoneError(phoneValidationError);
     if (phoneValidationError) {
@@ -128,13 +132,17 @@ export function CheckoutScreen() {
       return;
     }
 
+    placingRef.current = true;
     try {
+      idempotencyKeyRef.current ??= `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}${Math.random().toString(36).slice(2, 12)}`;
       const result = await createOrder.mutateAsync({
         addressId: defaultAddress.id,
         contactPhone: normalizeIndianMobile(contactPhone),
         paymentMethod: 'online',
         couponCode: appliedCoupon?.code,
+        idempotencyKey: idempotencyKeyRef.current,
       });
+      idempotencyKeyRef.current = null; // the order exists; the next checkout gets a fresh key
 
       if (result.payment?.razorpayOrderId && result.payment.keyId) {
         await openPayment(result.payment, result.order.orderNumber);
@@ -170,6 +178,8 @@ export function CheckoutScreen() {
       );
     } catch (error) {
       Alert.alert('Checkout failed', getErrorMessage(error));
+    } finally {
+      placingRef.current = false;
     }
   }
 

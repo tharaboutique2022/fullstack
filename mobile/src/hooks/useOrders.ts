@@ -33,7 +33,8 @@ export function useCreateOrder() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: CreateOrderInput) => ordersApi.create(input),
+    mutationFn: ({ idempotencyKey, ...input }: CreateOrderInput & { idempotencyKey?: string }) =>
+      ordersApi.create(input, idempotencyKey),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: orderKeys.list });
       queryClient.removeQueries({ queryKey: ['orders', 'checkout-quote'] });

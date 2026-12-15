@@ -386,6 +386,7 @@ model Order {
   contactPhone    String? @map("contact_phone")
   cancelReason    String? @map("cancel_reason")
   notes       String?
+  idempotencyKey String? @map("idempotency_key")
   createdAt   DateTime    @default(now()) @map("created_at")
   updatedAt   DateTime    @updatedAt @map("updated_at")
 
@@ -393,6 +394,7 @@ model Order {
   items OrderItem[]
   couponRedemption CouponRedemption?
 
+  @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])
   @@index([status])
   @@map("orders")

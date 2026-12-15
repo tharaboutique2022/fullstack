@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { AppError } from '../../errors/AppError';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { sendSuccess } from '../../utils/apiResponse';
 import { getRouteParam } from '../../utils/routeParams';
@@ -24,14 +25,31 @@ export const getOrder = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const createOrder = asyncHandler(async (req: Request, res: Response) => {
-  const order = await orderService.createOrderFromCart(
+  const idempotencyKey = req.header('Idempotency-Key')?.trim() || null;
+  if (idempotencyKey && idempotencyKey.length > 100) {
+    throw AppError.badRequest('Idempotency-Key must be at most 100 characters');
+  }
+
+  const { order, created } = await orderService.createOrderFromCart(
     req.user!.id,
-    getValidatedBody<CreateOrderInput>(req)
+    getValidatedBody<CreateOrderInput>(req),
+    idempotencyKey
   );
+
+  // A replayed request for an order that is already paid or cancelled has no payment to start.
+  if (!created && (order.paymentStatus === 'paid' || order.status === 'cancelled')) {
+    sendSuccess(res, { order, payment: null }, 'Order already placed', 200);
+    return;
+  }
 
   try {
     const payment = await paymentService.initiateOrderPayment(req.user!.id, order.id);
-    sendSuccess(res, { order, payment }, 'Order placed successfully', 201);
+    sendSuccess(
+      res,
+      { order, payment },
+      created ? 'Order placed successfully' : 'Order already placed',
+      created ? 201 : 200
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Payment could not be started';
     sendSuccess(

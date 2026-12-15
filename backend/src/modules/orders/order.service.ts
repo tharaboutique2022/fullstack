@@ -142,88 +142,131 @@ export async function getOrderById(userId: string, orderId: string) {
   return serializeOrder(order);
 }
 
-export async function createOrderFromCart(userId: string, input: CreateOrderInput) {
-  const cart = await fetchUserCart(userId);
+async function findOrderByIdempotencyKey(userId: string, key: string) {
+  return prisma.order.findFirst({
+    where: { userId, idempotencyKey: key },
+    include: orderInclude,
+  });
+}
 
-  if (!cart?.items.length) {
-    throw AppError.badRequest('Cart is empty');
+/**
+ * Places an order from the user's cart.
+ *
+ * - The cart is read INSIDE the transaction and its items are claimed first (`deleteMany` by id): the
+ *   deleted count must equal the items ordered, so two concurrent submits of the same cart cannot
+ *   both succeed (the second blocks on the row locks, then sees 0 rows and aborts).
+ * - With an `Idempotency-Key`, a repeat request returns the original order instead of a new one.
+ */
+export async function createOrderFromCart(
+  userId: string,
+  input: CreateOrderInput,
+  idempotencyKey?: string | null
+): Promise<{ order: ReturnType<typeof serializeOrder>; created: boolean }> {
+  const key = idempotencyKey?.trim() || null;
+
+  if (key) {
+    const existing = await findOrderByIdempotencyKey(userId, key);
+    if (existing) {
+      return { order: serializeOrder(existing), created: false };
+    }
   }
 
-  assertCartAvailable(cart.items);
-
-  const subtotal = cart.items.reduce(
-    (sum, item) => sum + getLineUnitPrice(item) * item.quantity,
-    0
-  );
-
-  let discount = 0;
-  let couponCode: string | null = null;
-
-  if (input.couponCode?.trim()) {
-    const coupon = await validateCouponCode(input.couponCode, subtotal, userId);
-    discount = Number(coupon.discountAmount);
-    couponCode = coupon.code;
-  }
-
-  const totalAmount = calculateOrderTotal(subtotal, discount);
   const deliveryAddress = await resolveOrderAddress(userId, input.addressId);
   const shippingAddress = formatAddress(deliveryAddress);
 
-  const order = await prisma.$transaction(async (tx) => {
-    const created = await tx.order.create({
-      data: {
-        userId,
-        orderNumber: generateOrderNumber(),
-        status: 'pending',
-        paymentMethod: 'online',
-        couponCode,
-        discountAmount: discount,
-        totalAmount,
-        shippingAddress,
-        contactPhone: input.contactPhone,
-        notes: input.notes ?? null,
-        items: {
-          create: cart.items.map((item) => ({
-            productId: item.productId,
-            variantId: item.variantId,
-            quantity: item.quantity,
-            priceAtOrder: getLineUnitPrice(item),
-            productName: item.product.name,
-            variantTitle: getVariantTitle(item),
-          })),
+  try {
+    const order = await prisma.$transaction(async (tx) => {
+      const cart = await tx.cart.findUnique({ where: { userId }, include: cartInclude });
+
+      if (!cart?.items.length) {
+        throw AppError.badRequest('Cart is empty');
+      }
+
+      const itemIds = cart.items.map((item) => item.id);
+      const claimed = await tx.cartItem.deleteMany({ where: { cartId: cart.id, id: { in: itemIds } } });
+      if (claimed.count !== itemIds.length) {
+        throw AppError.conflict('Your cart changed while placing the order. Please review it and try again.');
+      }
+
+      assertCartAvailable(cart.items);
+
+      const subtotal = cart.items.reduce(
+        (sum, item) => sum + getLineUnitPrice(item) * item.quantity,
+        0
+      );
+
+      let discount = 0;
+      let couponCode: string | null = null;
+
+      if (input.couponCode?.trim()) {
+        const coupon = await validateCouponCode(input.couponCode, subtotal, userId, tx);
+        discount = Number(coupon.discountAmount);
+        couponCode = coupon.code;
+      }
+
+      const created = await tx.order.create({
+        data: {
+          userId,
+          orderNumber: generateOrderNumber(),
+          status: 'pending',
+          paymentMethod: 'online',
+          couponCode,
+          discountAmount: discount,
+          totalAmount: calculateOrderTotal(subtotal, discount),
+          shippingAddress,
+          contactPhone: input.contactPhone,
+          notes: input.notes ?? null,
+          idempotencyKey: key,
+          items: {
+            create: cart.items.map((item) => ({
+              productId: item.productId,
+              variantId: item.variantId,
+              quantity: item.quantity,
+              priceAtOrder: getLineUnitPrice(item),
+              productName: item.product.name,
+              variantTitle: getVariantTitle(item),
+            })),
+          },
         },
-      },
-      include: orderInclude,
+        include: orderInclude,
+      });
+
+      if (couponCode) {
+        await redeemCoupon(tx, { code: couponCode, userId, orderId: created.id });
+      }
+
+      await decrementStock(
+        tx,
+        cart.items.map((item) => ({
+          productId: item.productId,
+          variantId: item.variantId,
+          quantity: item.quantity,
+          name: item.product.name,
+        }))
+      );
+
+      const user = await tx.user.findUnique({ where: { id: userId }, select: { phone: true } });
+      if (user && !user.phone) {
+        await tx.user.update({
+          where: { id: userId },
+          data: { phone: input.contactPhone },
+        });
+      }
+
+      return created;
     });
 
-    if (couponCode) {
-      await redeemCoupon(tx, { code: couponCode, userId, orderId: created.id });
+    return { order: serializeOrder(order), created: true };
+  } catch (error) {
+    // A concurrent request with the same key may have just won: hand back its order.
+    if (key) {
+      const existing = await findOrderByIdempotencyKey(userId, key);
+      if (existing) {
+        return { order: serializeOrder(existing), created: false };
+      }
     }
-
-    await decrementStock(
-      tx,
-      cart.items.map((item) => ({
-        productId: item.productId,
-        variantId: item.variantId,
-        quantity: item.quantity,
-        name: item.product.name,
-      }))
-    );
-
-    await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
-
-    const user = await tx.user.findUnique({ where: { id: userId }, select: { phone: true } });
-    if (user && !user.phone) {
-      await tx.user.update({
-        where: { id: userId },
-        data: { phone: input.contactPhone },
-      });
-    }
-
-    return created;
-  });
-
-  return serializeOrder(order);
+    throw error;
+  }
 }
 
 export async function listAdminOrders(query: ListAdminOrdersQuery) {

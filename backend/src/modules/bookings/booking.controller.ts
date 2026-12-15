@@ -69,6 +69,11 @@ export const updateBookingPayment = asyncHandler(async (req: Request, res: Respo
   sendSuccess(res, booking, 'Booking payment updated successfully');
 });
 
+export const retryBookingRefund = asyncHandler(async (req: Request, res: Response) => {
+  const booking = await bookingService.retryBookingRefund(getRouteParam(req.params.id));
+  sendSuccess(res, booking, booking.refundError ? 'Refund failed again' : 'Refund completed');
+});
+
 export const updateBookingStatus = asyncHandler(async (req: Request, res: Response) => {
   const booking = await bookingService.updateBookingStatus(
     getRouteParam(req.params.id),

@@ -32,5 +32,6 @@ adminRouter.patch(
   validate(updateOrderStatusSchema),
   orderController.updateOrderStatus
 );
+adminRouter.post('/:id/retry-refund', orderController.retryOrderRefund);
 
 export default router;

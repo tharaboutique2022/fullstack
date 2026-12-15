@@ -5,6 +5,7 @@ import {
   useAdminBookings,
   useBookingPaymentMutation,
   useBookingStatusMutation,
+  useRetryBookingRefundMutation,
 } from '@/hooks/useOperations';
 import { QueryState } from '@/components/QueryState';
 import { Modal } from '@/components/Modal';
@@ -52,6 +53,7 @@ export function BookingsPage() {
     status: statusFilter || undefined,
   });
   const statusMutation = useBookingStatusMutation();
+  const retryRefund = useRetryBookingRefundMutation();
   const paymentMutation = useBookingPaymentMutation();
 
   useEffect(() => {
@@ -70,6 +72,12 @@ export function BookingsPage() {
     if (!selectedBooking) return;
     const updated = await statusMutation.mutateAsync({ id: selectedBooking.id, status: nextStatus });
     // The response carries the refund result, so a failed refund shows up immediately.
+    setSelectedBooking((current) => (current ? { ...current, ...updated, user: current.user } : null));
+  }
+
+  async function handleRetryRefund() {
+    if (!selectedBooking) return;
+    const updated = await retryRefund.mutateAsync(selectedBooking.id);
     setSelectedBooking((current) => (current ? { ...current, ...updated, user: current.user } : null));
   }
 
@@ -327,8 +335,24 @@ export function BookingsPage() {
                 ) : null}
                 {selectedBooking.refundError ? (
                   <div className="form-error">
-                    Refund failed: {selectedBooking.refundError}. Refund manually in the Razorpay dashboard.
+                    Refund failed: {selectedBooking.refundError}. Retry, or refund manually in the Razorpay dashboard.
                   </div>
+                ) : null}
+                {selectedBooking.refundError &&
+                selectedBooking.status === 'cancelled' &&
+                selectedBooking.paymentStatus === 'paid' &&
+                !selectedBooking.refundId ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={retryRefund.isPending}
+                    onClick={handleRetryRefund}
+                  >
+                    {retryRefund.isPending ? 'Retrying…' : 'Retry refund'}
+                  </button>
+                ) : null}
+                {retryRefund.error ? (
+                  <div className="form-error">{getErrorMessage(retryRefund.error)}</div>
                 ) : null}
               </div>
               <div>

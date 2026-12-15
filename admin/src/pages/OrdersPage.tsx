@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Order, OrderStatus } from '@ecomm/shared/api.types';
 import { ORDER_STATUS_TRANSITIONS } from '@ecomm/shared';
 import { formatInstantInTimeZone, formatIndianMobileDisplay } from '@ecomm/shared';
-import { useAdminOrders, useOrderStatusMutation } from '@/hooks/useOperations';
+import { useAdminOrders, useOrderStatusMutation, useRetryOrderRefundMutation } from '@/hooks/useOperations';
 import { QueryState } from '@/components/QueryState';
 import { Modal } from '@/components/Modal';
 import { getErrorMessage } from '@/lib/apiClient';
@@ -45,6 +45,7 @@ export function OrdersPage() {
     status: statusFilter || undefined,
   });
   const statusMutation = useOrderStatusMutation();
+  const retryRefund = useRetryOrderRefundMutation();
 
   function openOrder(order: Order) {
     setSelectedOrder(order);
@@ -57,6 +58,12 @@ export function OrdersPage() {
     // The response carries the refund result, so a failed refund shows up immediately.
     setSelectedOrder((current) => (current ? { ...current, ...updated, user: current.user } : null));
     setNextStatus(updated.status);
+  }
+
+  async function handleRetryRefund() {
+    if (!selectedOrder) return;
+    const updated = await retryRefund.mutateAsync(selectedOrder.id);
+    setSelectedOrder((current) => (current ? { ...current, ...updated, user: current.user } : null));
   }
 
   const totalPages = ordersQuery.data?.pagination.totalPages ?? 1;
@@ -224,8 +231,24 @@ export function OrdersPage() {
                 ) : null}
                 {selectedOrder.refundError ? (
                   <div className="form-error">
-                    Refund failed: {selectedOrder.refundError}. Refund manually in the Razorpay dashboard.
+                    Refund failed: {selectedOrder.refundError}. Retry, or refund manually in the Razorpay dashboard.
                   </div>
+                ) : null}
+                {selectedOrder.refundError &&
+                selectedOrder.status === 'cancelled' &&
+                selectedOrder.paymentStatus === 'paid' &&
+                !selectedOrder.refundId ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={retryRefund.isPending}
+                    onClick={handleRetryRefund}
+                  >
+                    {retryRefund.isPending ? 'Retrying…' : 'Retry refund'}
+                  </button>
+                ) : null}
+                {retryRefund.error ? (
+                  <div className="form-error">{getErrorMessage(retryRefund.error)}</div>
                 ) : null}
               </div>
               <div>

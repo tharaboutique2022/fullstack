@@ -53,6 +53,28 @@ export function useAdminBooking(id: string, enabled = true) {
   });
 }
 
+export function useRetryOrderRefundMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => ordersApi.retryRefund(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['adminOrders'] });
+    },
+  });
+}
+
+export function useRetryBookingRefundMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => bookingsApi.retryRefund(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['adminBookings'] });
+    },
+  });
+}
+
 export function useBookingStatusMutation() {
   const queryClient = useQueryClient();
 

@@ -31,6 +31,8 @@ export const ordersApi = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
+  retryRefund: (id: string) =>
+    request<Order>(`/api/admin/orders/${id}/retry-refund`, { method: 'POST' }),
 };
 
 export const bookingsApi = {
@@ -42,6 +44,8 @@ export const bookingsApi = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
+  retryRefund: (id: string) =>
+    request<Booking>(`/api/admin/bookings/${id}/retry-refund`, { method: 'POST' }),
   updatePayment: (id: string, body: UpdateBookingPaymentInput) =>
     request<Booking>(`/api/admin/bookings/${id}/payment`, {
       method: 'PATCH',

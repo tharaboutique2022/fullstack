@@ -18,6 +18,11 @@ Rules: tests only run against `DATABASE_URL_TEST` (guarded in `backend/tests/set
 - Task 1.10 safer order creation (cart read in tx, Idempotency-Key, mobile sends key)
 - Task 1.12 docs (API.md, ENV.md, SETUP.md) + payment verify/sync tests
 
+## Follow-up fixes (done)
+- Refund decided from a fresh read after cancel (order user/admin, booking user/admin)
+- Extra payment for an already paid order/booking refunded and recorded (webhook, verify, sync)
+- Placeholder DB URL in .env.example, timingSafeEqual in verifyRazorpaySignature, admin "Retry refund"
+
 ## In progress
 - (none)
 

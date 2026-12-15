@@ -7,6 +7,7 @@ import {
   markOrderPaymentFailed,
 } from './payment.service';
 import { refundPayment } from './razorpay.service';
+import { isExtraPayment, refundExtraPayment } from './extraPayment.service';
 
 type WebhookPayment = {
   id: string;
@@ -89,7 +90,14 @@ async function onPaymentCaptured(payment: WebhookPayment) {
 
   if (found.kind === 'order') {
     const result = await markOrderPaidOnce(found.order.id, txnId, payment.id);
-    if (!result?.changed) return;
+    if (!result) return;
+    if (!result.changed) {
+      // Already paid by a different payment: refund this extra one, leave the order untouched.
+      if (isExtraPayment(result.order, payment)) {
+        await refundExtraPayment({ kind: 'order', id: result.order.id, number: result.order.orderNumber }, payment);
+      }
+      return;
+    }
 
     if (result.order.status === 'cancelled') {
       // The order was cancelled (e.g. expired) before this payment landed: give the money back.
@@ -117,7 +125,16 @@ async function onPaymentCaptured(payment: WebhookPayment) {
   }
 
   const result = await markBookingPaidOnce(found.booking.id, txnId, payment.id);
-  if (!result?.changed) return;
+  if (!result) return;
+  if (!result.changed) {
+    if (isExtraPayment(result.booking, payment)) {
+      await refundExtraPayment(
+        { kind: 'booking', id: result.booking.id, number: result.booking.bookingNumber },
+        payment
+      );
+    }
+    return;
+  }
 
   if (result.booking.status === 'cancelled') {
     await refundPayment(

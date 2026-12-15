@@ -39,5 +39,6 @@ adminRouter.patch(
   validate(updateBookingStatusSchema),
   bookingController.updateBookingStatus
 );
+adminRouter.post('/:id/retry-refund', bookingController.retryBookingRefund);
 
 export default router;

@@ -80,6 +80,11 @@ export const getAdminOrder = asyncHandler(async (req: Request, res: Response) =>
   sendSuccess(res, order, 'Order fetched successfully');
 });
 
+export const retryOrderRefund = asyncHandler(async (req: Request, res: Response) => {
+  const order = await orderService.retryOrderRefund(getRouteParam(req.params.id));
+  sendSuccess(res, order, order.refundError ? 'Refund failed again' : 'Refund completed');
+});
+
 export const updateOrderStatus = asyncHandler(async (req: Request, res: Response) => {
   const order = await orderService.updateOrderStatus(
     getRouteParam(req.params.id),

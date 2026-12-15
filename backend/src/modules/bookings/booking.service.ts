@@ -36,6 +36,18 @@ async function refundPaidBooking(booking: BookingRefundTarget) {
   );
 }
 
+/**
+ * Decides the refund from a FRESH read taken after the cancel step: the row read before cancelling
+ * can be stale if a payment webhook marked the booking paid in between.
+ */
+async function refundIfPaidAfterCancel(bookingId: string) {
+  const fresh = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
+  if (fresh.paymentStatus !== 'paid') {
+    return { paid: false, refunded: false };
+  }
+  return { paid: true, refunded: await refundPaidBooking(fresh) };
+}
+
 function cancellationMessage(bookingNumber: string, paid: boolean, refunded: boolean) {
   if (!paid) return `Your booking ${bookingNumber} was cancelled.`;
   return refunded
@@ -212,17 +224,14 @@ export async function updateBookingStatus(bookingId: string, input: UpdateBookin
     throw AppError.badRequest(`Booking is already ${existing.status} and cannot be cancelled`);
   }
 
-  let refunded = false;
-  if (existing.paymentStatus === 'paid') {
-    refunded = await refundPaidBooking(existing);
-  }
+  const { paid, refunded } = await refundIfPaidAfterCancel(bookingId);
 
   void notifyBookingUpdate(
     existing.user.id,
     existing.user.email,
     existing.bookingNumber,
     `Booking ${existing.bookingNumber} cancelled`,
-    cancellationMessage(existing.bookingNumber, existing.paymentStatus === 'paid', refunded),
+    cancellationMessage(existing.bookingNumber, paid, refunded),
     existing.id
   );
 
@@ -231,6 +240,25 @@ export async function updateBookingStatus(bookingId: string, input: UpdateBookin
     include: bookingAdminInclude,
   });
   return serializeBooking(booking, { includeUser: true });
+}
+
+/** Admin action: re-run a refund that failed when the booking was cancelled (`refundError` is set). */
+export async function retryBookingRefund(bookingId: string) {
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+  if (!booking) {
+    throw AppError.notFound('Booking not found');
+  }
+  if (booking.status !== 'cancelled' || booking.paymentStatus !== 'paid' || booking.refundId || !booking.refundError) {
+    throw AppError.badRequest('This booking has no failed refund to retry');
+  }
+
+  await refundPaidBooking(booking);
+
+  const fresh = await prisma.booking.findUniqueOrThrow({
+    where: { id: bookingId },
+    include: bookingAdminInclude,
+  });
+  return serializeBooking(fresh, { includeUser: true });
 }
 
 export async function updateBookingPayment(bookingId: string, input: UpdateBookingPaymentInput) {
@@ -307,17 +335,14 @@ export async function cancelBookingByUser(
     throw AppError.badRequest('This booking can no longer be cancelled');
   }
 
-  let refunded = false;
-  if (booking.paymentStatus === 'paid') {
-    refunded = await refundPaidBooking(booking);
-  }
+  const { paid, refunded } = await refundIfPaidAfterCancel(bookingId);
 
   void notifyBookingUpdate(
     userId,
     booking.user.email,
     booking.bookingNumber,
     `Booking ${booking.bookingNumber} cancelled`,
-    cancellationMessage(booking.bookingNumber, booking.paymentStatus === 'paid', refunded),
+    cancellationMessage(booking.bookingNumber, paid, refunded),
     booking.id
   );
 

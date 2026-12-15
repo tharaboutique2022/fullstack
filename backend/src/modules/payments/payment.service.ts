@@ -14,6 +14,8 @@ import {
   verifyRazorpaySignature,
 } from './razorpay.service';
 import { ensurePaymentCaptured, findCapturedPayment } from './payment.capture';
+import { isExtraPayment, refundExtraPayment } from './extraPayment.service';
+import { logger } from '../../utils/logger';
 import type { VerifyPaymentInput } from './payment.validation';
 
 async function loadPayableOrder(userId: string, orderId: string) {
@@ -151,11 +153,14 @@ export async function verifyOrderPayment(userId: string, input: VerifyPaymentInp
     throw AppError.notFound('Order not found');
   }
 
-  if (order.paymentStatus === 'paid') {
+  // Already paid (or paid and refunded): the original payment is never touched. A DIFFERENT valid
+  // payment for the same order is validated below and then refunded as an extra payment.
+  const settled = order.paymentStatus === 'paid' || order.paymentStatus === 'refunded';
+  if (settled && order.paymentRef === input.razorpayPaymentId) {
     return serializeOrder(order);
   }
 
-  if (order.status === 'cancelled' || order.status === 'delivered') {
+  if (!settled && (order.status === 'cancelled' || order.status === 'delivered')) {
     throw AppError.badRequest('This order cannot be paid');
   }
 
@@ -182,9 +187,17 @@ export async function verifyOrderPayment(userId: string, input: VerifyPaymentInp
     throw AppError.badRequest('Payment amount mismatch');
   }
 
-  if (!(await ensurePaymentCaptured(payment))) {
+  const capturedPayment = await ensurePaymentCaptured(payment);
+  if (!capturedPayment) {
     await markOrderPaymentFailed(orderId, input.razorpayOrderId);
     throw AppError.badRequest('Payment was not completed');
+  }
+
+  if (settled) {
+    if (isExtraPayment(order, capturedPayment)) {
+      await refundExtraPayment({ kind: 'order', id: order.id, number: order.orderNumber }, capturedPayment);
+    }
+    return serializeOrder(order);
   }
 
   const updated = await markOrderPaid(
@@ -211,6 +224,8 @@ export async function syncOrderPayment(userId: string, orderId: string) {
   }
 
   if (order.paymentStatus === 'paid') {
+    // Already paid: only look for extra captured payments to refund; never change the order.
+    await refundExtraCapturedPayments({ kind: 'order', id: order.id, number: order.orderNumber }, order);
     return serializeOrder(order);
   }
 
@@ -266,6 +281,30 @@ export async function getOrderPaymentStatus(userId: string, orderId: string) {
   }
 
   return serializeOrder(order);
+}
+
+/**
+ * For an order/booking that is already paid: asks Razorpay for its payments and refunds every other
+ * captured payment of the same amount. Best effort (a Razorpay outage must not break the response);
+ * refunds are idempotent so repeating this is safe.
+ */
+async function refundExtraCapturedPayments(
+  target: { kind: 'order' | 'booking'; id: string; number: string },
+  entity: { paymentStatus: string; paymentRef: string | null; paymentTxnId: string | null; totalAmount: { toString(): string } }
+) {
+  if (!entity.paymentTxnId || !entity.paymentRef) return;
+  try {
+    const response = await fetchRazorpayOrderPayments(entity.paymentTxnId);
+    for (const payment of response.items ?? []) {
+      if (payment.status === 'captured' && isExtraPayment({ id: target.id, ...entity }, payment)) {
+        await refundExtraPayment(target, payment);
+      }
+    }
+  } catch (error) {
+    logger.error(
+      `[payments] could not check extra payments for ${target.kind} ${target.number}: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
 }
 
 async function loadPayableBooking(userId: string, bookingId: string) {
@@ -371,7 +410,9 @@ export async function verifyBookingPayment(
   });
 
   if (!booking) throw AppError.notFound('Booking not found');
-  if (booking.paymentStatus === 'paid') return serializeBooking(booking);
+
+  const settled = booking.paymentStatus === 'paid' || booking.paymentStatus === 'refunded';
+  if (settled && booking.paymentRef === input.razorpayPaymentId) return serializeBooking(booking);
 
   const signatureValid = verifyRazorpaySignature(
     input.razorpayOrderId,
@@ -384,12 +425,22 @@ export async function verifyBookingPayment(
   }
 
   const payment = await fetchRazorpayPayment(input.razorpayPaymentId);
-  if (
-    Number(payment.amount) !== toAmountPaise(booking.totalAmount) ||
-    payment.currency !== 'INR' ||
-    !(await ensurePaymentCaptured(payment))
-  ) {
+  if (Number(payment.amount) !== toAmountPaise(booking.totalAmount) || payment.currency !== 'INR') {
     throw AppError.badRequest('Payment was not completed');
+  }
+  const capturedPayment = await ensurePaymentCaptured(payment);
+  if (!capturedPayment) {
+    throw AppError.badRequest('Payment was not completed');
+  }
+
+  if (settled) {
+    if (isExtraPayment(booking, capturedPayment)) {
+      await refundExtraPayment(
+        { kind: 'booking', id: booking.id, number: booking.bookingNumber },
+        capturedPayment
+      );
+    }
+    return serializeBooking(booking);
   }
 
   const updated = await markBookingPaid(input.bookingId, input.razorpayOrderId, input.razorpayPaymentId);
@@ -413,7 +464,13 @@ export async function syncBookingPayment(userId: string, bookingId: string) {
   });
 
   if (!booking) throw AppError.notFound('Booking not found');
-  if (booking.paymentStatus === 'paid') return serializeBooking(booking);
+  if (booking.paymentStatus === 'paid') {
+    await refundExtraCapturedPayments(
+      { kind: 'booking', id: booking.id, number: booking.bookingNumber },
+      booking
+    );
+    return serializeBooking(booking);
+  }
   if (!booking.paymentTxnId) throw AppError.badRequest('No payment session found for this booking');
 
   const paymentsResponse = await fetchRazorpayOrderPayments(booking.paymentTxnId);

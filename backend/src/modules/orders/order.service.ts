@@ -351,17 +351,8 @@ export async function updateOrderStatus(orderId: string, input: UpdateOrderStatu
     }
   });
 
-  if (input.status === 'cancelled' && existing.paymentStatus === 'paid') {
-    await refundPayment(
-      {
-        id: existing.id,
-        kind: 'order',
-        number: existing.orderNumber,
-        paymentRef: existing.paymentRef,
-        refundId: existing.refundId,
-      },
-      Number(existing.totalAmount)
-    );
+  if (input.status === 'cancelled') {
+    await refundIfPaidAfterCancel(orderId);
   }
 
   const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: orderAdminInclude });
@@ -381,6 +372,52 @@ export async function updateOrderStatus(orderId: string, input: UpdateOrderStatu
   );
 
   return serializeOrder(order, { includeUser: true });
+}
+
+/**
+ * Decides the refund from a FRESH read taken after the cancel step. The row read before cancelling can
+ * be stale: a payment webhook may mark the order paid in between, and refunding from the old row
+ * would leave a cancelled order that keeps the customer's money.
+ */
+async function refundIfPaidAfterCancel(orderId: string) {
+  const fresh = await prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+  if (fresh.paymentStatus !== 'paid') return;
+  await refundPayment(
+    {
+      id: fresh.id,
+      kind: 'order',
+      number: fresh.orderNumber,
+      paymentRef: fresh.paymentRef,
+      refundId: fresh.refundId,
+    },
+    Number(fresh.totalAmount.toString())
+  );
+}
+
+/** Admin action: re-run a refund that failed when the order was cancelled (`refundError` is set). */
+export async function retryOrderRefund(orderId: string) {
+  const order = await prisma.order.findUnique({ where: { id: orderId } });
+  if (!order) {
+    throw AppError.notFound('Order not found');
+  }
+  if (order.status !== 'cancelled' || order.paymentStatus !== 'paid' || order.refundId || !order.refundError) {
+    throw AppError.badRequest('This order has no failed refund to retry');
+  }
+
+  await refundPayment(
+    {
+      id: order.id,
+      kind: 'order',
+      number: order.orderNumber,
+      paymentRef: order.paymentRef,
+      refundId: order.refundId,
+    },
+    Number(order.totalAmount.toString())
+  );
+
+  // Success clears refundError; failure leaves the new error visible. Either way return the order.
+  const fresh = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: orderAdminInclude });
+  return serializeOrder(fresh, { includeUser: true });
 }
 
 const USER_CANCELLABLE_ORDER_STATUSES = new Set(['pending', 'confirmed', 'processing']);
@@ -407,12 +444,7 @@ export async function cancelOrderByUser(userId: string, orderId: string, input: 
     }
   });
 
-  if (order.paymentStatus === 'paid') {
-    await refundPayment(
-      { id: order.id, kind: 'order', number: order.orderNumber, paymentRef: order.paymentRef, refundId: order.refundId },
-      Number(order.totalAmount)
-    );
-  }
+  await refundIfPaidAfterCancel(orderId);
 
   const updated = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: orderInclude });
 

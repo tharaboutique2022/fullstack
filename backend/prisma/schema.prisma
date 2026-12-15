@@ -543,3 +543,22 @@ model Notification {
   @@index([userId, createdAt])
   @@map("notifications")
 }
+
+// A second captured payment for an order/booking that was already paid. It is refunded in full and
+// recorded here; the original payment on the order/booking is never touched.
+model ExtraPaymentRefund {
+  id         String    @id @default(uuid())
+  paymentId  String    @unique @map("payment_id")
+  orderId    String?   @map("order_id")
+  bookingId  String?   @map("booking_id")
+  amount     Decimal   @db.Decimal(10, 2)
+  refundId   String?   @map("refund_id")
+  refundedAt DateTime? @map("refunded_at")
+  error      String?
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  @@index([orderId])
+  @@index([bookingId])
+  @@map("extra_payment_refunds")
+}

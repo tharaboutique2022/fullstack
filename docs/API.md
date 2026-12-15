@@ -230,6 +230,10 @@ Order error cases: `400` cart empty / items unavailable / not enough stock / cou
 
 Only a payment with Razorpay status `captured` marks an order/booking paid. An `authorized` payment is captured for the exact amount first; if that does not end in `captured` the payment is rejected. Amount and currency (INR) must match. A paid, refunded or cancelled order is never moved back to paid by a late verify/sync/webhook.
 
+**Second payments:** if an order/booking is already paid (or refunded) with one payment and Razorpay reports a *different* captured payment of the same amount for it (webhook, verify or sync), that extra payment is refunded in full through Razorpay, logged, and recorded in `extra_payment_refunds` (unique per payment id, with `refundId` or `error`). The order/booking and its original payment are never modified. A failed extra refund is retried on the next webhook delivery or sync.
+
+**Refund decision:** every cancel path (user, admin, booking) decides whether to refund from a fresh read taken after the cancel step, so a payment that lands between the first read and the cancel is still refunded.
+
 `POST /api/payments/razorpay/verify` body:
 
 ```json
@@ -271,6 +275,8 @@ All routes require admin JWT.
 | GET | `/api/admin/bookings` | Query: `page`, `limit`, `status?` |
 | GET | `/api/admin/bookings/:id` | - |
 | PATCH | `/api/admin/bookings/:id/status` | `{ status }` |
+| POST | `/api/admin/orders/:id/retry-refund` | Re-runs a failed refund (cancelled, still `paid`, `refundError` set). `400` otherwise. Returns the order; `refundError` is cleared on success or replaced if it fails again |
+| POST | `/api/admin/bookings/:id/retry-refund` | Same, for a booking |
 
 Order statuses: `pending`, `confirmed`, `processing`, `shipped`, `delivered`, `cancelled`.
 

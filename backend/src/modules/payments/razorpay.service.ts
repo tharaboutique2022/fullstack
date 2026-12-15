@@ -49,8 +49,13 @@ export function verifyRazorpaySignature(
 ): boolean {
   assertRazorpayConfigured();
   const body = `${razorpayOrderId}|${razorpayPaymentId}`;
-  const expected = crypto.createHmac('sha256', env.razorpay.keySecret).update(body).digest('hex');
-  return expected === razorpaySignature;
+  const expected = Buffer.from(
+    crypto.createHmac('sha256', env.razorpay.keySecret).update(body).digest('hex'),
+    'utf8'
+  );
+  const received = Buffer.from(razorpaySignature ?? '', 'utf8');
+  // timingSafeEqual throws on different lengths, and a length mismatch is not a secret.
+  return expected.length === received.length && crypto.timingSafeEqual(expected, received);
 }
 
 export async function fetchRazorpayPayment(razorpayPaymentId: string) {

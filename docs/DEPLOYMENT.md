@@ -76,4 +76,36 @@ Owner actions (needs your Render account), done once per environment:
 
 Rate-limit counters (`backend/src/middleware/rateLimit.ts`) are kept in the memory of one process. With more than one instance each would allow its own quota, and a restart resets them. That is acceptable for one instance; before scaling out, replace the store with Redis.
 
-(Sections for EAS mobile builds, database pool/backups and CI/CD are added by tasks 2.8-2.10.)
+## 6. Database: indexes, connection pool, backups (task 2.9)
+
+### Indexes
+Migration `20261216110000_performance_indexes` adds: `orders.payment_txn_id`, `orders.payment_ref`, `bookings.payment_txn_id`, `bookings.payment_ref` (webhook, refund and reconciliation lookups), `orders(status, payment_status, created_at)` (admin list, unpaid-order expiry), and `products(is_active, created_at)` / `products(is_active, price)` (catalog sorting; category filtering was already indexed). Product text search uses `ILIKE '%term%'`, which a normal index cannot serve; that is fine for a boutique-sized catalog (thousands of rows). If the catalog grows past roughly 50 000 rows, add a `pg_trgm` GIN index on `products(name)` by hand (Prisma cannot model it, so it must be a hand-written migration that you also re-create after any `migrate reset`).
+
+### Connection pool
+Prisma opens up to `cpu_cores * 2 + 1` connections per API process by default. Managed Postgres plans cap total connections (Render: roughly 97 on small plans, fewer on the free/starter tiers), and the cap is shared with migrations, `psql` and any second environment on the same instance. Set the pool explicitly in `DATABASE_URL`:
+
+```
+postgresql://USER:PASSWORD@HOST:5432/DB?connection_limit=10&pool_timeout=20
+```
+
+Guidance: one API instance with `connection_limit` 5 to 10 is plenty for this app. Keep `instances x connection_limit` well below the plan limit minus 5 spare. If you ever run several instances or hit "too many connections", put PgBouncer (Render offers a pooled connection string) in front and use `?pgbouncer=true&connection_limit=...`. The startup log prints `dbPoolSize` (a number, or `default`) so you can confirm what is in effect.
+
+### Backups and restore
+**Automatic:** use a Render Postgres plan that includes backups (paid plans take daily backups and offer point-in-time recovery for a retention window). Free instances have **no** backups and expire; do not run production on one.
+
+**Manual dump** (before risky migrations, and weekly into storage you control):
+
+```powershell
+pg_dump "$env:PROD_DATABASE_URL" -Fc -f "thara-prod-$(Get-Date -Format yyyyMMdd).dump"
+```
+
+**Restore** always goes into a **new, empty** database, never over production:
+
+```powershell
+createdb restore_check                      # or create a database in the Render dashboard
+pg_restore --no-owner --no-privileges -d "<restore database url>" thara-prod-YYYYMMDD.dump
+```
+
+**Restore drill (owner action, do it once before launch and then every quarter):** restore the latest backup into a throwaway database, point a local API at it with `DATABASE_URL`, check that you can sign in as admin and that order, payment and booking counts look right, then delete the throwaway database. A backup that was never restored is not a backup. Never restore into, or run tests against, the production database; tests only use the `*_test` database.
+
+(Sections for EAS mobile builds and CI/CD are added by tasks 2.8 and 2.10.)

@@ -181,6 +181,9 @@ model Product {
   reviews    Review[]
 
   @@index([categoryId, isActive])
+  // Customer catalog: active products sorted by newest or by price.
+  @@index([isActive, createdAt])
+  @@index([isActive, price])
   @@map("products")
 }
 
@@ -419,6 +422,11 @@ model Order {
   @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])
   @@index([status])
+  // Webhook / refund / reconciliation lookups find an order by its Razorpay ids.
+  @@index([paymentTxnId])
+  @@index([paymentRef])
+  // Admin order list filtered by status + payment status, newest first; also the unpaid-order expiry scan.
+  @@index([status, paymentStatus, createdAt])
   @@map("orders")
 }
 
@@ -473,6 +481,8 @@ model Booking {
   @@index([userId, createdAt])
   @@index([status])
   @@index([providerId, bookingDate, bookingTime])
+  @@index([paymentTxnId])
+  @@index([paymentRef])
   @@map("bookings")
 }
 

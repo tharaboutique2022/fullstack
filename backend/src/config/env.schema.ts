@@ -165,6 +165,17 @@ export function loadEnv(source: Record<string, string | undefined>) {
 export type Env = ReturnType<typeof loadEnv>;
 
 /** Non-secret summary for the startup log. Never includes keys, passwords or connection strings. */
+/** Reads `connection_limit` from the database URL (Prisma's pool size) without exposing any other part of it. */
+export function poolSizeOf(databaseUrl: string): number | 'default' {
+  try {
+    const raw = new URL(databaseUrl).searchParams.get('connection_limit');
+    const parsed = raw ? Number.parseInt(raw, 10) : NaN;
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : 'default';
+  } catch {
+    return 'default';
+  }
+}
+
 export function describeEnv(env: Env) {
   return {
     mode: env.nodeEnv,
@@ -178,5 +189,7 @@ export function describeEnv(env: Env) {
     razorpayConfigured: Boolean(env.razorpay.keyId && env.razorpay.keySecret),
     smtpConfigured: Boolean(env.smtp.host),
     jwtExpiresIn: env.jwtExpiresIn,
+    // Prisma's default pool is (CPU cores x 2 + 1); set connection_limit in DATABASE_URL to control it.
+    dbPoolSize: poolSizeOf(env.databaseUrl),
   };
 }

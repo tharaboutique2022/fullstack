@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeEnv, EnvValidationError, loadEnv } from '../src/config/env.schema';
+import { describeEnv, EnvValidationError, loadEnv, poolSizeOf } from '../src/config/env.schema';
 import { resolveSeedAdmin } from '../src/config/seedAdmin';
 
 const strongSecret = 'k3Jx9vQ2mT7pL0aZ5nB8cD1eF4gH6iJ9wX2yU5rV8tS';
@@ -109,6 +109,21 @@ describe('describeEnv', () => {
     for (const secret of [strongSecret, 'rzp-key-secret-value', 'whsec-value-123456', 'mailer-pass', 'postgresql://']) {
       expect(summary).not.toContain(secret);
     }
+  });
+});
+
+describe('poolSizeOf', () => {
+  it('reads connection_limit and falls back to default', () => {
+    expect(poolSizeOf('postgresql://u:p@h:5432/db?connection_limit=5&pool_timeout=20')).toBe(5);
+    expect(poolSizeOf('postgresql://u:p@h:5432/db')).toBe('default');
+    expect(poolSizeOf('postgresql://u:p@h:5432/db?connection_limit=abc')).toBe('default');
+    expect(poolSizeOf('not a url')).toBe('default');
+  });
+
+  it('is reported in the startup summary without leaking the URL', () => {
+    const summary = describeEnv(loadEnv(prod({ DATABASE_URL: 'postgresql://u:topsecret@db.internal:5432/app?connection_limit=7' })));
+    expect(summary.dbPoolSize).toBe(7);
+    expect(JSON.stringify(summary)).not.toContain('topsecret');
   });
 });
 

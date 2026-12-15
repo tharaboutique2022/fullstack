@@ -12,12 +12,13 @@ Rules: after each task run `npm run build` (backend), `npx tsc --noEmit` (admin,
 - 2.5 CORS 403 envelope, strict CSP + Permissions-Policy, body limits per route group, request id on every response and log line, no internals in production errors
 - 2.6 Graceful shutdown (`src/lifecycle.ts`), `/ready`, process error handlers, keep-alive tuning
 - 2.7 Dockerfile (multi-stage, non-root, tini), `.dockerignore`, compose (fixed volume path, healthchecks, `stack` profile, `migrate` step), `engines` Node >=20, `docs/DEPLOYMENT.md`. **Not built locally: Docker is not installed here.**
+- 2.9 Indexes (migration `20261216110000_performance_indexes`), pool-size guidance + `dbPoolSize` in startup log, backup/restore/drill docs
 
 ## In progress
-- 2.9 Indexes, pool size, backups
+- 2.8 EAS profiles and deployment doc
 
 ## Next
-2.8, 2.10, 2.11, 2.12, 2.13, 2.14
+2.10, 2.11, 2.12, 2.13, 2.14
 
 ## Blockers
 None.

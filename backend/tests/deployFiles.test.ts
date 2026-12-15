@@ -142,5 +142,22 @@ describe('package engines', () => {
 describe('release docs', () => {
   it('exist', () => {
     expect(existsSync(resolve(root, 'docs/DEPLOYMENT.md'))).toBe(true);
+    expect(existsSync(resolve(root, 'docs/RUNBOOK.md'))).toBe(true);
+  });
+
+  it('runbook covers rollback, restore, every secret rotation, payment failures and uptime', () => {
+    const runbook = read('docs/RUNBOOK.md');
+    for (const heading of [/Roll back a deploy/, /Restore the database/, /JWT secret/, /Razorpay API keys/, /webhook secret/i, /Payments are failing/, /Uptime monitoring/, /Contacts/, /Drills/]) {
+      expect(runbook).toMatch(heading);
+    }
+    expect(runbook).toContain('/ready');
+  });
+
+  it('runbook and deployment docs contain no real-looking secrets', () => {
+    for (const file of ['docs/RUNBOOK.md', 'docs/DEPLOYMENT.md']) {
+      const text = read(file);
+      expect(text).not.toMatch(/rzp_(live|test)_[A-Za-z0-9]{8,}/);
+      expect(text).not.toMatch(/postgres(ql)?:\/\/[^\s<:]+:[^\s<@]+@(?!HOST)/);
+    }
   });
 });

@@ -16,6 +16,10 @@
     "./apiClient": {
       "types": "./dist/apiClient.d.ts",
       "default": "./dist/apiClient.js"
+    },
+    "./scrub": {
+      "types": "./dist/scrub.d.ts",
+      "default": "./dist/scrub.js"
     }
   },
   "scripts": {

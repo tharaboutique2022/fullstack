@@ -9,6 +9,8 @@ import { OrdersPage } from '@/pages/OrdersPage';
 import { BookingsPage } from '@/pages/BookingsPage';
 import { CustomersPage } from '@/pages/CustomersPage';
 import { CouponsPage } from '@/pages/CouponsPage';
+import { SentryTestPage } from '@/pages/SentryTestPage';
+import { appEnv } from '@/lib/sentry';
 
 export function AppRouter() {
   return (
@@ -24,6 +26,7 @@ export function AppRouter() {
           <Route path="/bookings" element={<BookingsPage />} />
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="/coupons" element={<CouponsPage />} />
+          {appEnv !== 'production' && <Route path="/sentry-test" element={<SentryTestPage />} />}
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

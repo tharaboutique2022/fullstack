@@ -1,3 +1,4 @@
+import { reportError } from '../../observability/sentry';
 import type { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../../utils/apiResponse';
 import { logger } from '../../utils/logger';
@@ -27,7 +28,7 @@ export async function razorpayWebhook(req: Request, res: Response) {
     sendSuccess(res, { received: true }, 'Webhook processed');
   } catch (error) {
     // Unexpected failure (e.g. DB down): non-2xx makes Razorpay retry. Handlers are idempotent.
-    logger.error(`[webhook] failed to process ${event.event}: ${error instanceof Error ? error.message : String(error)}`);
+    reportError(error, { area: 'webhook', extra: { event: event.event } });
     sendError(res, 'Webhook processing failed', 500, 'INTERNAL_ERROR');
   }
 }

@@ -152,3 +152,32 @@ Never put `DATABASE_URL`, Razorpay or SMTP secrets in GitHub: they live only in 
 
 ### Dependency audit results at the time of writing
 `npm audit fix` (non-breaking) was applied to the backend and admin, and `nodemailer` was moved to 10.x because 9.x had high-severity advisories. Among the fixes: `proxy-addr` (a critical IP-spoofing flaw in the code that resolves `X-Forwarded-For`, which our rate limiting relies on), `zod`, `body-parser`, `react-router`. Backend and admin now report 0 high/critical findings in production dependencies.
+
+## 9. Error tracking and logs (task 2.11)
+
+### Sentry
+Three Sentry projects (one each for backend, admin, mobile) keep issues separate; the environment (`staging` / `production`) is a tag inside each project, set from `APP_ENV` (backend), `VITE_APP_ENV` (admin) and `EXPO_PUBLIC_APP_ENV` (mobile, already set per profile in `eas.json`). Releases: backend uses `RENDER_GIT_COMMIT`, admin `VITE_RELEASE`.
+
+Everything that leaves an app goes through one scrubber (`shared/src/scrub.ts`): emails, phone numbers, JWTs, bearer tokens, Razorpay keys, card numbers and UPI ids are removed from messages and breadcrumbs, keys like `password`, `token`, `email`, `phone`, `address`, `razorpay_*` are blanked, request bodies/cookies/auth headers/query strings are dropped, and only the user **id** is kept. It is unit tested (`backend/tests/observability.test.ts`).
+
+Owner actions (needs a Sentry account):
+1. Create the three projects. Put each DSN in: Render env `SENTRY_DSN` (backend, per environment), the admin hosting build env `VITE_SENTRY_DSN`, and mobile `EXPO_PUBLIC_SENTRY_DSN` in the `staging` / `production` profile `env` of `mobile/eas.json`. A DSN only allows sending events, which is why the apps may contain it.
+2. For readable mobile stack traces set `SENTRY_ORG`, `SENTRY_PROJECT` and (as an EAS secret, never in git) `SENTRY_AUTH_TOKEN` so EAS Build uploads source maps; after `eas update` run `npx sentry-expo-upload-sourcemaps dist`.
+3. **Verify** on staging, one by one:
+   - Backend: on the staging service shell run `npm run sentry:test --workspace=backend` (or locally with the staging DSN and `APP_ENV=staging`).
+   - Admin: sign in to staging and open `/sentry-test`, press the button (the route does not exist when `VITE_APP_ENV=production`).
+   - Mobile: staging build, Account tab, "Send Sentry test error".
+   Each must appear in its project with the right environment and with no email or phone in it.
+4. Alert rules (Sentry, Alerts, Create alert), notify the owner by email and the Sentry mobile app push:
+   | Rule | Condition |
+   |---|---|
+   | 5xx spike | backend, environment production, issues with tag `area:http`, more than 5 events in 5 minutes |
+   | Webhook failures | tag `area:webhook`, any new event |
+   | Refund failures | tag `area:refund`, any new event |
+   | Expiry job failures | tag `area:expiry`, any new event |
+   | Reconciliation failures | tag `area:reconciliation`, any new event |
+   | Process crashes | tag `area:process`, any event |
+   | New issue in production (all three projects) | first seen, environment production |
+
+### Logs
+Production writes one JSON object per line to stdout (Render shows and searches them): `time`, `level`, `type`, `msg`, and for requests `requestId`, `method`, `route` (pattern such as `/api/orders/:id`), `status`, `durationMs`, `userId` (id only). Search by `requestId` (also returned to clients in `X-Request-Id`). Passwords, tokens, OTPs, emails, phones and addresses are filtered both by field name and by pattern; auth request bodies are never logged. Set `LOG_FORMAT=pretty` locally for coloured output.

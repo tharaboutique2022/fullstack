@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { reportError } from '../../observability/sentry';
 import Razorpay from 'razorpay';
 import { env } from '../../config/env';
 import { prisma } from '../../config/prisma';
@@ -116,7 +117,7 @@ export async function refundPayment(entity: RefundableEntity, amountInr: number)
 
   if (!entity.paymentRef) {
     const message = 'No Razorpay payment reference on record; refund must be done manually';
-    logger.error(`Refund failed for ${entity.kind} ${entity.number}: ${message}`);
+    reportError(new Error(message), { area: 'refund', extra: { kind: entity.kind, number: entity.number } });
     await save({ refundError: message });
     return false;
   }
@@ -136,7 +137,7 @@ export async function refundPayment(entity: RefundableEntity, amountInr: number)
     return true;
   } catch (error) {
     const message = formatRazorpayError(error);
-    logger.error(`Refund failed for ${entity.kind} ${entity.number}: ${message}`);
+    reportError(new Error(message), { area: 'refund', extra: { kind: entity.kind, number: entity.number } });
     await save({ refundError: message });
     return false;
   }

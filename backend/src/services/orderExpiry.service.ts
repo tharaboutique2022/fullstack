@@ -1,3 +1,4 @@
+import { reportError } from '../observability/sentry';
 import { UNPAID_ORDER_EXPIRY_MINUTES } from '@ecomm/shared';
 import { prisma } from '../config/prisma';
 import { logger } from '../utils/logger';
@@ -103,7 +104,7 @@ export function startOrderExpiryJob(): NodeJS.Timeout {
         logger.info(`[order-expiry] cancelled ${result.cancelled}, paid-instead ${result.paidInstead}, skipped ${result.skipped}`);
       }
     } catch (error) {
-      logger.error(`[order-expiry] run failed: ${error instanceof Error ? error.message : String(error)}`);
+      reportError(error, { area: 'expiry' });
     } finally {
       running = false;
     }

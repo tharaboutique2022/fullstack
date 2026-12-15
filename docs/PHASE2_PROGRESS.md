@@ -15,12 +15,13 @@ Rules: after each task run `npm run build` (backend), `npx tsc --noEmit` (admin,
 - 2.9 Indexes (migration `20261216110000_performance_indexes`), pool-size guidance + `dbPoolSize` in startup log, backup/restore/drill docs
 - 2.8 `mobile/eas.json` development/staging/production profiles (renamed `preview` to `staging`), release-build guard for non-https/placeholder API URL, mobile section of `docs/DEPLOYMENT.md`
 - 2.10 `ci.yml`, `deploy.yml`, `dependabot.yml`; `npm audit fix` on backend and admin (critical `proxy-addr`, `zod`, `body-parser`, `react-router`), `nodemailer` 9 to 10 (high advisories); mobile audit is report-only (Expo tooling)
+- 2.11 Sentry (backend `@sentry/node`, admin `@sentry/react`, mobile `@sentry/react-native` via the Expo plugin and `getSentryExpoConfig`), shared scrubber, structured JSON logs, `reportError` with `area` tags for alert rules, `npm run sentry:test`, test pages in non-production. New dependencies: `@sentry/node`, `@sentry/react`, `@sentry/react-native`
 
 ## In progress
-- 2.11 Sentry and structured logs
+- 2.12 Runbook
 
 ## Next
-2.12, 2.13, 2.14
+2.13, 2.14
 
 ## Blockers
 None.
@@ -39,3 +40,4 @@ None.
 6. **Render** (2.7/2.8): create staging and production services, environment variables, pre-deploy migration command and Razorpay webhooks as listed in `docs/DEPLOYMENT.md` section 3.
 7. **EAS** (2.8): replace `REPLACE-WITH-STAGING-API-URL` in `mobile/eas.json`; confirm the `production` profile URL is the production API (it still points at the existing `fullstack-kzxl.onrender.com`). The `preview` profile was renamed `staging`.
 8. **GitHub** (2.10): create `staging` and `production` environments (secret `RENDER_DEPLOY_HOOK`, variable `API_URL`, required reviewers on production), branch protection, Render auto-deploy off, optional `GITLEAKS_LICENSE` for org repos, Dependabot alerts. Details in `docs/DEPLOYMENT.md` section 8.
+9. **Sentry** (2.11): create 3 projects, set DSNs per environment, `SENTRY_AUTH_TOKEN` as an EAS secret, verify the test error from each app on staging, create the alert rules. Details: `docs/DEPLOYMENT.md` section 9.

@@ -5,8 +5,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthBootstrap } from '@/components/auth/AuthBootstrap';
 import { queryClient } from '@/lib/queryClient';
 import { RootNavigator } from '@/navigation/RootNavigator';
+import { initSentry, Sentry } from '@/lib/sentry';
 
-export default function App() {
+initSentry();
+
+function App() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
@@ -20,3 +23,6 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+
+// Reports JavaScript crashes of the whole app tree to Sentry (no-op when no DSN is configured).
+export default Sentry.wrap(App);

@@ -1,3 +1,4 @@
+import { reportError } from '../../observability/sentry';
 import { prisma } from '../../config/prisma';
 import { logger } from '../../utils/logger';
 import { notifyPaymentSuccess } from '../../services/notification.service';
@@ -219,7 +220,7 @@ async function onRefundFailed(refund: WebhookRefund) {
     return;
   }
   const message = refund.error_description || `Razorpay reported refund ${refund.id} as failed`;
-  logger.error(`[webhook] refund failed for ${target.kind} ${target.id}: ${message}`);
+  reportError(new Error(message), { area: 'refund', extra: { source: 'webhook refund.failed', kind: target.kind, id: target.id } });
   // Back to "paid" so the admin can see the money was not returned and retry.
   await updateRefundFields(target.kind, target.id, {
     paymentStatus: 'paid',

@@ -6,3 +6,4 @@ export * from './address';
 export * from './phone';
 export { ApiClientError, apiRequest } from './apiClient';
 export type { ApiClientOptions } from './apiClient';
+export * from './scrub';

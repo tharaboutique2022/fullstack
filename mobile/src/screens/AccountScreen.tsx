@@ -9,6 +9,7 @@ import { logout } from '@/hooks/useAuth';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import type { AccountStackParamList } from '@/navigation/types';
 import { colors, type } from '@/theme/styles';
+import { appEnv, captureTestError } from '@/lib/sentry';
 
 const menuItems: {
   label: string;
@@ -115,6 +116,13 @@ export function AccountScreen() {
               <Ionicons name="chevron-forward" size={18} color={colors.mutedLight} />
             </Pressable>
           ))}
+
+          {appEnv !== 'production' ? (
+            // Staging/development only: confirms errors reach Sentry tagged with this build's environment.
+            <Pressable style={styles.menuItem} onPress={captureTestError}>
+              <Text style={type.title}>Send Sentry test error ({appEnv})</Text>
+            </Pressable>
+          ) : null}
 
           {isAuthenticated ? (
             <Button label="Sign out" variant="primary" onPress={handleSignOut} />

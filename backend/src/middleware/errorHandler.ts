@@ -5,6 +5,7 @@ import { AppError } from '../errors/AppError';
 import { sendError } from '../utils/apiResponse';
 import { logger } from '../utils/logger';
 import { env } from '../config/env';
+import { reportError } from '../observability/sentry';
 
 function logHandledError(
   req: Request,
@@ -16,7 +17,7 @@ function logHandledError(
   log(label, {
     requestId: req.requestId,
     method: req.method,
-    path: req.originalUrl,
+    path: req.originalUrl.split('?')[0],
     ...meta,
   });
 }
@@ -43,6 +44,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
 
     // A 5xx AppError may carry internal wording; clients only get a generic line in production.
     const message = err.statusCode >= 500 && env.isProduction ? 'Internal server error' : err.message;
+    if (err.statusCode >= 500) reportError(err, { area: 'http', requestId: req.requestId, userId: req.user?.id });
     return sendError(res, message, err.statusCode, err.code, err.details);
   }
 
@@ -95,6 +97,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     message: err instanceof Error ? err.message : 'Unknown error',
     stack: err instanceof Error ? err.stack : undefined,
   });
+  reportError(err, { area: 'http', requestId: req.requestId, userId: req.user?.id });
 
   const message =
     env.isProduction

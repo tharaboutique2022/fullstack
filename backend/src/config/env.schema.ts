@@ -41,6 +41,11 @@ const rawSchema = z.object({
   SMTP_PASS: optionalString,
   SMTP_FROM: z.preprocess(emptyToUndefined, z.string().default('Thara Boutique <noreply@tharaboutique.com>')),
   APP_NAME: z.preprocess(emptyToUndefined, z.string().default('Thara Boutique')),
+  LOG_FORMAT: z.preprocess(emptyToUndefined, z.enum(['json', 'pretty']).optional()),
+  SENTRY_DSN: optionalString,
+  SENTRY_RELEASE: optionalString,
+  RENDER_GIT_COMMIT: optionalString,
+  SENTRY_TRACES_SAMPLE_RATE: z.preprocess(emptyToUndefined, z.coerce.number().min(0).max(1).default(0)),
 });
 
 function parseOrigins(value: string | undefined): string[] {
@@ -130,6 +135,10 @@ export function loadEnv(source: Record<string, string | undefined>) {
     if (!v.SMTP_PASS) problems.push('SMTP_PASS is required in production');
   }
 
+  if (v.SENTRY_DSN && !/^https:\/\/[^/\s]+\/\S+$/.test(v.SENTRY_DSN)) {
+    problems.push('SENTRY_DSN must be a https DSN URL copied from the Sentry project settings');
+  }
+
   if (problems.length) throw new EnvValidationError(problems);
 
   return {
@@ -159,6 +168,13 @@ export function loadEnv(source: Record<string, string | undefined>) {
       from: v.SMTP_FROM,
     },
     appName: v.APP_NAME,
+    logFormat: (v.LOG_FORMAT ?? (isProduction ? 'json' : 'pretty')) as 'json' | 'pretty',
+    sentry: {
+      dsn: v.SENTRY_DSN ?? '',
+      // Release tag: explicit value, else the commit Render deployed.
+      release: v.SENTRY_RELEASE ?? v.RENDER_GIT_COMMIT,
+      tracesSampleRate: v.SENTRY_TRACES_SAMPLE_RATE,
+    },
   };
 }
 
@@ -189,6 +205,9 @@ export function describeEnv(env: Env) {
     razorpayConfigured: Boolean(env.razorpay.keyId && env.razorpay.keySecret),
     smtpConfigured: Boolean(env.smtp.host),
     jwtExpiresIn: env.jwtExpiresIn,
+    logFormat: env.logFormat,
+    sentryConfigured: Boolean(env.sentry.dsn),
+    release: env.sentry.release ?? null,
     // Prisma's default pool is (CPU cores x 2 + 1); set connection_limit in DATABASE_URL to control it.
     dbPoolSize: poolSizeOf(env.databaseUrl),
   };

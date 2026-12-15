@@ -1,5 +1,6 @@
 import type { Server } from 'http';
 import { logger } from './utils/logger';
+import { flushSentry, reportError } from './observability/sentry';
 
 let shuttingDown = false;
 
@@ -66,6 +67,8 @@ export function createShutdown(deps: ShutdownDeps) {
         if (code === 0) code = 1;
       }
 
+      await flushSentry();
+
       try {
         await deps.disconnect();
       } catch (error) {
@@ -81,12 +84,6 @@ export function createShutdown(deps: ShutdownDeps) {
   };
 }
 
-function describeError(error: unknown): Record<string, unknown> {
-  return error instanceof Error
-    ? { name: error.name, message: error.message, stack: error.stack }
-    : { value: String(error) };
-}
-
 /**
  * A rejected promise nobody handled, or an exception nobody caught, means the process is in an unknown state.
  * Log it, then exit (the platform restarts us) instead of carrying on half broken.
@@ -98,11 +95,11 @@ export function registerProcessHandlers(
   target.on('SIGINT', () => void shutdown('SIGINT', 0));
   target.on('SIGTERM', () => void shutdown('SIGTERM', 0));
   target.on('unhandledRejection', (reason) => {
-    logger.error('Unhandled promise rejection', describeError(reason));
+    reportError(reason, { area: 'process', extra: { kind: 'unhandledRejection' } });
     void shutdown('unhandledRejection', 1, 10_000);
   });
   target.on('uncaughtException', (error) => {
-    logger.error('Uncaught exception', describeError(error));
+    reportError(error, { area: 'process', extra: { kind: 'uncaughtException' } });
     void shutdown('uncaughtException', 1, 5_000);
   });
 }

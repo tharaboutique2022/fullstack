@@ -1,3 +1,4 @@
+import { scrubValue } from '@ecomm/shared';
 import { env } from '../config/env';
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
@@ -27,6 +28,21 @@ function shouldLog(level: LogLevel): boolean {
   return LEVEL_WEIGHT[level] >= minLevel;
 }
 
+/** One JSON object per line (what Render / log search tools expect). PII and secrets are filtered by key and by pattern. */
+export function formatJsonLine(level: LogLevel, label: string, message: string, meta?: Record<string, unknown>): string {
+  const safe = meta ? (scrubValue(meta) as Record<string, unknown>) : {};
+  // Reserved fields are written last so a meta key can never overwrite them.
+  return JSON.stringify({ ...safe, time: new Date().toISOString(), level, type: label.toLowerCase(), msg: scrubValue(message) });
+}
+
+function printJson(level: LogLevel, label: string, message: string, meta?: Record<string, unknown>): void {
+  if (!shouldLog(level)) return;
+  const line = formatJsonLine(level, label, message, meta);
+  if (level === 'error') console.error(line);
+  else if (level === 'warn') console.warn(line);
+  else console.log(line);
+}
+
 function printLines(level: LogLevel, label: string, lines: string[]): void {
   if (!shouldLog(level)) {
     return;
@@ -54,6 +70,11 @@ function printLines(level: LogLevel, label: string, lines: string[]): void {
 }
 
 function write(level: LogLevel, label: string, message: string, meta?: Record<string, unknown>): void {
+  if (env.logFormat === 'json') {
+    printJson(level, label, message, meta);
+    return;
+  }
+
   if (!meta || !Object.keys(meta).length) {
     printLines(level, label, [message]);
     return;

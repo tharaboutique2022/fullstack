@@ -24,6 +24,10 @@
 | `RAZORPAY_WEBHOOK_SECRET` | Yes (payments) | `whsec_...` | Secret entered when creating the webhook in Razorpay Dashboard → Settings → Webhooks. Used to verify `X-Razorpay-Signature`; without it the webhook endpoint rejects every call |
 | `RAZORPAY_MERCHANT_NAME` | No | `Thara Boutique` | Name shown on Razorpay checkout |
 
+| `LOG_FORMAT` | No | `json` | `json` (default in production) or `pretty` (default otherwise). JSON logs carry `requestId`, `userId` (never the email), `route`, `status`, `durationMs`; PII and secrets are filtered |
+| `SENTRY_DSN` | No | `https://<key>@o0.ingest.sentry.io/<id>` | Backend Sentry project DSN; empty disables Sentry. Must be https |
+| `SENTRY_RELEASE` | No | `v1.4.0` | Release tag; defaults to Render's `RENDER_GIT_COMMIT` |
+| `SENTRY_TRACES_SAMPLE_RATE` | No | `0` | 0 to 1; share of requests sent as performance traces (0 = off) |
 | `DATABASE_URL_TEST` | Tests only | `postgresql://postgres:postgres@localhost:5432/ecomm_beauty_test` | **Separate** database used by `npm test`. The name must contain `test` and differ from `DATABASE_URL`; the tests refuse to run otherwise. Migrations are applied to it automatically |
 
 Copy from `backend/.env.example` and update values before production deployment.

@@ -1,6 +1,11 @@
 import { networkInterfaces } from 'os';
-import app from './app';
 import { describeEnv, env } from './config/env';
+import { initSentry } from './observability/sentry';
+
+// Sentry first, before Express is loaded, so it can instrument it.
+initSentry();
+
+import app from './app';
 import { prisma } from './config/prisma';
 import { startOrderExpiryJob } from './services/orderExpiry.service';
 import { createShutdown, registerProcessHandlers } from './lifecycle';

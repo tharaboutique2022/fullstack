@@ -7,6 +7,9 @@ const SENSITIVE_PATHS = ['/api/auth'];
 
 type ApiPayload = ApiSuccessResponse | ApiErrorResponse;
 
+/** Path without the query string (queries can carry ids and tokens). */
+const pathOf = (req: Request): string => req.originalUrl.split('?')[0];
+
 function shouldLogBody(path: string): boolean {
   return !SENSITIVE_PATHS.some((item) => path.startsWith(item));
 }
@@ -54,7 +57,7 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
 
   captureResponsePayload(res);
 
-  logger.http(`→ ${req.method} ${req.originalUrl}`, {
+  logger.http(`→ ${req.method} ${pathOf(req)}`, {
     requestId,
     ip: req.ip,
     userAgent: req.get('user-agent') ?? undefined,
@@ -65,16 +68,20 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
     const durationMs = Date.now() - startedAt;
     const errorDetails = getErrorDetails(res.locals.responsePayload);
     const status = res.statusCode;
+    // Route pattern (/api/orders/:id), not the raw URL, so logs group by endpoint and carry no ids or query strings.
+    const route = req.route?.path ? `${req.baseUrl}${req.route.path}` : undefined;
     const baseMeta = {
       requestId,
+      method: req.method,
+      route,
       status,
-      durationMs: `${durationMs}ms`,
+      durationMs,
       userId: req.user?.id,
       role: req.user?.role,
     };
 
     if (status >= 500) {
-      logger.error(`✗ ${req.method} ${req.originalUrl}`, {
+      logger.error(`✗ ${req.method} ${pathOf(req)}`, {
         ...baseMeta,
         ...errorDetails,
       });
@@ -82,14 +89,14 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
     }
 
     if (status >= 400) {
-      logger.warn(`✗ ${req.method} ${req.originalUrl}`, {
+      logger.warn(`✗ ${req.method} ${pathOf(req)}`, {
         ...baseMeta,
         ...errorDetails,
       });
       return;
     }
 
-    logger.http(`← ${req.method} ${req.originalUrl}`, baseMeta);
+    logger.http(`← ${req.method} ${pathOf(req)}`, baseMeta);
   });
 
   next();

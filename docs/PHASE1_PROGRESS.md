@@ -12,12 +12,13 @@ Rules: tests only run against `DATABASE_URL_TEST` (guarded in `backend/tests/set
 - Task 1.5 webhook (tests in backend/tests/webhook.test.ts)
 - Task 1.9 atomic coupons + perUserLimit (admin form updated)
 - Task 1.7 stock quantities (backend, admin forms, mobile "Only N left"; cancelOrderAndRestore helper reused by 1.3/1.8)
+- Task 1.3 admin cancel refunds + status transitions (shared ORDER_STATUS_TRANSITIONS, admin UI, API.md)
 
 ## In progress
 - (none)
 
 ## Next
-1.3, 1.4, 1.8, 1.10, 1.12
+1.4, 1.8, 1.10, 1.12
 
 ## Blockers
 None.

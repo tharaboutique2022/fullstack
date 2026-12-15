@@ -236,12 +236,14 @@ All routes require admin JWT.
 |--------|----------|------|
 | GET | `/api/admin/orders` | Query: `page`, `limit`, `status?` |
 | GET | `/api/admin/orders/:id` | - |
-| PATCH | `/api/admin/orders/:id/status` | `{ status }` |
+| PATCH | `/api/admin/orders/:id/status` | `{ status, trackingId? }`. Only valid transitions are accepted (see below); cancelling a paid order refunds it in full |
 | GET | `/api/admin/bookings` | Query: `page`, `limit`, `status?` |
 | GET | `/api/admin/bookings/:id` | - |
 | PATCH | `/api/admin/bookings/:id/status` | `{ status }` |
 
-Order statuses: `pending`, `confirmed`, `processing`, `delivered`, `cancelled`.
+Order statuses: `pending`, `confirmed`, `processing`, `shipped`, `delivered`, `cancelled`.
+
+Allowed admin transitions: `pending` → `confirmed`/`cancelled`; `confirmed` → `processing`/`shipped`/`cancelled`; `processing` → `shipped`/`cancelled`; `shipped` → `delivered`; `delivered` and `cancelled` are final. Any other jump returns `400 BAD_REQUEST`. Cancelling restores stock and the coupon use, and refunds a paid order in full via Razorpay. If the refund fails the order is still cancelled and `refundError` is set on it (order responses expose `refundId`, `refundedAt`, `refundAmount`, `refundError`).
 
 Booking statuses: `pending`, `confirmed`, `completed`, `cancelled`.
 

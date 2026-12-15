@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { AppError } from '../../errors/AppError';
-import { formatAddress } from '@ecomm/shared';
+import { canTransitionOrderStatus, formatAddress } from '@ecomm/shared';
 import { resolveOrderAddress } from '../addresses/address.service';
 import { prisma } from '../../config/prisma';
 import { generateOrderNumber } from '../../utils/helpers';
@@ -55,7 +55,7 @@ export async function cancelOrderAndRestore(
   data: { cancelReason: string }
 ): Promise<boolean> {
   const { count } = await tx.order.updateMany({
-    where: { id: orderId, status: { not: 'cancelled' } },
+    where: { id: orderId, status: { notIn: ['cancelled', 'delivered'] } },
     data: { status: 'cancelled', cancelReason: data.cancelReason },
   });
   if (count !== 1) return false;
@@ -269,14 +269,54 @@ export async function updateOrderStatus(orderId: string, input: UpdateOrderStatu
     throw AppError.notFound('Order not found');
   }
 
-  const order = await prisma.order.update({
-    where: { id: orderId },
-    data: {
-      status: input.status,
-      ...(input.trackingId !== undefined ? { trackingId: input.trackingId } : {}),
-    },
-    include: orderAdminInclude,
+  const statusChanged = input.status !== existing.status;
+  if (statusChanged && !canTransitionOrderStatus(existing.status, input.status)) {
+    throw AppError.badRequest(`Cannot change order status from ${existing.status} to ${input.status}`);
+  }
+  if (!statusChanged && (existing.status === 'delivered' || existing.status === 'cancelled')) {
+    throw AppError.badRequest(`Order is already ${existing.status} and cannot be changed`);
+  }
+
+  await prisma.$transaction(async (tx) => {
+    if (input.status === 'cancelled') {
+      // Same exactly-once cancel as the customer path: restores stock and the coupon use.
+      const won = await cancelOrderAndRestore(tx, orderId, { cancelReason: 'Cancelled by admin' });
+      if (!won) {
+        throw AppError.badRequest('Order was already cancelled or delivered');
+      }
+      if (input.trackingId !== undefined) {
+        await tx.order.update({ where: { id: orderId }, data: { trackingId: input.trackingId } });
+      }
+      return;
+    }
+
+    // Guarded by the status we validated against, so a concurrent change cannot be overwritten.
+    const { count } = await tx.order.updateMany({
+      where: { id: orderId, status: existing.status },
+      data: {
+        status: input.status,
+        ...(input.trackingId !== undefined ? { trackingId: input.trackingId } : {}),
+      },
+    });
+    if (count !== 1) {
+      throw AppError.conflict('Order status changed while updating. Reload and try again.');
+    }
   });
+
+  if (input.status === 'cancelled' && existing.paymentStatus === 'paid') {
+    await refundPayment(
+      {
+        id: existing.id,
+        kind: 'order',
+        number: existing.orderNumber,
+        paymentRef: existing.paymentRef,
+        refundId: existing.refundId,
+      },
+      Number(existing.totalAmount)
+    );
+  }
+
+  const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: orderAdminInclude });
 
   const statusMessage =
     input.status === 'shipped'

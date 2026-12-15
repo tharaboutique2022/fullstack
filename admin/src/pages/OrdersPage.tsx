@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Order, OrderStatus } from '@ecomm/shared/api.types';
+import { ORDER_STATUS_TRANSITIONS } from '@ecomm/shared';
 import { formatInstantInTimeZone, formatIndianMobileDisplay } from '@ecomm/shared';
 import { useAdminOrders, useOrderStatusMutation } from '@/hooks/useOperations';
 import { QueryState } from '@/components/QueryState';
@@ -10,6 +11,7 @@ const ORDER_STATUSES: OrderStatus[] = [
   'pending',
   'confirmed',
   'processing',
+  'shipped',
   'delivered',
   'cancelled',
 ];
@@ -51,10 +53,10 @@ export function OrdersPage() {
 
   async function handleStatusUpdate() {
     if (!selectedOrder) return;
-    await statusMutation.mutateAsync({ id: selectedOrder.id, status: nextStatus });
-    setSelectedOrder((current) =>
-      current ? { ...current, status: nextStatus } : null
-    );
+    const updated = await statusMutation.mutateAsync({ id: selectedOrder.id, status: nextStatus });
+    // The response carries the refund result, so a failed refund shows up immediately.
+    setSelectedOrder((current) => (current ? { ...current, ...updated, user: current.user } : null));
+    setNextStatus(updated.status);
   }
 
   const totalPages = ordersQuery.data?.pagination.totalPages ?? 1;
@@ -203,12 +205,28 @@ export function OrdersPage() {
                   value={nextStatus}
                   onChange={(event) => setNextStatus(event.target.value as OrderStatus)}
                 >
-                  {ORDER_STATUSES.map((status) => (
+                  {[selectedOrder.status, ...ORDER_STATUS_TRANSITIONS[selectedOrder.status]].map((status) => (
                     <option key={status} value={status}>
                       {statusLabel(status)}
                     </option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <div className="muted">Payment</div>
+                <div>
+                  {selectedOrder.paymentStatus.charAt(0).toUpperCase() + selectedOrder.paymentStatus.slice(1)}
+                </div>
+                {selectedOrder.refundedAt ? (
+                  <div className="muted">
+                    Refunded ₹{selectedOrder.refundAmount} ({selectedOrder.refundId})
+                  </div>
+                ) : null}
+                {selectedOrder.refundError ? (
+                  <div className="form-error">
+                    Refund failed: {selectedOrder.refundError}. Refund manually in the Razorpay dashboard.
+                  </div>
+                ) : null}
               </div>
               <div>
                 <div className="muted">Placed at (IST)</div>

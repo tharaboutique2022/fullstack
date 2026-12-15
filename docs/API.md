@@ -294,3 +294,17 @@ Admin list/detail responses include a `user` summary (`name`, `email`, `phone`).
 ## Shared types
 
 TypeScript types live in `shared/src/api.types.ts` and are used by backend, admin, and mobile.
+
+## Rate limits (task 2.3)
+
+All limits are per 15-minute window and answered with HTTP 429, `error.code = TOO_MANY_REQUESTS` and a `Retry-After` header (seconds).
+
+| Scope | Limit |
+|-------|-------|
+| Whole API (per IP; `/health` and the Razorpay webhook are exempt) | 300 |
+| `/api/auth/*` (per IP) | 20 |
+| Failed logins (per account, email lower-cased and trimmed) | 10 |
+| `POST /api/orders`, `POST /api/payments/{orders,bookings}/:id/initiate` (per user) | 30 |
+| Password-reset code | invalidated after 5 wrong tries; request a new code |
+
+Counters live in process memory, so they are exact only for a **single API instance**. Before running more than one instance, move the store to Redis (`createStore()` in `src/middleware/rateLimit.ts`). `TRUST_PROXY` (default 1 in production) makes the client IP come from `X-Forwarded-For`; set it to the real number of proxy hops.

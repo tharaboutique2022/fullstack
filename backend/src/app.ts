@@ -19,9 +19,14 @@ import { couponRouter, couponAdminRouter } from './modules/coupons/coupon.routes
 import userAdminRoutes from './modules/users/user.routes';
 import paymentRoutes from './modules/payments/payment.routes';
 import { razorpayWebhook } from './modules/payments/webhook.controller';
+import { globalLimiter } from './middleware/rateLimit';
+import { env } from './config/env';
 import { sendSuccess } from './utils/apiResponse';
 
 const app = express();
+
+// Behind Render's proxy req.ip would otherwise be the proxy for every client, so one IP could lock out everyone.
+app.set('trust proxy', env.trustProxy);
 
 app.use(requestLogger);
 app.use(helmet());
@@ -34,6 +39,9 @@ app.use(express.urlencoded({ extended: true }));
 app.get('/health', (_req, res) => {
   sendSuccess(res, { status: 'ok' as const }, 'API is healthy');
 });
+
+// Health checks (load balancer, uptime monitors) must never be rate limited.
+app.use(globalLimiter);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/cart', cartRoutes);

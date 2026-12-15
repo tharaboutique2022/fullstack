@@ -15,12 +15,15 @@ function sanitizeUser(user: User) {
     passwordHash: _passwordHash,
     resetOtpHash: _resetOtpHash,
     resetOtpExpiresAt: _resetOtpExpiresAt,
+    resetOtpAttempts: _resetOtpAttempts,
     ...safeUser
   } = user;
   return safeUser;
 }
 
 import { sendPasswordResetEmail } from '../../services/email.service';
+
+const MAX_OTP_ATTEMPTS = 5;
 
 function generateOtp(): string {
   return String(Math.floor(100000 + Math.random() * 900000));
@@ -119,7 +122,7 @@ export async function requestPasswordReset(data: ForgotPasswordInput) {
 
   await prisma.user.update({
     where: { id: user.id },
-    data: { resetOtpHash, resetOtpExpiresAt },
+    data: { resetOtpHash, resetOtpExpiresAt, resetOtpAttempts: 0 },
   });
 
   const emailResult = await sendPasswordResetEmail(user.email, otp);
@@ -143,6 +146,19 @@ export async function resetPasswordWithOtp(data: ResetPasswordInput) {
 
   const otpValid = await comparePassword(data.otp, user.resetOtpHash);
   if (!otpValid) {
+    // Count the miss atomically; after MAX_OTP_ATTEMPTS the code is destroyed and a new one must be requested.
+    const { resetOtpAttempts } = await prisma.user.update({
+      where: { id: user.id },
+      data: { resetOtpAttempts: { increment: 1 } },
+      select: { resetOtpAttempts: true },
+    });
+    if (resetOtpAttempts >= MAX_OTP_ATTEMPTS) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { resetOtpHash: null, resetOtpExpiresAt: null, resetOtpAttempts: 0 },
+      });
+      throw AppError.badRequest('Too many wrong codes. Request a new reset code.');
+    }
     throw AppError.badRequest('Invalid reset code');
   }
 
@@ -154,6 +170,7 @@ export async function resetPasswordWithOtp(data: ResetPasswordInput) {
       passwordHash,
       resetOtpHash: null,
       resetOtpExpiresAt: null,
+      resetOtpAttempts: 0,
     },
   });
 

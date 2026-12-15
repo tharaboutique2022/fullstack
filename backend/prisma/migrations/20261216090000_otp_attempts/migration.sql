@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "reset_otp_attempts" INTEGER NOT NULL DEFAULT 0;

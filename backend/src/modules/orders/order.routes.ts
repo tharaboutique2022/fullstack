@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/auth';
+import { userActionLimiter } from '../../middleware/rateLimit';
 import { validate, validateQuery } from '../../middleware/errorHandler';
 import * as orderController from './order.controller';
 import {
@@ -17,7 +18,7 @@ router.get('/checkout-quote', orderController.getCheckoutQuote);
 router.get('/', orderController.listOrders);
 router.get('/:id', orderController.getOrder);
 router.post('/:id/cancel', validate(cancelOrderSchema), orderController.cancelOrder);
-router.post('/', validate(createOrderSchema), orderController.createOrder);
+router.post('/', userActionLimiter, validate(createOrderSchema), orderController.createOrder);
 
 export const adminRouter = Router();
 

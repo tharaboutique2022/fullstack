@@ -1,0 +1,27 @@
+# Phase 2 progress
+
+Task list: `docs/PHASE2.md`. Order: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.9, 2.8, 2.10, 2.11, 2.12, 2.13, 2.14.
+
+Rules: after each task run `npm run build` (backend), `npx tsc --noEmit` (admin, mobile), `npm test` (backend, test database only), then commit `Task 2.X: ...`. Never print or commit secrets.
+
+## Done
+- 2.1 Secrets and repo hygiene
+
+## In progress
+- 2.2 Environment validation
+
+## Next
+2.3, 2.4, 2.5, 2.6, 2.7, 2.9, 2.8, 2.10, 2.11, 2.12, 2.13, 2.14
+
+## Blockers
+None.
+
+## Findings
+- 2.1: `backend/.env.example` was committed with a real-looking database password (commit `ab51f52`, and the previous version of the file) and, until this task, a real-looking `ADMIN_PASSWORD` plus a LAN IP. Both are fixed in the working tree, but **git history still contains them**. I could not inspect the other historic values (JWT, SMTP, Razorpay) from here, so treat every value that was ever in a committed `.env.example` as leaked.
+- `.env` itself was never committed (`git log --diff-filter=A -- "*.env"` only lists the three `.env.example` files).
+- gitleaks is not installed on this machine, so it could not be run locally. A regex scan of tracked files for Razorpay keys, private keys and cloud tokens found nothing. The hook (`.githooks/pre-commit`) and the CI step (task 2.10) run the real scan.
+
+## Owner actions (collected)
+1. **Rotate** everything that was ever in a committed `.env.example`: the Postgres password (also the old seed admin password; they were the same value), JWT secret, SMTP password, Razorpay test keys and webhook secret. Do it even though the repo is private.
+2. Optional but recommended before the repo is ever shared: purge history with `git filter-repo --replace-text` (or recreate the repo) and force-push; everyone re-clones afterwards.
+3. Install gitleaks locally and enable the hook once per clone: `git config core.hooksPath .githooks`.

@@ -1,0 +1,12 @@
+title = "Thara Boutique gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Placeholder-only example files and docs"
+paths = [
+  '''\.env\.example$''',
+  '''docs/.*\.md$''',
+  '''package-lock\.json$''',
+]

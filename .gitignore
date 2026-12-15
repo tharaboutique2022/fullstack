@@ -17,3 +17,7 @@ coverage/
 android/
 ios/
 uploads/
+
+# Local Expo bundle experiments
+.expo-bundle-test*/
+New Text Document.txt

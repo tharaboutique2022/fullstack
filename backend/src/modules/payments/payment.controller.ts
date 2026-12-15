@@ -122,5 +122,7 @@ export const razorpayCallback = asyncHandler(async (req: Request, res: Response)
 export const razorpayComplete = asyncHandler(async (req: Request, res: Response) => {
   const status = req.query.status === 'success' ? 'success' : 'failure';
   const orderId = typeof req.query.orderId === 'string' ? req.query.orderId : '';
+  // Static page with one inline <style> block and no scripts: allow inline styles only.
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   res.status(200).send(renderCompletePage(status, orderId));
 });

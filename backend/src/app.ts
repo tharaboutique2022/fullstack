@@ -1,9 +1,10 @@
 import express from 'express';
 import cors from 'cors';
-import helmet from 'helmet';
 import { corsOptions } from './config/cors';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler';
 import { requestLogger } from './middleware/requestLogger';
+import { requestId } from './middleware/requestId';
+import { securityHeaders } from './middleware/security';
 import { authenticate, authorize } from './middleware/auth';
 import authRoutes from './modules/auth/auth.routes';
 import cartRoutes from './modules/cart/cart.routes';
@@ -28,13 +29,17 @@ const app = express();
 // Behind Render's proxy req.ip would otherwise be the proxy for every client, so one IP could lock out everyone.
 app.set('trust proxy', env.trustProxy);
 
+app.use(requestId);
 app.use(requestLogger);
-app.use(helmet());
+app.use(securityHeaders);
 app.use(cors(corsOptions));
 // Razorpay webhook needs the raw body for signature verification: must be mounted before express.json().
-app.post('/api/payments/razorpay/webhook', express.raw({ type: 'application/json', limit: '1mb' }), razorpayWebhook);
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true }));
+app.post('/api/payments/razorpay/webhook', express.raw({ type: 'application/json', limit: '256kb' }), razorpayWebhook);
+// Body limits per route group: the admin panel sends larger payloads (product/service content),
+// everything else (customers, auth, payments) is capped at 20 kb. A parsed body is not parsed twice.
+app.use('/api/admin', express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '20kb' }));
+app.use(express.urlencoded({ extended: false, limit: '20kb' }));
 
 app.get('/health', (_req, res) => {
   sendSuccess(res, { status: 'ok' as const }, 'API is healthy');

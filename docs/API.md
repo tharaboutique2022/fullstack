@@ -318,3 +318,11 @@ All limits are per 15-minute window and answered with HTTP 429, `error.code = TO
 | Password-reset code | invalidated after 5 wrong tries; request a new code |
 
 Counters live in process memory, so they are exact only for a **single API instance**. Before running more than one instance, move the store to Redis (`createStore()` in `src/middleware/rateLimit.ts`). `TRUST_PROXY` (default 1 in production) makes the client IP come from `X-Forwarded-For`; set it to the real number of proxy hops.
+
+## HTTP hardening (task 2.5)
+
+- **Request id**: every response has an `X-Request-Id` header and `meta.requestId`; the same id is on every log line of that request. A caller-supplied `X-Request-Id` (8-64 chars of `A-Za-z0-9_-`) is kept, anything else is replaced. Quote it when reporting a problem.
+- **CORS**: `CORS_ORIGIN` is an exact-match allowlist outside development. A browser request from any other origin gets `403` with the normal error envelope. Requests with no `Origin` header (the mobile app, Razorpay webhook, curl) are not CORS requests and are unaffected.
+- **Headers**: `Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, a locked-down `Permissions-Policy`, `nosniff`, `Referrer-Policy: no-referrer`, HSTS in production. The Razorpay result page additionally allows its inline `<style>`; no scripts anywhere.
+- **Body limits**: 20 kb JSON/form for everything except `/api/admin/*` (1 mb) and the Razorpay webhook (256 kb, raw). Larger bodies get `413`.
+- **Errors**: in production a 5xx always answers `Internal server error`; messages, stacks and database details only go to the server log.

@@ -1,9 +1,9 @@
-import { randomUUID } from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import type { ApiErrorResponse, ApiSuccessResponse } from '@ecomm/shared';
 import { logger } from '../utils/logger';
 
-const SENSITIVE_PATHS = ['/api/auth/login', '/api/auth/register'];
+// Every auth route carries passwords, reset codes or refresh tokens: never log their bodies.
+const SENSITIVE_PATHS = ['/api/auth'];
 
 type ApiPayload = ApiSuccessResponse | ApiErrorResponse;
 
@@ -17,7 +17,7 @@ function summarizeBody(body: unknown): unknown {
   }
 
   const record = { ...(body as Record<string, unknown>) };
-  for (const key of ['password', 'passwordHash', 'token']) {
+  for (const key of ['password', 'passwordHash', 'token', 'refreshToken', 'otp', 'currentPassword', 'newPassword']) {
     if (key in record) {
       record[key] = '[redacted]';
     }
@@ -48,9 +48,8 @@ function getErrorDetails(payload: ApiPayload | undefined) {
 }
 
 export function requestLogger(req: Request, res: Response, next: NextFunction): void {
-  const requestId = randomUUID().slice(0, 8);
-  req.requestId = requestId;
-  res.locals.requestId = requestId;
+  // Assigned by the requestId middleware, which runs first.
+  const requestId = req.requestId;
   const startedAt = Date.now();
 
   captureResponsePayload(res);

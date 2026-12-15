@@ -1,11 +1,16 @@
 import type { ApiErrorResponse, ApiMeta, ApiSuccessResponse, PaginationMeta } from '@ecomm/shared';
 import type { Response } from 'express';
 
-function buildMeta(extra?: Partial<ApiMeta & { pagination?: PaginationMeta }>): ApiMeta & {
+function buildMeta(
+  res: Response,
+  extra?: Partial<ApiMeta & { pagination?: PaginationMeta }>
+): ApiMeta & {
   pagination?: PaginationMeta;
 } {
+  const requestId = res.locals?.requestId as string | undefined;
   return {
     timestamp: new Date().toISOString(),
+    ...(requestId ? { requestId } : {}),
     ...extra,
   };
 }
@@ -21,7 +26,7 @@ export function sendSuccess<T>(
     success: true,
     message,
     data,
-    meta: buildMeta(meta),
+    meta: buildMeta(res, meta),
   });
 }
 
@@ -39,6 +44,6 @@ export function sendError(
       message,
       ...(details ? { details } : {}),
     },
-    meta: buildMeta(),
+    meta: buildMeta(res),
   });
 }

@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { AppError } from '../errors/AppError';
 import { sendError } from '../utils/apiResponse';
 import { logger } from '../utils/logger';
+import { env } from '../config/env';
 
 function logHandledError(
   req: Request,
@@ -25,7 +26,7 @@ export function notFoundHandler(req: Request, res: Response): Response {
 
   return sendError(
     res,
-    `Route not found: ${req.method} ${req.originalUrl}`,
+    `Route not found: ${req.method} ${req.path}`,
     404,
     'NOT_FOUND'
   );
@@ -40,7 +41,9 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
       details: err.details,
     });
 
-    return sendError(res, err.message, err.statusCode, err.code, err.details);
+    // A 5xx AppError may carry internal wording; clients only get a generic line in production.
+    const message = err.statusCode >= 500 && env.isProduction ? 'Internal server error' : err.message;
+    return sendError(res, message, err.statusCode, err.code, err.details);
   }
 
   if (err instanceof ZodError) {
@@ -73,6 +76,11 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     }
   }
 
+  if (typeof err === 'object' && err !== null && (err as { type?: string }).type === 'entity.too.large') {
+    logHandledError(req, 'warn', 'Request body too large', { status: 413 });
+    return sendError(res, 'Request body is too large', 413, 'BAD_REQUEST');
+  }
+
   if (err instanceof SyntaxError && 'body' in err) {
     logHandledError(req, 'warn', 'Invalid JSON body', {
       status: 400,
@@ -89,7 +97,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   });
 
   const message =
-    process.env.NODE_ENV === 'production'
+    env.isProduction
       ? 'Internal server error'
       : err instanceof Error
         ? err.message

@@ -87,21 +87,19 @@ export async function initiateOrderPayment(userId: string, orderId: string) {
   }
 }
 
-async function markOrderPaid(orderId: string, txnId: string, paymentRef: string | null) {
+/**
+ * Marks an order paid exactly once. Only a pending/failed payment can become paid, so a duplicate
+ * or late event can never flip a paid or refunded order. `changed` is true only for the call that
+ * actually made the transition (used to send a single notification).
+ */
+export async function markOrderPaidOnce(orderId: string, txnId: string, paymentRef: string | null) {
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order) {
     return null;
   }
 
-  if (order.paymentStatus === 'paid') {
-    return prisma.order.findUnique({
-      where: { id: orderId },
-      include: orderInclude,
-    });
-  }
-
-  return prisma.order.update({
-    where: { id: orderId },
+  const { count } = await prisma.order.updateMany({
+    where: { id: orderId, paymentStatus: { in: ['pending', 'failed'] } },
     data: {
       paymentStatus: 'paid',
       paymentTxnId: txnId,
@@ -109,13 +107,22 @@ async function markOrderPaid(orderId: string, txnId: string, paymentRef: string 
       paidAt: new Date(),
       status: order.status === 'pending' ? 'confirmed' : order.status,
     },
+  });
+
+  const fresh = await prisma.order.findUnique({
+    where: { id: orderId },
     include: { ...orderInclude, user: { select: { id: true, email: true } } },
   });
+  return fresh ? { order: fresh, changed: count === 1 } : null;
 }
 
-async function markOrderPaymentFailed(orderId: string, txnId: string) {
+export async function markOrderPaid(orderId: string, txnId: string, paymentRef: string | null) {
+  return (await markOrderPaidOnce(orderId, txnId, paymentRef))?.order ?? null;
+}
+
+export async function markOrderPaymentFailed(orderId: string, txnId: string) {
   const order = await prisma.order.findUnique({ where: { id: orderId } });
-  if (!order || order.paymentStatus === 'paid') {
+  if (!order || order.paymentStatus === 'paid' || order.paymentStatus === 'refunded') {
     return null;
   }
 
@@ -285,16 +292,13 @@ async function loadPayableBooking(userId: string, bookingId: string) {
   return booking;
 }
 
-async function markBookingPaid(bookingId: string, txnId: string, paymentRef: string | null) {
+/** Same exactly-once rule as markOrderPaidOnce, for bookings. */
+export async function markBookingPaidOnce(bookingId: string, txnId: string, paymentRef: string | null) {
   const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
   if (!booking) return null;
 
-  if (booking.paymentStatus === 'paid') {
-    return prisma.booking.findUnique({ where: { id: bookingId }, include: bookingInclude });
-  }
-
-  return prisma.booking.update({
-    where: { id: bookingId },
+  const { count } = await prisma.booking.updateMany({
+    where: { id: bookingId, paymentStatus: { in: ['pending', 'failed'] } },
     data: {
       paymentStatus: 'paid',
       paymentTxnId: txnId,
@@ -302,8 +306,14 @@ async function markBookingPaid(bookingId: string, txnId: string, paymentRef: str
       paidAt: new Date(),
       status: booking.status === 'pending' ? 'confirmed' : booking.status,
     },
-    include: bookingInclude,
   });
+
+  const fresh = await prisma.booking.findUnique({ where: { id: bookingId }, include: bookingInclude });
+  return fresh ? { booking: fresh, changed: count === 1 } : null;
+}
+
+export async function markBookingPaid(bookingId: string, txnId: string, paymentRef: string | null) {
+  return (await markBookingPaidOnce(bookingId, txnId, paymentRef))?.booking ?? null;
 }
 
 export async function initiateBookingPayment(userId: string, bookingId: string) {

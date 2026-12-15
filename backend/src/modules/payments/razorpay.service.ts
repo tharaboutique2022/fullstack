@@ -32,6 +32,16 @@ export async function createRazorpayOrder(input: {
   });
 }
 
+/** Verifies the X-Razorpay-Signature header of a webhook against the raw request body. */
+export function verifyRazorpayWebhookSignature(rawBody: Buffer | string, signature: string | undefined): boolean {
+  const secret = env.razorpay.webhookSecret;
+  if (!secret || !signature) return false;
+  const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(signature, 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 export function verifyRazorpaySignature(
   razorpayOrderId: string,
   razorpayPaymentId: string,

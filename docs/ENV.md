@@ -16,6 +16,7 @@
 | `ADMIN_PASSWORD` | No | `Admin@123` | Seed admin password |
 | `RAZORPAY_KEY_ID` | Yes (payments) | `rzp_test_...` | Razorpay Key ID (Dashboard → Settings → API Keys) |
 | `RAZORPAY_KEY_SECRET` | Yes (payments) | `your_secret` | Razorpay Key Secret (server only, never in mobile app) |
+| `RAZORPAY_WEBHOOK_SECRET` | Yes (payments) | `whsec_...` | Secret entered when creating the webhook in Razorpay Dashboard → Settings → Webhooks. Used to verify `X-Razorpay-Signature`; without it the webhook endpoint rejects every call |
 | `RAZORPAY_MERCHANT_NAME` | No | `Thara Boutique` | Name shown on Razorpay checkout |
 
 Copy from `backend/.env.example` and update values before production deployment.

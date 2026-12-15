@@ -22,6 +22,7 @@ export const env = {
     keyId: process.env.RAZORPAY_KEY_ID ?? '',
     keySecret: process.env.RAZORPAY_KEY_SECRET ?? '',
     merchantName: process.env.RAZORPAY_MERCHANT_NAME ?? 'Thara Boutique',
+    webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET ?? '',
   },
   smtp: {
     host: process.env.SMTP_HOST ?? '',

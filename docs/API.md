@@ -216,6 +216,12 @@ All routes require a valid JWT.
 
 On successful verification, order `paymentStatus` becomes `paid` and order `status` moves from `pending` to `confirmed`.
 
+### Razorpay webhook
+
+`POST /api/payments/razorpay/webhook` (no auth; called by Razorpay). The body is verified as raw bytes with HMAC-SHA256 using `RAZORPAY_WEBHOOK_SECRET` against the `X-Razorpay-Signature` header (constant-time compare). A missing or wrong signature returns `400 BAD_REQUEST`.
+
+Handled events: `payment.captured` (marks the order/booking paid and confirmed, sends the payment notification), `payment.failed`, `refund.processed`, `refund.failed`. Other events are acknowledged with 200 and ignored. Orders/bookings are matched by `paymentTxnId` (the Razorpay order id), then by `notes.orderId` / `notes.bookingId`. Amount and currency (INR) must match. Events are idempotent: duplicates and late events change nothing. A captured payment that arrives for an already cancelled order/booking is refunded automatically. Unexpected server errors return 500 so Razorpay retries.
+
 ## Admin catalog
 
 All routes require admin JWT under `/api/admin/*`.

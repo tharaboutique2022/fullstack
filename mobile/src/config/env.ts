@@ -31,6 +31,12 @@ function resolveApiBaseUrl(): string {
   const configured = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
 
   if (configured && configured.toLowerCase() !== 'auto') {
+    // A release build must never talk to the API over plain http or to an unfilled placeholder (see eas.json).
+    if (!__DEV__ && (!/^https:\/\//i.test(configured) || /REPLACE-WITH/i.test(configured))) {
+      throw new Error(
+        'EXPO_PUBLIC_API_BASE_URL must be a real https URL in release builds. Check the build profile in mobile/eas.json.'
+      );
+    }
     return configured;
   }
 

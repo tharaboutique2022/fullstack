@@ -108,4 +108,47 @@ pg_restore --no-owner --no-privileges -d "<restore database url>" thara-prod-YYY
 
 **Restore drill (owner action, do it once before launch and then every quarter):** restore the latest backup into a throwaway database, point a local API at it with `DATABASE_URL`, check that you can sign in as admin and that order, payment and booking counts look right, then delete the throwaway database. A backup that was never restored is not a backup. Never restore into, or run tests against, the production database; tests only use the `*_test` database.
 
-(Sections for EAS mobile builds and CI/CD are added by tasks 2.8 and 2.10.)
+## 7. Mobile app builds (task 2.8)
+
+`mobile/eas.json` has three profiles; the API address is baked into each build through `EXPO_PUBLIC_API_BASE_URL`:
+
+| Profile | API | Distribution | Update channel |
+|---|---|---|---|
+| `development` | `auto` (your PC's LAN IP, port 4000) | internal dev client | none |
+| `staging` | **`https://REPLACE-WITH-STAGING-API-URL`** | internal APK | `staging` |
+| `production` | `https://fullstack-kzxl.onrender.com` (the current service; replace if your production service has another URL) | store | `production` |
+
+Release builds refuse to start with a non-https or still-placeholder URL (`mobile/src/config/env.ts`), so a forgotten replacement fails loudly on the first launch instead of silently calling the wrong server.
+
+Owner actions:
+
+1. Replace `REPLACE-WITH-STAGING-API-URL` in `mobile/eas.json` with the staging API address once the staging Render service exists, and check the `production` URL is the **production** service (not staging).
+2. Build: `cd mobile` then `npx eas-cli build --profile staging --platform android` (staging) or `--profile production` (store build).
+3. Only `EXPO_PUBLIC_*` values may be put in `eas.json`; they are readable by anyone who unpacks the app. The Razorpay **key id** reaches the app from the API's initiate response, and the key secret never leaves the server. Sentry DSNs (task 2.11) are public by design and may be added as `EXPO_PUBLIC_SENTRY_DSN` per profile.
+4. A staging build talks to staging (Razorpay test keys, staging database). Never ship a staging APK to customers and never test with real cards against production.
+
+## 8. CI/CD (task 2.10)
+
+Workflows live in `.github/workflows`.
+
+**`ci.yml`** (every pull request and every push to `main`): backend build + tests against a Postgres 16 service container (a throwaway `ecomm_beauty_test` database, never real data); admin and mobile `tsc --noEmit` and the admin production build; `npm audit --omit=dev --audit-level=high` for the backend and admin (blocking) and mobile (report only, its findings live in Expo build tooling and are fixed by SDK upgrades); a gitleaks scan of the full history using `.gitleaks.toml`.
+
+**`deploy.yml`** (push to `main`): runs CI, then deploys **staging** automatically, waits for `/ready`, then the **production** job waits for a human approval before it deploys. Deploy = a POST to the Render deploy hook of that service; Render runs the pre-deploy migration, starts the new container and drains the old one (graceful shutdown).
+
+**`dependabot.yml`**: weekly grouped npm updates (Expo / React Native majors are excluded: they move with the Expo SDK), Docker base image and GitHub Actions updates.
+
+### One-time setup (owner actions, needs your GitHub and Render accounts)
+
+1. In Render, for **each** service turn **Auto-Deploy off** (the workflow deploys, so a push does not deploy twice) and copy its **Deploy Hook** URL.
+2. GitHub, Settings, Environments: create `staging` and `production`.
+   - `staging`: secret `RENDER_DEPLOY_HOOK` (staging hook), variable `API_URL` (for example `https://<staging-api>`, no trailing slash).
+   - `production`: secret `RENDER_DEPLOY_HOOK` (production hook), variable `API_URL`, and **Required reviewers**: add yourself. That rule is the manual approval; without it production would deploy right after staging.
+3. Branch protection on `main`: require the four CI jobs (`Backend build and tests`, `Admin and mobile type-check, admin build`, `Dependency audit (production, high+)`, `Secret scan (gitleaks)`) and a pull request before merging.
+4. If the repository is owned by a GitHub organization, add the `GITLEAKS_LICENSE` repository secret (free key from gitleaks.io); personal accounts need nothing.
+5. Enable Dependabot alerts and security updates (Settings, Code security).
+6. Actions are pinned to major versions (`@v4`); for stricter supply-chain safety pin them to commit SHAs, which Dependabot will then keep updated.
+
+Never put `DATABASE_URL`, Razorpay or SMTP secrets in GitHub: they live only in Render. CI needs no production secret.
+
+### Dependency audit results at the time of writing
+`npm audit fix` (non-breaking) was applied to the backend and admin, and `nodemailer` was moved to 10.x because 9.x had high-severity advisories. Among the fixes: `proxy-addr` (a critical IP-spoofing flaw in the code that resolves `X-Forwarded-For`, which our rate limiting relies on), `zod`, `body-parser`, `react-router`. Backend and admin now report 0 high/critical findings in production dependencies.

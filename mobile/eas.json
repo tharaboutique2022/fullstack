@@ -6,23 +6,32 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
-    },
-    "preview": {
       "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "auto",
+        "EXPO_PUBLIC_DEBUG_API": "true",
+        "EXPO_PUBLIC_APP_ENV": "development"
+      }
+    },
+    "staging": {
+      "distribution": "internal",
+      "channel": "staging",
       "android": {
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://fullstack-kzxl.onrender.com",
-        "EXPO_PUBLIC_DEBUG_API": "false"
+        "EXPO_PUBLIC_API_BASE_URL": "https://REPLACE-WITH-STAGING-API-URL",
+        "EXPO_PUBLIC_DEBUG_API": "false",
+        "EXPO_PUBLIC_APP_ENV": "staging"
       }
     },
     "production": {
+      "channel": "production",
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_API_BASE_URL": "https://fullstack-kzxl.onrender.com",
-        "EXPO_PUBLIC_DEBUG_API": "false"
+        "EXPO_PUBLIC_DEBUG_API": "false",
+        "EXPO_PUBLIC_APP_ENV": "production"
       }
     }
   },

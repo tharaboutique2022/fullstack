@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call: # reused by deploy.yml so a deploy only starts from a green build
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "20"
+
+jobs:
+  backend:
+    name: Backend build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          # Throwaway database that exists only for this job; these values protect nothing.
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ci_main
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # The test suite refuses to run unless the test database name contains "test" and differs from DATABASE_URL.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ci_main
+      DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:5432/ecomm_beauty_test
+      JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-else
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Generate Prisma client
+        run: npx prisma generate
+        working-directory: backend
+      - name: Build
+        run: npm run build
+        working-directory: backend
+      - name: Test (applies migrations to the test database first)
+        run: npm test
+        working-directory: backend
+
+  frontends:
+    name: Admin and mobile type-check, admin build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace=@ecomm/shared
+      - name: Admin type-check
+        run: npx tsc --noEmit
+        working-directory: admin
+      - name: Mobile type-check
+        run: npx tsc --noEmit
+        working-directory: mobile
+      - name: Admin production build
+        run: npx vite build
+        working-directory: admin
+
+  audit:
+    name: Dependency audit (production, high+)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Backend (runs in production)
+        run: npm audit --omit=dev --audit-level=high --workspace=backend
+      - name: Admin (shipped to browsers)
+        run: npm audit --omit=dev --audit-level=high --workspace=admin
+      # The mobile app's findings are in Expo/React Native build tooling whose versions are pinned by the Expo SDK;
+      # they are reported here but fixed through SDK upgrades, so they do not block merges.
+      - name: Mobile (report only)
+        run: npm audit --omit=dev --audit-level=high --workspace=mobile
+        continue-on-error: true
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # scan the whole history, not only the latest commit
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+          # Only needed when the repository belongs to a GitHub organization (free for personal accounts).
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}

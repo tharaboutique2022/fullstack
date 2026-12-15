@@ -1,0 +1,72 @@
+name: Deploy
+
+# main -> CI -> staging (automatic) -> production (waits for a manual approval).
+# The approval is the "required reviewers" rule on the `production` GitHub Environment (see docs/DEPLOYMENT.md).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false # never cancel a deploy half way
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  staging:
+    name: Deploy to staging
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: staging
+      url: ${{ vars.API_URL }}
+    steps:
+      - name: Trigger Render deploy (runs the pre-deploy migration)
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          test -n "$DEPLOY_HOOK" || { echo "RENDER_DEPLOY_HOOK is not set for the staging environment"; exit 1; }
+          curl --fail --silent --show-error --max-time 30 -X POST "$DEPLOY_HOOK" > /dev/null
+      - name: Wait until the new version is ready
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          test -n "$API_URL" || { echo "API_URL variable is not set for the staging environment"; exit 1; }
+          for i in $(seq 1 40); do
+            if curl --fail --silent --max-time 10 "$API_URL/ready" > /dev/null; then echo "ready after $i checks"; exit 0; fi
+            sleep 15
+          done
+          echo "staging did not become ready in 10 minutes"; exit 1
+
+  production:
+    name: Deploy to production
+    needs: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production # required reviewers on this environment = manual approval gate
+      url: ${{ vars.API_URL }}
+    steps:
+      - name: Trigger Render deploy (runs the pre-deploy migration)
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          test -n "$DEPLOY_HOOK" || { echo "RENDER_DEPLOY_HOOK is not set for the production environment"; exit 1; }
+          curl --fail --silent --show-error --max-time 30 -X POST "$DEPLOY_HOOK" > /dev/null
+      - name: Wait until the new version is ready
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          test -n "$API_URL" || { echo "API_URL variable is not set for the production environment"; exit 1; }
+          for i in $(seq 1 40); do
+            if curl --fail --silent --max-time 10 "$API_URL/ready" > /dev/null; then echo "ready after $i checks"; exit 0; fi
+            sleep 15
+          done
+          echo "production did not become ready in 10 minutes"; exit 1

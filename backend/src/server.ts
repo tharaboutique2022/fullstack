@@ -3,6 +3,7 @@ import app from './app';
 import { describeEnv, env } from './config/env';
 import { prisma } from './config/prisma';
 import { startOrderExpiryJob } from './services/orderExpiry.service';
+import { createShutdown, registerProcessHandlers } from './lifecycle';
 
 function getLanAddresses(): string[] {
   const addresses = new Set<string>();
@@ -24,9 +25,9 @@ async function startServer(): Promise<void> {
     await prisma.$connect();
     console.log('Connected to PostgreSQL');
 
-    startOrderExpiryJob();
+    const expiryTimer = startOrderExpiryJob();
 
-    app.listen(env.port, '0.0.0.0', () => {
+    const server = app.listen(env.port, '0.0.0.0', () => {
       const lanAddresses = getLanAddresses();
 
       console.log(`Server running on http://localhost:${env.port}`);
@@ -41,19 +42,24 @@ async function startServer(): Promise<void> {
         console.log('No LAN IPv4 address detected for mobile testing.');
       }
     });
+
+    // Render's load balancer closes idle connections after 60 s; stay open slightly longer to avoid sporadic 502s.
+    server.keepAliveTimeout = 65_000;
+    server.headersTimeout = 66_000;
+
+    registerProcessHandlers(
+      createShutdown({
+        server,
+        stopJobs: () => clearInterval(expiryTimer),
+        disconnect: () => prisma.$disconnect(),
+        exit: (code) => process.exit(code),
+      })
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     console.error('Failed to start server:', message);
     process.exit(1);
   }
 }
-
-async function shutdown(): Promise<void> {
-  await prisma.$disconnect();
-  process.exit(0);
-}
-
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
 
 startServer();

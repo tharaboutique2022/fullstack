@@ -22,7 +22,9 @@ import paymentRoutes from './modules/payments/payment.routes';
 import { razorpayWebhook } from './modules/payments/webhook.controller';
 import { globalLimiter } from './middleware/rateLimit';
 import { env } from './config/env';
-import { sendSuccess } from './utils/apiResponse';
+import { sendError, sendSuccess } from './utils/apiResponse';
+import { prisma } from './config/prisma';
+import { isShuttingDown } from './lifecycle';
 
 const app = express();
 
@@ -40,6 +42,25 @@ app.post('/api/payments/razorpay/webhook', express.raw({ type: 'application/json
 app.use('/api/admin', express.json({ limit: '1mb' }));
 app.use(express.json({ limit: '20kb' }));
 app.use(express.urlencoded({ extended: false, limit: '20kb' }));
+
+// Readiness: can this instance serve traffic right now? (database reachable and not shutting down).
+// /health = "is the process alive" (liveness); /ready = "should it receive requests" (readiness).
+app.get('/ready', async (_req, res) => {
+  if (isShuttingDown()) {
+    sendError(res, 'Shutting down', 503, 'INTERNAL_ERROR');
+    return;
+  }
+  try {
+    await Promise.race([
+      prisma.$queryRaw`SELECT 1`,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('database check timed out')), 3000).unref()),
+    ]);
+    sendSuccess(res, { status: 'ready' as const, database: 'up' as const }, 'API is ready');
+  } catch {
+    // Clients only learn that we are not ready; details stay out of the response.
+    sendError(res, 'Database unavailable', 503, 'INTERNAL_ERROR');
+  }
+});
 
 app.get('/health', (_req, res) => {
   sendSuccess(res, { status: 'ok' as const }, 'API is healthy');

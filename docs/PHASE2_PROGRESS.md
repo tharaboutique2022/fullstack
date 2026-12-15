@@ -10,12 +10,13 @@ Rules: after each task run `npm run build` (backend), `npx tsc --noEmit` (admin,
 - 2.3 Rate limiting and OTP lockout (migration `20261216090000_otp_attempts`; no new dependencies)
 - 2.4 Auth hardening (migration `20261216100000_refresh_tokens`: `refresh_tokens` table, `users.token_version`; shared client refresh coalescing; admin and mobile updated; removed prefilled default credentials from the admin login page; no new dependencies, `expo-secure-store` was already installed)
 - 2.5 CORS 403 envelope, strict CSP + Permissions-Policy, body limits per route group, request id on every response and log line, no internals in production errors
+- 2.6 Graceful shutdown (`src/lifecycle.ts`), `/ready`, process error handlers, keep-alive tuning
 
 ## In progress
-- 2.6 Graceful shutdown and /ready
+- 2.7 Docker and compose
 
 ## Next
-2.7, 2.9, 2.8, 2.10, 2.11, 2.12, 2.13, 2.14
+2.9, 2.8, 2.10, 2.11, 2.12, 2.13, 2.14
 
 ## Blockers
 None.

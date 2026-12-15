@@ -326,3 +326,12 @@ Counters live in process memory, so they are exact only for a **single API insta
 - **Headers**: `Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, a locked-down `Permissions-Policy`, `nosniff`, `Referrer-Policy: no-referrer`, HSTS in production. The Razorpay result page additionally allows its inline `<style>`; no scripts anywhere.
 - **Body limits**: 20 kb JSON/form for everything except `/api/admin/*` (1 mb) and the Razorpay webhook (256 kb, raw). Larger bodies get `413`.
 - **Errors**: in production a 5xx always answers `Internal server error`; messages, stacks and database details only go to the server log.
+
+## Health, readiness and shutdown (task 2.6)
+
+| Endpoint | Meaning | Use for |
+|----------|---------|---------|
+| `GET /health` | The process is alive. Never touches the database. | Liveness probe / restart decision |
+| `GET /ready` | `SELECT 1` succeeds (3 s timeout) and the server is not shutting down; otherwise `503`. | Load-balancer health check, deploy gate |
+
+On `SIGTERM`/`SIGINT` the server stops the expiry job, stops accepting connections, lets in-flight requests finish for up to **30 s** (then force-closes the rest and exits 1), disconnects Prisma and exits. `/ready` returns 503 from the first moment of shutdown. `unhandledRejection` and `uncaughtException` are logged and end the process with exit code 1 so the platform restarts it. Keep-alive is 65 s, above Render's 60 s idle limit.

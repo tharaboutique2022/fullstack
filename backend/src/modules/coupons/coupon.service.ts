@@ -1,4 +1,4 @@
-import type { Coupon } from '@prisma/client';
+import type { Coupon, Prisma } from '@prisma/client';
 import { AppError } from '../../errors/AppError';
 import { prisma } from '../../config/prisma';
 
@@ -16,7 +16,7 @@ export function calculateCouponDiscount(coupon: Coupon, subtotal: number): numbe
   return Math.min(Math.max(raw, 0), subtotal);
 }
 
-export async function validateCouponCode(code: string, subtotal: number) {
+export async function validateCouponCode(code: string, subtotal: number, userId?: string) {
   const coupon = await prisma.coupon.findFirst({
     where: {
       code: code.trim().toUpperCase(),
@@ -36,6 +36,15 @@ export async function validateCouponCode(code: string, subtotal: number) {
     throw AppError.badRequest('This coupon has reached its usage limit');
   }
 
+  if (userId) {
+    const used = await prisma.couponRedemption.count({
+      where: { couponId: coupon.id, userId, order: { status: { not: 'cancelled' } } },
+    });
+    if (used >= coupon.perUserLimit) {
+      throw AppError.badRequest('You have already used this coupon');
+    }
+  }
+
   const discountAmount = calculateCouponDiscount(coupon, subtotal);
 
   return {
@@ -47,11 +56,58 @@ export async function validateCouponCode(code: string, subtotal: number) {
   };
 }
 
-export async function incrementCouponUsage(code: string) {
-  await prisma.coupon.updateMany({
-    where: { code: code.trim().toUpperCase() },
-    data: { usedCount: { increment: 1 } },
+/**
+ * Redeems a coupon for an order. MUST run inside the order's transaction so a failure rolls the
+ * order back.
+ *
+ * 1. Conditional increment (`used_count < max_uses`) in a single UPDATE: it takes the coupon row
+ *    lock, so concurrent redemptions are serialized and cannot exceed maxUses.
+ * 2. Per-customer check after the lock is held, so two parallel orders by the same user cannot
+ *    both slip under perUserLimit.
+ * 3. Records the redemption (unique per order).
+ */
+export async function redeemCoupon(
+  tx: Prisma.TransactionClient,
+  input: { code: string; userId: string; orderId: string }
+) {
+  const coupon = await tx.coupon.findFirst({
+    where: { code: input.code.trim().toUpperCase(), isActive: true },
   });
+  if (!coupon) {
+    throw AppError.badRequest('Invalid coupon code');
+  }
+  if (coupon.expiresAt && coupon.expiresAt.getTime() < Date.now()) {
+    throw AppError.badRequest('This coupon has expired');
+  }
+
+  const updated = await tx.$executeRaw`
+    UPDATE "coupons" SET "used_count" = "used_count" + 1
+    WHERE "id" = ${coupon.id} AND ("max_uses" IS NULL OR "used_count" < "max_uses")`;
+  if (updated !== 1) {
+    throw AppError.badRequest('This coupon has reached its usage limit');
+  }
+
+  const used = await tx.couponRedemption.count({
+    where: { couponId: coupon.id, userId: input.userId, order: { status: { not: 'cancelled' } } },
+  });
+  if (used >= coupon.perUserLimit) {
+    throw AppError.badRequest('You have already used this coupon');
+  }
+
+  await tx.couponRedemption.create({
+    data: { couponId: coupon.id, userId: input.userId, orderId: input.orderId },
+  });
+}
+
+/** Gives a coupon use back when its order is cancelled or expires. Safe to call twice. */
+export async function releaseCouponRedemption(tx: Prisma.TransactionClient, orderId: string) {
+  const redemption = await tx.couponRedemption.findUnique({ where: { orderId } });
+  if (!redemption) return;
+
+  await tx.couponRedemption.delete({ where: { id: redemption.id } });
+  await tx.$executeRaw`
+    UPDATE "coupons" SET "used_count" = "used_count" - 1
+    WHERE "id" = ${redemption.couponId} AND "used_count" > 0`;
 }
 
 export async function listCoupons() {
@@ -66,6 +122,7 @@ export async function createCoupon(data: {
   discountValue: number;
   minOrderAmount?: number;
   maxUses?: number | null;
+  perUserLimit?: number;
   expiresAt?: string | null;
   isActive?: boolean;
 }) {
@@ -77,6 +134,7 @@ export async function createCoupon(data: {
       discountValue: data.discountValue,
       minOrderAmount: data.minOrderAmount ?? 0,
       maxUses: data.maxUses ?? null,
+      perUserLimit: data.perUserLimit ?? 1,
       expiresAt: data.expiresAt ? new Date(data.expiresAt) : null,
       isActive: data.isActive ?? true,
     },
@@ -92,6 +150,7 @@ export async function updateCoupon(
     discountValue: number;
     minOrderAmount: number;
     maxUses: number | null;
+    perUserLimit: number;
     expiresAt: string | null;
     isActive: boolean;
   }>
@@ -116,6 +175,7 @@ function serializeCoupon(coupon: Coupon) {
     discountValue: coupon.discountValue.toString(),
     minOrderAmount: coupon.minOrderAmount.toString(),
     maxUses: coupon.maxUses,
+    perUserLimit: coupon.perUserLimit,
     usedCount: coupon.usedCount,
     expiresAt: coupon.expiresAt?.toISOString() ?? null,
     isActive: coupon.isActive,

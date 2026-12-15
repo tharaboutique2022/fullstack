@@ -8,7 +8,7 @@ import type { ValidateCouponInput } from './coupon.validation';
 
 export const validateCoupon = asyncHandler(async (req: Request, res: Response) => {
   const input = getValidatedBody<ValidateCouponInput>(req);
-  const result = await couponService.validateCouponCode(input.code, input.subtotal);
+  const result = await couponService.validateCouponCode(input.code, input.subtotal, req.user?.id);
   sendSuccess(res, result, 'Coupon applied');
 });
 

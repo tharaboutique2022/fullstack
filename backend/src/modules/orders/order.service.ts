@@ -4,7 +4,7 @@ import { resolveOrderAddress } from '../addresses/address.service';
 import { prisma } from '../../config/prisma';
 import { generateOrderNumber } from '../../utils/helpers';
 import { cartInclude } from '../cart/cart.serializer';
-import { calculateCouponDiscount, incrementCouponUsage, validateCouponCode } from '../coupons/coupon.service';
+import { calculateCouponDiscount, redeemCoupon, releaseCouponRedemption, validateCouponCode } from '../coupons/coupon.service';
 import { refundPayment } from '../payments/razorpay.service';
 import { notifyOrderUpdate } from '../../services/notification.service';
 import { calculateOrderTotal } from './order.constants';
@@ -73,7 +73,7 @@ export async function getCheckoutQuote(userId: string, couponCode?: string) {
   let appliedCoupon: string | null = null;
 
   if (couponCode?.trim()) {
-    const coupon = await validateCouponCode(couponCode, subtotal);
+    const coupon = await validateCouponCode(couponCode, subtotal, userId);
     discount = Number(coupon.discountAmount);
     appliedCoupon = coupon.code;
   }
@@ -128,7 +128,7 @@ export async function createOrderFromCart(userId: string, input: CreateOrderInpu
   let couponCode: string | null = null;
 
   if (input.couponCode?.trim()) {
-    const coupon = await validateCouponCode(input.couponCode, subtotal);
+    const coupon = await validateCouponCode(input.couponCode, subtotal, userId);
     discount = Number(coupon.discountAmount);
     couponCode = coupon.code;
   }
@@ -164,6 +164,10 @@ export async function createOrderFromCart(userId: string, input: CreateOrderInpu
       include: orderInclude,
     });
 
+    if (couponCode) {
+      await redeemCoupon(tx, { code: couponCode, userId, orderId: created.id });
+    }
+
     await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
 
     const user = await tx.user.findUnique({ where: { id: userId }, select: { phone: true } });
@@ -176,10 +180,6 @@ export async function createOrderFromCart(userId: string, input: CreateOrderInpu
 
     return created;
   });
-
-  if (couponCode) {
-    await incrementCouponUsage(couponCode);
-  }
 
   return serializeOrder(order);
 }
@@ -281,13 +281,17 @@ export async function cancelOrderByUser(userId: string, orderId: string, input: 
     );
   }
 
-  const updated = await prisma.order.update({
-    where: { id: orderId },
-    data: {
-      status: 'cancelled',
-      cancelReason: input.reason,
-    },
-    include: orderInclude,
+  const updated = await prisma.$transaction(async (tx) => {
+    const cancelled = await tx.order.update({
+      where: { id: orderId },
+      data: {
+        status: 'cancelled',
+        cancelReason: input.reason,
+      },
+      include: orderInclude,
+    });
+    await releaseCouponRedemption(tx, orderId);
+    return cancelled;
   });
 
   void notifyOrderUpdate(

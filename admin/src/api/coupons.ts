@@ -8,6 +8,7 @@ export interface CreateCouponInput {
   discountValue: number;
   minOrderAmount?: number;
   maxUses?: number | null;
+  perUserLimit?: number;
   isActive?: boolean;
 }
 

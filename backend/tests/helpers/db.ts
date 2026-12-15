@@ -64,3 +64,32 @@ export async function createBooking(userId: string, overrides: Record<string, un
     },
   });
 }
+
+export async function createProduct(price = 500, overrides: Record<string, unknown> = {}) {
+  const n = uid();
+  const category = await prisma.productCategory.create({ data: { name: `PCat ${n}`, slug: `pcat-${n}` } });
+  return prisma.product.create({
+    data: { categoryId: category.id, name: `Product ${n}`, slug: `prod-${n}`, price, ...overrides },
+  });
+}
+
+export async function addAddress(userId: string) {
+  return prisma.address.create({
+    data: { userId, line1: '1 Test Street', city: 'Chennai', state: 'Tamil Nadu', pincode: '600001', isDefault: true },
+  });
+}
+
+/** Puts `qty` of a product in the user's cart (creating the cart if needed). */
+export async function fillCart(userId: string, productId: string, qty = 1) {
+  const cart = await prisma.cart.upsert({ where: { userId }, update: {}, create: { userId } });
+  await prisma.cartItem.create({
+    data: { cartId: cart.id, productId, cartLineKey: `${productId}:default`, quantity: qty },
+  });
+  return cart;
+}
+
+export async function createCoupon(overrides: Record<string, unknown> = {}) {
+  return prisma.coupon.create({
+    data: { code: `SAVE${uid()}`, discountType: 'fixed', discountValue: 50, ...overrides },
+  });
+}

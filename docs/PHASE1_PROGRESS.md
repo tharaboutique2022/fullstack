@@ -10,12 +10,13 @@ Rules: tests only run against `DATABASE_URL_TEST` (guarded in `backend/tests/set
 - Task 1.2 refunds
 - Task 1.6 booking callback
 - Task 1.5 webhook (tests in backend/tests/webhook.test.ts)
+- Task 1.9 atomic coupons + perUserLimit (admin form updated)
 
 ## In progress
 - (none)
 
 ## Next
-1.9, 1.7, 1.3, 1.4, 1.8, 1.10, 1.12
+1.7, 1.3, 1.4, 1.8, 1.10, 1.12
 
 ## Blockers
 None.

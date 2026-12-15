@@ -12,6 +12,7 @@ export const createCouponSchema = z.object({
   discountValue: z.coerce.number().positive(),
   minOrderAmount: z.coerce.number().nonnegative().optional(),
   maxUses: z.coerce.number().int().positive().optional().nullable(),
+  perUserLimit: z.coerce.number().int().positive().optional(),
   expiresAt: z.string().datetime().optional().nullable(),
   isActive: z.boolean().optional(),
 });

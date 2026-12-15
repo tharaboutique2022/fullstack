@@ -14,6 +14,7 @@ interface CouponFormValues {
   discountValue: string;
   minOrderAmount: string;
   maxUses: string;
+  perUserLimit: string;
   isActive: boolean;
 }
 
@@ -24,6 +25,7 @@ const emptyCouponForm: CouponFormValues = {
   discountValue: '',
   minOrderAmount: '0',
   maxUses: '',
+  perUserLimit: '1',
   isActive: true,
 };
 
@@ -49,6 +51,7 @@ function formValuesToInput(values: CouponFormValues): CreateCouponInput {
     discountValue: Number(values.discountValue),
     minOrderAmount: values.minOrderAmount.trim() ? Number(values.minOrderAmount) : 0,
     maxUses: values.maxUses.trim() ? Number(values.maxUses) : null,
+    perUserLimit: values.perUserLimit.trim() ? Number(values.perUserLimit) : 1,
     isActive: values.isActive,
   };
 }
@@ -98,6 +101,7 @@ export function CouponsPage() {
                 <th>Discount</th>
                 <th>Min order</th>
                 <th>Uses</th>
+                <th>Per customer</th>
                 <th>Status</th>
                 <th>Created</th>
               </tr>
@@ -115,6 +119,7 @@ export function CouponsPage() {
                     {coupon.usedCount}
                     {coupon.maxUses !== null ? ` / ${coupon.maxUses}` : ''}
                   </td>
+                  <td>{coupon.perUserLimit}</td>
                   <td>
                     <span className={`status-pill ${coupon.isActive ? 'status-confirmed' : 'status-cancelled'}`}>
                       {coupon.isActive ? 'Active' : 'Inactive'}
@@ -229,6 +234,20 @@ export function CouponsPage() {
               setForm((current) => ({ ...current, maxUses: event.target.value }))
             }
             placeholder="Leave blank for unlimited"
+          />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="coupon-per-user">Uses per customer</label>
+          <input
+            id="coupon-per-user"
+            type="number"
+            min="1"
+            step="1"
+            value={form.perUserLimit}
+            onChange={(event) =>
+              setForm((current) => ({ ...current, perUserLimit: event.target.value }))
+            }
           />
         </div>
 

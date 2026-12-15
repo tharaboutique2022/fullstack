@@ -38,3 +38,29 @@ export async function createPaidOrder(userId: string, overrides: Record<string, 
     },
   });
 }
+
+export async function createBooking(userId: string, overrides: Record<string, unknown> = {}) {
+  const n = uid();
+  const category = await prisma.serviceCategory.create({ data: { name: `Cat ${n}`, slug: `cat-${n}` } });
+  const provider = await prisma.serviceProvider.create({
+    data: { categoryId: category.id, name: `Provider ${n}`, slug: `prov-${n}`, priceFrom: 1000 },
+  });
+  const pkg = await prisma.servicePackage.create({
+    data: { providerId: provider.id, name: `Package ${n}`, priceMin: 1000 },
+  });
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 3);
+  return prisma.booking.create({
+    data: {
+      userId,
+      bookingNumber: `BK-${n}`,
+      providerId: provider.id,
+      packageId: pkg.id,
+      bookingDate: new Date(tomorrow.toISOString().slice(0, 10)),
+      bookingTime: '10:00 AM',
+      totalAmount: 1000,
+      paymentTxnId: 'order_rzp_b1',
+      ...overrides,
+    },
+  });
+}

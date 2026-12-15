@@ -236,6 +236,18 @@ export async function handleRazorpayCallback(orderId: string, input: VerifyPayme
   return verifyOrderPayment(order.userId, input);
 }
 
+export async function handleRazorpayBookingCallback(
+  bookingId: string,
+  input: Omit<VerifyPaymentInput, 'orderId' | 'bookingId'>
+) {
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+  if (!booking) {
+    throw AppError.notFound('Booking not found');
+  }
+
+  return verifyBookingPayment(booking.userId, { bookingId, ...input });
+}
+
 export async function getOrderPaymentStatus(userId: string, orderId: string) {
   const order = await prisma.order.findFirst({
     where: { id: orderId, userId },

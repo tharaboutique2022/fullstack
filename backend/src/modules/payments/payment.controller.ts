@@ -8,7 +8,7 @@ import * as paymentService from './payment.service';
 import type { VerifyPaymentInput } from './payment.validation';
 
 function readRazorpayCallbackPayload(req: Request, orderId: string): VerifyPaymentInput {
-  const source = { ...(req.body as Record<string, string>), ...(req.query as Record<string, string>) };
+  const source = { ...((req.body ?? {}) as Record<string, string>), ...(req.query as Record<string, string>) };
   return {
     orderId,
     razorpayOrderId: source.razorpay_order_id,
@@ -96,19 +96,26 @@ export const getOrderPaymentStatus = asyncHandler(async (req: Request, res: Resp
 
 export const razorpayCallback = asyncHandler(async (req: Request, res: Response) => {
   const orderId = typeof req.query.orderId === 'string' ? req.query.orderId : '';
+  const bookingId = typeof req.query.bookingId === 'string' ? req.query.bookingId : '';
   const publicBase = env.appPublicUrl.replace(/\/$/, '');
+  const entityQuery = bookingId
+    ? `bookingId=${encodeURIComponent(bookingId)}`
+    : `orderId=${encodeURIComponent(orderId)}`;
 
   try {
-    await paymentService.handleRazorpayCallback(orderId, readRazorpayCallbackPayload(req, orderId));
-    res.redirect(
-      302,
-      `${publicBase}/api/payments/razorpay/complete?status=success&orderId=${encodeURIComponent(orderId)}`
-    );
+    const payload = readRazorpayCallbackPayload(req, orderId);
+    if (bookingId) {
+      await paymentService.handleRazorpayBookingCallback(bookingId, {
+        razorpayOrderId: payload.razorpayOrderId,
+        razorpayPaymentId: payload.razorpayPaymentId,
+        razorpaySignature: payload.razorpaySignature,
+      });
+    } else {
+      await paymentService.handleRazorpayCallback(orderId, payload);
+    }
+    res.redirect(302, `${publicBase}/api/payments/razorpay/complete?status=success&${entityQuery}`);
   } catch {
-    res.redirect(
-      302,
-      `${publicBase}/api/payments/razorpay/complete?status=failure&orderId=${encodeURIComponent(orderId)}`
-    );
+    res.redirect(302, `${publicBase}/api/payments/razorpay/complete?status=failure&${entityQuery}`);
   }
 });
 

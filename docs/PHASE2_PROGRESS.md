@@ -18,12 +18,13 @@ Rules: after each task run `npm run build` (backend), `npx tsc --noEmit` (admin,
 - 2.11 Sentry (backend `@sentry/node`, admin `@sentry/react`, mobile `@sentry/react-native` via the Expo plugin and `getSentryExpoConfig`), shared scrubber, structured JSON logs, `reportError` with `area` tags for alert rules, `npm run sentry:test`, test pages in non-production. New dependencies: `@sentry/node`, `@sentry/react`, `@sentry/react-native`
 - 2.12 `docs/RUNBOOK.md`: triage, rollback, DB restore, rotation of JWT / Razorpay keys / webhook secret, payment failures, uptime monitor setup, contacts, drills
 - 2.13 Daily reconciliation (`services/reconciliation.service.ts`, tables `payment_issues` / `reconciliation_runs`, migration `20261217090000_payment_reconciliation`), admin API, admin **Payment issues** page with Run now, owner e-mail only when flagged (`OWNER_EMAIL`)
+- 2.14 `backend/tests/security/` (route list generated from the app, auth/role/IDOR/validation suites). Fixed a 500 on `/api/admin/users` with a negative page. `authorize()` now tags its roles so tests can read them
 
 ## In progress
-- 2.14 Authorization and security tests
+Final verification and summary
 
 ## Next
-(none after 2.14: final verification and summary)
+Nothing: all Phase 2 tasks are implemented
 
 ## Blockers
 None.

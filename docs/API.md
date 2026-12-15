@@ -360,3 +360,14 @@ The owner gets **one e-mail per scheduled run, and only when issues are open** (
 | POST | `/api/admin/reconciliation/run` ("Run now") | Admin |
 
 Admin site: **Payment issues**. Needs live Razorpay credentials in the environment (a failed Razorpay call fails the run, is recorded, reported to Sentry as `area:reconciliation`, and e-mailed).
+
+## Authorization test suite (task 2.14)
+
+`backend/tests/security/` builds the route list from the running Express app (`routeList.ts`), so a new route cannot skip the checks:
+
+- every route must have an `authenticate` guard **or** be listed in `PUBLIC_ROUTES` in `authorization.test.ts` (with a reason); every `/api/admin/*` route must also require the `admin` role;
+- each protected route is called with no token, a garbage token, a token signed with another secret, an expired token and an `alg: none` token (all must be 401); each admin route is called as a customer (403), including with a token that *claims* admin;
+- every non-admin route with a path parameter must be classified in `OWNERSHIP`; the `idor-tested` ones are attacked in the IDOR tests (orders, bookings, payments, addresses, cart, notifications, wishlist, reviews, profile): another customer's resource is refused and unchanged;
+- every body route gets malformed JSON (400), an oversized body (413 outside admin) and six hostile payloads (never 5xx); every GET gets hostile path/query values (never 5xx).
+
+When this suite fails after adding a route, protect the route (or add it to `PUBLIC_ROUTES` on purpose); when an `OWNERSHIP` entry is missing, write the IDOR test for it. The suite found one real bug while it was written (`GET /api/admin/users?page=-1` returned 500); it is fixed.

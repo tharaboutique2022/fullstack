@@ -48,7 +48,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
 }
 
 export function authorize(...roles: Array<'user' | 'admin'>) {
-  return (req: Request, _res: Response, next: NextFunction): void => {
+  const guard = (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {
       next(AppError.unauthorized());
       return;
@@ -61,4 +61,8 @@ export function authorize(...roles: Array<'user' | 'admin'>) {
 
     next();
   };
+
+  // Named and tagged so the route-list security tests (tests/security) can see which roles a route requires.
+  Object.defineProperty(guard, 'name', { value: 'authorize' });
+  return Object.assign(guard, { roles });
 }

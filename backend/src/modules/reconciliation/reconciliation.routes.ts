@@ -11,8 +11,8 @@ router.get(
   '/issues',
   asyncHandler(async (req, res) => {
     const status = req.query.status === 'resolved' || req.query.status === 'all' ? req.query.status : 'open';
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
+    const limit = Math.min(100, Math.max(1, Math.floor(Number(req.query.limit)) || 50));
     const where = status === 'all' ? {} : status === 'resolved' ? { resolvedAt: { not: null } } : { resolvedAt: null };
     const [rows, total] = await Promise.all([
       prisma.paymentIssue.findMany({ where, orderBy: { firstSeenAt: 'desc' }, skip: (page - 1) * limit, take: limit }),

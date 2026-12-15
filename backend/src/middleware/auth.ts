@@ -23,6 +23,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
         phone: true,
         role: true,
         createdAt: true,
+        tokenVersion: true,
       },
     });
 
@@ -30,7 +31,12 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       throw AppError.unauthorized('User not found');
     }
 
-    req.user = user;
+    if (user.tokenVersion !== (decoded.tokenVersion ?? 0)) {
+      throw AppError.unauthorized('Session expired. Please sign in again.');
+    }
+
+    const { tokenVersion: _tokenVersion, ...safeUser } = user;
+    req.user = safeUser;
     next();
   } catch (error) {
     if (error instanceof AppError) {

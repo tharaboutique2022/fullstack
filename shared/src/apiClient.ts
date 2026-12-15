@@ -42,7 +42,73 @@ export interface ApiClientOptions {
   baseUrl: string;
   getToken?: () => string | null | Promise<string | null>;
   onUnauthorized?: () => void;
+  /**
+   * Called once when a request gets 401. Resolve true if the session was renewed (the request is then
+   * retried a single time with the new access token); false if the user must sign in again.
+   */
+  refreshSession?: () => Promise<boolean>;
   logger?: ApiClientLogger;
+}
+
+export interface SessionTokens {
+  token: string;
+  refreshToken: string;
+}
+
+export interface SessionRefresherOptions {
+  baseUrl: string;
+  getRefreshToken: () => string | null | Promise<string | null>;
+  saveSession: (tokens: SessionTokens) => void | Promise<void>;
+  /** Called when the server rejects the refresh token (revoked, expired, reused). */
+  clearSession: () => void | Promise<void>;
+  timeoutMs?: number;
+}
+
+/**
+ * Builds the `refreshSession` callback for ApiClientOptions. Concurrent 401s share one in-flight refresh,
+ * which matters because refresh tokens are single use: a second parallel call would look like token theft.
+ * A network failure keeps the stored tokens (the user may just be offline); only a 401/400 clears them.
+ */
+export function createSessionRefresher(options: SessionRefresherOptions): () => Promise<boolean> {
+  let inFlight: Promise<boolean> | null = null;
+
+  async function run(): Promise<boolean> {
+    const refreshToken = await options.getRefreshToken();
+    if (!refreshToken) return false;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? 15000);
+    try {
+      const response = await fetch(`${options.baseUrl}/api/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+        signal: controller.signal,
+      });
+      if (response.status === 401 || response.status === 400) {
+        await options.clearSession();
+        return false;
+      }
+      if (!response.ok) return false;
+      const payload = (await response.json()) as ApiSuccessResponse<SessionTokens>;
+      if (!payload.success || !payload.data?.token || !payload.data.refreshToken) return false;
+      await options.saveSession({ token: payload.data.token, refreshToken: payload.data.refreshToken });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  return () => {
+    if (!inFlight) {
+      inFlight = run().finally(() => {
+        inFlight = null;
+      });
+    }
+    return inFlight;
+  };
 }
 
 function summarizeBody(body: RequestInit['body']): unknown {
@@ -53,7 +119,7 @@ function summarizeBody(body: RequestInit['body']): unknown {
   try {
     const parsed = JSON.parse(body) as Record<string, unknown>;
     const safe = { ...parsed };
-    for (const key of ['password', 'token']) {
+    for (const key of ['password', 'token', 'refreshToken', 'currentPassword', 'newPassword', 'otp']) {
       if (key in safe) {
         safe[key] = '[redacted]';
       }
@@ -66,9 +132,9 @@ function summarizeBody(body: RequestInit['body']): unknown {
 
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit & { client: ApiClientOptions; timeoutMs?: number }
+  options: RequestInit & { client: ApiClientOptions; timeoutMs?: number; retried?: boolean }
 ): Promise<T> {
-  const { client, timeoutMs = 15000, ...init } = options;
+  const { client, timeoutMs = 15000, retried = false, ...init } = options;
   const method = (init.method ?? 'GET').toUpperCase();
   const url = `${client.baseUrl}${path}`;
   const startedAt = Date.now();
@@ -121,6 +187,20 @@ export async function apiRequest<T>(
     }
 
     if (!response.ok || !payload.success) {
+      // Expired access token: renew the session once and replay the request. Auth endpoints are excluded
+      // so a wrong password never triggers a refresh loop.
+      if (
+        !payload.success &&
+        response.status === 401 &&
+        !retried &&
+        client.refreshSession &&
+        !path.startsWith('/api/auth/')
+      ) {
+        if (await client.refreshSession()) {
+          return apiRequest<T>(path, { ...init, client, timeoutMs, retried: true });
+        }
+      }
+
       if (!payload.success && response.status === 401) {
         client.onUnauthorized?.();
       }

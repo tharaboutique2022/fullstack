@@ -73,10 +73,21 @@ Authorization: Bearer <token>
 | Method | Endpoint | Auth | Body |
 |--------|----------|------|------|
 | POST | `/api/auth/register` | No | `{ name, email, phone?, password }` |
-| POST | `/api/auth/login` | No | `{ email, password }` |
+| POST | `/api/auth/login` | No | `{ email, password }` → `{ user, token, refreshToken }` |
+| POST | `/api/auth/refresh` | No | `{ refreshToken }` → new `{ user, token, refreshToken }`. The old refresh token stops working |
+| POST | `/api/auth/logout` | No | `{ refreshToken }` — revokes that session; always 200 |
+| PATCH | `/api/auth/me/password` | User | `{ currentPassword, newPassword }` → fresh `{ user, token, refreshToken }`; every other device is signed out |
 | POST | `/api/auth/forgot-password` | No | `{ email }` — returns `{ message, devOtp? }` in non-production |
 | POST | `/api/auth/reset-password` | No | `{ email, otp, password }` |
 | GET | `/api/auth/me` | User | - |
+
+### Sessions (task 2.4)
+
+- `token` is a JWT valid for **30 minutes** (`JWT_EXPIRES_IN`) and carries the user's `tokenVersion`; bumping that column (password change/reset) invalidates all older access tokens at once.
+- `refreshToken` is 48 random bytes, stored only as a SHA-256 hash, **single use**, valid 7 days for admins and 30 days for customers.
+- Reusing a spent or revoked refresh token revokes the whole login chain (both the thief and the owner must sign in again). Clients must therefore never send two refreshes with the same token at once; the shared client coalesces them.
+- Clients retry a request once after a 401 following a successful refresh. Mobile keeps both tokens in `expo-secure-store`; the admin keeps the access token in memory and the refresh token in localStorage.
+- Existing sessions with a 7-day token from before this change keep working until they expire, because tokens without a version count as version 0.
 
 ## Cart
 
@@ -286,10 +297,9 @@ Booking statuses: `pending`, `confirmed`, `completed`, `cancelled`.
 
 Admin list/detail responses include a `user` summary (`name`, `email`, `phone`).
 
-## Default admin (seed)
+## Admin account (seed)
 
-- Email: `admin@example.com`
-- Password: `Admin@123`
+There is no default admin. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12+ characters in production) before running the seed; the password is never printed.
 
 ## Shared types
 

@@ -4,7 +4,7 @@ import { authApi } from '@/api/auth';
 import { cartApi } from '@/api/cart';
 import { authKeys, cartKeys } from '@/lib/queryKeys';
 import { getErrorMessage } from '@/lib/apiClient';
-import { clearToken, setToken } from '@/lib/authStorage';
+import { clearToken, getRefreshToken, setSession } from '@/lib/authStorage';
 import { clearGuestCart, getGuestCartLines, toMergeCartItems } from '@/lib/guestCart';
 
 export { authKeys };
@@ -37,7 +37,7 @@ export function useLogin() {
   return useMutation({
     mutationFn: (input: LoginInput) => authApi.login(input),
     onSuccess: async (data) => {
-      await setToken(data.token);
+      await setSession(data);
       queryClient.setQueryData(authKeys.me, data.user);
       await mergeGuestCartOnLogin(queryClient);
     },
@@ -50,7 +50,7 @@ export function useRegister() {
   return useMutation({
     mutationFn: (input: RegisterInput) => authApi.register(input),
     onSuccess: async (data) => {
-      await setToken(data.token);
+      await setSession(data);
       queryClient.setQueryData(authKeys.me, data.user);
       await mergeGuestCartOnLogin(queryClient);
     },
@@ -71,10 +71,21 @@ export function useUpdateProfile() {
 export function useChangePassword() {
   return useMutation({
     mutationFn: (input: ChangePasswordInput) => authApi.changePassword(input),
+    // The server signs out every device on a password change and hands this one a fresh session.
+    onSuccess: async (data) => {
+      await setSession(data);
+    },
   });
 }
 
 export async function logout(queryClient: QueryClient): Promise<void> {
+  // Revoke server-side (best effort; never block signing out locally).
+  try {
+    const refreshToken = await getRefreshToken();
+    if (refreshToken) await authApi.logout(refreshToken);
+  } catch {
+    // offline or already revoked
+  }
   await clearToken();
   queryClient.clear();
 }

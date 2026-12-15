@@ -1,15 +1,16 @@
 import { Navigate, NavLink, Outlet } from 'react-router-dom';
 import { useMe, useLogout } from '@/hooks/useAuth';
 import { QueryState } from '@/components/QueryState';
+import { hasSession } from '@/lib/authStorage';
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) => (isActive ? 'active' : undefined);
 
 export function ProtectedLayout() {
-  const token = localStorage.getItem('ecomm_admin_token');
-  const meQuery = useMe(!!token);
+  const signedIn = hasSession();
+  const meQuery = useMe(signedIn);
   const logout = useLogout();
 
-  if (!token) {
+  if (!signedIn) {
     return <Navigate to="/login" replace />;
   }
 

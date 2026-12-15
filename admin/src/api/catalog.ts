@@ -19,6 +19,8 @@ export const authApi = {
       body: JSON.stringify(body),
     }),
   me: () => request<AuthPayload['user']>('/api/auth/me'),
+  logout: (refreshToken: string) =>
+    request<null>('/api/auth/logout', { method: 'POST', body: JSON.stringify({ refreshToken }) }),
 };
 
 export const catalogApi = {

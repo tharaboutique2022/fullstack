@@ -82,7 +82,7 @@ Admin login:
 ```bash
 curl -X POST http://localhost:4000/api/auth/login ^
   -H "Content-Type: application/json" ^
-  -d "{\"email\":\"admin@example.com\",\"password\":\"Admin@123\"}"
+  -d "{\"email\":\"<ADMIN_EMAIL>\",\"password\":\"<ADMIN_PASSWORD>\"}"
 ```
 
 ## 6. Razorpay webhooks and tests

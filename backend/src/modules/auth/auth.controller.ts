@@ -21,6 +21,18 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
   sendSuccess(res, result, 'Login successful');
 });
 
+export const refresh = asyncHandler(async (req: Request, res: Response) => {
+  const { refreshToken } = getValidatedBody<{ refreshToken: string }>(req);
+  const result = await authService.refreshSession(refreshToken);
+  sendSuccess(res, result, 'Session refreshed');
+});
+
+export const logout = asyncHandler(async (req: Request, res: Response) => {
+  const { refreshToken } = getValidatedBody<{ refreshToken: string }>(req);
+  await authService.logoutSession(refreshToken);
+  sendSuccess(res, null, 'Logged out');
+});
+
 export const me = asyncHandler(async (req: Request, res: Response) => {
   const user = await authService.getCurrentUser(req.user!.id);
   sendSuccess(res, user, 'Profile fetched successfully');
@@ -40,8 +52,8 @@ export const forgotPassword = asyncHandler(async (req: Request, res: Response) =
 });
 
 export const changePassword = asyncHandler(async (req: Request, res: Response) => {
-  const user = await authService.changePassword(req.user!.id, getValidatedBody(req));
-  sendSuccess(res, user, 'Password changed successfully');
+  const session = await authService.changePassword(req.user!.id, getValidatedBody(req));
+  sendSuccess(res, session, 'Password changed successfully');
 });
 
 export const resetPassword = asyncHandler(async (req: Request, res: Response) => {

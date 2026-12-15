@@ -1,8 +1,8 @@
-import { ApiClientError, apiRequest } from '@ecomm/shared/apiClient';
+import { ApiClientError, apiRequest, createSessionRefresher } from '@ecomm/shared/apiClient';
 import type { ApiClientOptions } from '@ecomm/shared/apiClient';
 import { env } from '@/config/env';
 import { apiLogger } from '@/lib/apiLogger';
-import { clearToken, getToken } from '@/lib/authStorage';
+import { clearToken, getRefreshToken, getToken, setSession } from '@/lib/authStorage';
 
 export { ApiClientError };
 
@@ -10,6 +10,12 @@ export const apiClient: ApiClientOptions = {
   baseUrl: env.apiBaseUrl,
   getToken,
   logger: apiLogger,
+  refreshSession: createSessionRefresher({
+    baseUrl: env.apiBaseUrl,
+    getRefreshToken,
+    saveSession: setSession,
+    clearSession: clearToken,
+  }),
   onUnauthorized: async () => {
     await clearToken();
   },

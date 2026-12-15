@@ -71,7 +71,10 @@ export interface UserSummary {
 
 export interface AuthPayload {
   user: User;
+  /** Short-lived access token (30 minutes). */
   token: string;
+  /** Single-use refresh token; swap it at POST /api/auth/refresh for a new pair. */
+  refreshToken: string;
 }
 
 export type ProductCategoryKind = 'department' | 'group' | 'brand' | 'leaf';

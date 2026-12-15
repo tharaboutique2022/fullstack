@@ -1,13 +1,19 @@
-import { ApiClientError, apiRequest } from '@ecomm/shared/apiClient';
+import { ApiClientError, apiRequest, createSessionRefresher } from '@ecomm/shared/apiClient';
 import type { ApiClientOptions } from '@ecomm/shared/apiClient';
 import { env } from '@/config/env';
-import { clearToken, getToken } from '@/lib/authStorage';
+import { clearToken, getRefreshToken, getToken, setSession } from '@/lib/authStorage';
 
 export { ApiClientError };
 
 export const apiClient: ApiClientOptions = {
   baseUrl: env.apiBaseUrl,
   getToken,
+  refreshSession: createSessionRefresher({
+    baseUrl: env.apiBaseUrl,
+    getRefreshToken,
+    saveSession: setSession,
+    clearSession: clearToken,
+  }),
   onUnauthorized: () => {
     clearToken();
     if (window.location.pathname !== '/login') {

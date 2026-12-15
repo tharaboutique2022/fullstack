@@ -2,7 +2,7 @@ import type { User } from '@prisma/client';
 import { AppError } from '../../errors/AppError';
 import { prisma } from '../../config/prisma';
 import { hashPassword, comparePassword } from '../../utils/password';
-import { signToken } from '../../utils/jwt';
+import { issueSession, revokeAllForUser, revokeRefreshToken, rotateRefreshToken } from './refreshToken.service';
 import type {
   ForgotPasswordInput,
   LoginInput,
@@ -16,6 +16,7 @@ function sanitizeUser(user: User) {
     resetOtpHash: _resetOtpHash,
     resetOtpExpiresAt: _resetOtpExpiresAt,
     resetOtpAttempts: _resetOtpAttempts,
+    tokenVersion: _tokenVersion,
     ...safeUser
   } = user;
   return safeUser;
@@ -54,11 +55,11 @@ export async function registerUser(data: RegisterInput) {
     data: { userId: user.id },
   });
 
-  const token = signToken({ userId: user.id, role: user.role });
+  const session = await issueSession(user);
 
   return {
     user: sanitizeUser(user),
-    token,
+    ...session,
   };
 }
 
@@ -77,12 +78,21 @@ export async function loginUser(data: LoginInput) {
     throw AppError.unauthorized('Invalid email or password');
   }
 
-  const token = signToken({ userId: user.id, role: user.role });
+  const session = await issueSession(user);
 
   return {
     user: sanitizeUser(user),
-    token,
+    ...session,
   };
+}
+
+export async function refreshSession(refreshToken: string) {
+  const { user, token, refreshToken: nextRefreshToken } = await rotateRefreshToken(refreshToken);
+  return { user: sanitizeUser(user), token, refreshToken: nextRefreshToken };
+}
+
+export async function logoutSession(refreshToken: string) {
+  await revokeRefreshToken(refreshToken);
 }
 
 export async function getCurrentUser(userId: string) {
@@ -171,8 +181,10 @@ export async function resetPasswordWithOtp(data: ResetPasswordInput) {
       resetOtpHash: null,
       resetOtpExpiresAt: null,
       resetOtpAttempts: 0,
+      tokenVersion: { increment: 1 },
     },
   });
+  await revokeAllForUser(updated.id);
 
   return sanitizeUser(updated);
 }
@@ -194,8 +206,11 @@ export async function changePassword(
   const passwordHash = await hashPassword(data.newPassword);
   const updated = await prisma.user.update({
     where: { id: userId },
-    data: { passwordHash },
+    data: { passwordHash, tokenVersion: { increment: 1 } },
   });
+  // Every other device is signed out; this one continues with a fresh session.
+  await revokeAllForUser(updated.id);
+  const session = await issueSession(updated);
 
-  return sanitizeUser(updated);
+  return { user: sanitizeUser(updated), ...session };
 }

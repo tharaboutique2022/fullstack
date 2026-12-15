@@ -1,13 +1,14 @@
 import { type FormEvent, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { getErrorMessage, useLogin } from '@/hooks/useAuth';
+import { hasSession } from '@/lib/authStorage';
 
 export function LoginPage() {
-  const [email, setEmail] = useState('admin@example.com');
-  const [password, setPassword] = useState('Admin@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const loginMutation = useLogin();
 
-  if (localStorage.getItem('ecomm_admin_token')) {
+  if (hasSession()) {
     return <Navigate to="/" replace />;
   }
 

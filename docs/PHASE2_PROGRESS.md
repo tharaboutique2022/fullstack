@@ -7,12 +7,15 @@ Rules: after each task run `npm run build` (backend), `npx tsc --noEmit` (admin,
 ## Done
 - 2.1 Secrets and repo hygiene
 - 2.2 Environment validation (zod loader `src/config/env.schema.ts`, seed admin without defaults, startup summary, tests in `tests/env.test.ts`)
+- 2.3 Rate limiting and OTP lockout (migration `20261216090000_otp_attempts`; no new dependencies)
+
+- 2.4 Auth hardening (migration `20261216100000_refresh_tokens`: `refresh_tokens` table, `users.token_version`; shared client refresh coalescing; admin and mobile updated; removed prefilled default credentials from the admin login page; no new dependencies, `expo-secure-store` was already installed)
 
 ## In progress
-- 2.3 Rate limiting
+- 2.5 CORS, CSP, body limits, request IDs
 
 ## Next
- 2.4, 2.5, 2.6, 2.7, 2.9, 2.8, 2.10, 2.11, 2.12, 2.13, 2.14
+2.6, 2.7, 2.9, 2.8, 2.10, 2.11, 2.12, 2.13, 2.14
 
 ## Blockers
 None.

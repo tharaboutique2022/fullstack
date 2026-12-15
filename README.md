@@ -49,8 +49,7 @@ npm run start
 
 ## Default admin
 
-- Email: `admin@example.com`
-- Password: `Admin@123`
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env` before `npm run db:seed` (no default credentials exist).
 
 ## API response format
 

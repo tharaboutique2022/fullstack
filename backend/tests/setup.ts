@@ -8,3 +8,4 @@ process.env.RAZORPAY_KEY_ID = 'rzp_test_dummy';
 process.env.RAZORPAY_KEY_SECRET = 'test_secret_dummy';
 process.env.RAZORPAY_WEBHOOK_SECRET = 'test_webhook_secret';
 process.env.LOG_LEVEL = 'error';
+process.env.JWT_EXPIRES_IN = '30m';

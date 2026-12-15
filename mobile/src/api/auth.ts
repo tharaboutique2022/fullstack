@@ -26,6 +26,8 @@ export const authApi = {
     }),
   resetPassword: (body: { email: string; otp: string; password: string }) =>
     request<null>('/api/auth/reset-password', { method: 'POST', body: JSON.stringify(body) }),
+  logout: (refreshToken: string) =>
+    request<null>('/api/auth/logout', { method: 'POST', body: JSON.stringify({ refreshToken }) }),
   changePassword: (body: ChangePasswordInput) =>
-    request<null>('/api/auth/me/password', { method: 'PATCH', body: JSON.stringify(body) }),
+    request<AuthPayload>('/api/auth/me/password', { method: 'PATCH', body: JSON.stringify(body) }),
 };

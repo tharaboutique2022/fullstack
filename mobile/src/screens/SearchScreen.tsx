@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -28,7 +29,7 @@ type Route = RouteProp<RootStackParamList, 'Search'>;
 export function SearchScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const [query, setQuery] = useState(route.params?.initialQuery ?? '');
   const [debouncedQuery, setDebouncedQuery] = useState(query.trim());
   const { history, saveTerm, clearAll } = useSearchHistory();

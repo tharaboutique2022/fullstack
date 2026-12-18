@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   loadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   errorCard: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,

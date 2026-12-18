@@ -33,7 +33,10 @@
     },
     "owner": "vinothrdevs-team",
     "plugins": [
-      "@sentry/react-native"
+      "@sentry/react-native",
+      "expo-image",
+      "expo-secure-store",
+      "expo-status-bar"
     ]
   }
 }

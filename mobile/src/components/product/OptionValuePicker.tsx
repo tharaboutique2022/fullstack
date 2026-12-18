@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
   swatchSelected: { borderColor: colors.primary },
   swatchImage: { width: '100%', height: '100%' },
   check: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.35)',
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,4 +1,3 @@
-import { BOOKING_FULL_REFUND_HOURS, isFullRefundWindow } from '@ecomm/shared';
 import type { Booking } from '@ecomm/shared/api.types';
 
 export function formatBookingSchedule(bookingDate: string, bookingTime: string): string {
@@ -22,25 +21,18 @@ export function getPackageLabel(packageName?: string): string {
   return `${packageName} package`;
 }
 
+/** The server decides (booking.canCancel); the app never re-derives the 24h rule. */
 export function canCancelBooking(booking: Booking): boolean {
-  if (booking.status !== 'pending' && booking.status !== 'confirmed') {
-    return false;
-  }
-  return isFullRefundWindow(booking.bookingDate, booking.bookingTime);
+  return booking.canCancel;
 }
 
-/** Active booking that is inside the notice window: the app no longer lets the customer cancel. */
+/** Active booking that is inside the notice window: the app lets the customer neither cancel nor reschedule. */
 export function isInsideCancellationWindow(booking: Booking): boolean {
-  return (
-    (booking.status === 'pending' || booking.status === 'confirmed') &&
-    !isFullRefundWindow(booking.bookingDate, booking.bookingTime)
-  );
+  return (booking.status === 'pending' || booking.status === 'confirmed') && !booking.canCancel;
 }
-
-export const CANCELLATION_NOTICE_HOURS = BOOKING_FULL_REFUND_HOURS;
 
 export function canRescheduleBooking(booking: Booking): boolean {
-  return booking.status === 'pending' || booking.status === 'confirmed';
+  return booking.canReschedule;
 }
 
 export function canRetryBookingPayment(booking: Booking): boolean {

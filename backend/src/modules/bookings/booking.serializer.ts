@@ -1,5 +1,6 @@
 import type { Booking, BookingProviderSummary, BookingPackageSummary } from '@ecomm/shared';
 import { toDateOnlyString } from '@ecomm/shared';
+import { BOOKING_FULL_REFUND_HOURS, hoursUntilAppointment } from './booking.time';
 
 type BookingRow = {
   id: string;
@@ -72,7 +73,14 @@ export function serializeBooking(
   booking: BookingRow,
   options: { includeUser?: boolean } = {}
 ): Booking {
+  // What the customer may do in the app. Admin actions are not limited by this.
+  const customerCanChange =
+    (booking.status === 'pending' || booking.status === 'confirmed') &&
+    hoursUntilAppointment(booking.bookingDate, booking.bookingTime) >= BOOKING_FULL_REFUND_HOURS;
   return {
+    canCancel: customerCanChange,
+    canReschedule: customerCanChange,
+    changeNoticeHours: BOOKING_FULL_REFUND_HOURS,
     id: booking.id,
     userId: booking.userId,
     bookingNumber: booking.bookingNumber,

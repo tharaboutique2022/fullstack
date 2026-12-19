@@ -135,6 +135,60 @@ describe('user cancel of a booking (task 1.4)', () => {
   });
 });
 
+describe('user reschedule window (task 1.13)', () => {
+  /** An appointment `hours` from now, as the IST date + 12-hour slot the bookings table stores. */
+  const inHours = (hours: number) => {
+    const t = new Date(Date.now() + hours * 3_600_000 + 5.5 * 3_600_000); // shift to IST wall clock
+    const h = t.getUTCHours();
+    const m = t.getUTCMinutes();
+    const slot = `${String(h % 12 === 0 ? 12 : h % 12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+    return { bookingDate: new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())), bookingTime: slot };
+  };
+  const newSlot = { bookingDate: addDaysToDateOnly(todayDateOnly(), 10), bookingTime: '11:00 AM' };
+  const reschedule = (auth: Record<string, string>, id: string) =>
+    request(app).post(`/api/bookings/${id}/reschedule`).set(auth).send(newSlot);
+
+  it('allows a reschedule 25h ahead', async () => {
+    const { user, auth } = await createUser();
+    const booking = await createBooking(user.id, { ...paid, ...inHours(25) });
+    const res = await reschedule(auth, booking.id);
+    expect(res.status).toBe(200);
+    expect(res.body.data.bookingDate).toBe(newSlot.bookingDate);
+  });
+
+  it('rejects a reschedule 23h ahead and leaves the booking unchanged', async () => {
+    const { user, auth } = await createUser();
+    const original = inHours(23);
+    const booking = await createBooking(user.id, { ...paid, ...original });
+    const res = await reschedule(auth, booking.id);
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe("Appointments within 24 hours can't be rescheduled. Please contact support.");
+    const row = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+    expect(row.bookingDate.getTime()).toBe(original.bookingDate.getTime());
+    expect(row.bookingTime).toBe(original.bookingTime);
+  });
+
+  it('closes the reschedule-then-cancel loophole inside 24h', async () => {
+    const { user, auth } = await createUser();
+    const booking = await createBooking(user.id, { ...paid, ...inHours(23) });
+    expect((await reschedule(auth, booking.id)).status).toBe(400);
+    expect((await cancelAsUser(auth, booking.id)).status).toBe(400);
+    expect(refundMock).not.toHaveBeenCalled();
+    expect((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe('confirmed');
+  });
+
+  it('exposes canCancel / canReschedule flags from the API', async () => {
+    const { user, auth } = await createUser();
+    await createBooking(user.id, { ...paid, ...inHours(25) });
+    await createBooking(user.id, { ...paid, ...inHours(23) });
+    const res = await request(app).get('/api/bookings').set(auth);
+    const flags = (res.body.data as Array<{ canCancel: boolean; canReschedule: boolean; changeNoticeHours: number }>)
+      .map((b) => [b.canCancel, b.canReschedule, b.changeNoticeHours]);
+    expect(flags).toContainEqual([true, true, 24]);
+    expect(flags).toContainEqual([false, false, 24]);
+  });
+});
+
 describe('admin cancel of a booking (task 1.4)', () => {
   it('always refunds in full, even inside 24h', async () => {
     const admin = await createUser('admin');

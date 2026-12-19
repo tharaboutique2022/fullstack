@@ -16,7 +16,6 @@ import { useServiceProvider } from '@/hooks/useCatalog';
 import { useInitiateBookingPayment } from '@/hooks/usePayments';
 import {
   canCancelBooking,
-  CANCELLATION_NOTICE_HOURS,
   isInsideCancellationWindow,
   canRescheduleBooking,
   canRetryBookingPayment,
@@ -254,8 +253,8 @@ export function BookingDetailScreen() {
               ) : null}
               {isInsideCancellationWindow(booking) ? (
                 <Text style={styles.cancelNote}>
-                  Bookings can be cancelled in the app up to {CANCELLATION_NOTICE_HOURS} hours before the
-                  appointment. Please contact support to cancel this one.
+                  Appointments within {booking.changeNoticeHours} hours can't be rescheduled or cancelled in
+                  the app. Please contact support.
                 </Text>
               ) : null}
             </ScrollView>

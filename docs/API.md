@@ -181,6 +181,8 @@ All routes require a valid JWT.
 ### Cancelling and refunds
 
 - `POST /api/bookings/:id/cancel` is allowed only while the appointment (date + time slot, Asia/Kolkata) is at least **24 hours** away. Inside 24 hours it returns `400 BAD_REQUEST` ("...at least 24 hours before the appointment. Please contact support.").
+- `POST /api/bookings/:id/reschedule` (`{ bookingDate, bookingTime }`) follows the same rule, checked against the **original** appointment: inside 24 hours it returns `400 BAD_REQUEST` ("Appointments within 24 hours can't be rescheduled. Please contact support."). This closes the loophole of rescheduling later and then cancelling for a full refund. There is no admin reschedule endpoint today, so nothing there is restricted.
+- Booking responses include `canCancel`, `canReschedule` (true only for a `pending`/`confirmed` booking at least `changeNoticeHours` ahead) and `changeNoticeHours` (24). The mobile app uses these instead of hardcoding the window.
 - A paid booking cancelled in time is refunded **in full** through Razorpay and the user is notified. An admin cancel (`PATCH /api/admin/bookings/:id/status` with `cancelled`) always refunds a paid booking in full, whatever the notice.
 - Booking responses include `refundId`, `refundedAt`, `refundAmount` and `refundError`. The booking is cancelled even if the refund call fails; `refundError` is then set and `paymentStatus` stays `paid` so it can be refunded manually. A cancelled booking cannot be cancelled again.
 
@@ -273,8 +275,6 @@ Products (`POST/PUT /api/admin/products`) take `stockQuantity` and `lowStockThre
 Coupons (`POST/PATCH /api/admin/coupons`) take `perUserLimit` (default 1) in addition to `maxUses`.
 
 Service provider CRUD uses `/api/admin/service-providers` (legacy `/api/admin/services` aliases remain).
-
-## Admin orders & bookings
 
 ## Image uploads (task 3.1)
 

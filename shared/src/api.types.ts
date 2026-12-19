@@ -345,6 +345,10 @@ export interface Booking {
   alternatePhone: string | null;
   cancelReason: string | null;
   notes: string | null;
+  /** Whether the customer may cancel / reschedule in the app (active and at least `changeNoticeHours` ahead). */
+  canCancel: boolean;
+  canReschedule: boolean;
+  changeNoticeHours: number;
   createdAt: string;
   updatedAt: string;
   provider?: BookingProviderSummary;
@@ -395,15 +399,15 @@ export interface CategoryInput {
   sortOrder?: number;
 }
 
-export interface ProductInput {
-  categoryId: string;
-  brand?: string | null;
-  name: string;
 /** One gallery entry: an uploaded image by id, or a manually entered URL. */
 export type ProductImageInput = { mediaId: string; url?: undefined } | { url: string; mediaId?: undefined };
 
-  slug?: string;
+export interface ProductInput {
   images?: ProductImageInput[];
+  categoryId: string;
+  brand?: string | null;
+  name: string;
+  slug?: string;
   description?: string | null;
   price: number;
   imageUrl?: string | null;

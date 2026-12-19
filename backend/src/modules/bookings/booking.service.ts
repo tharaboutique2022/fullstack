@@ -375,6 +375,14 @@ export async function rescheduleBookingByUser(
     throw AppError.badRequest('This booking can no longer be rescheduled');
   }
 
+  // Same rule as user cancel, checked against the ORIGINAL slot: otherwise a user inside the window
+  // could move the appointment later and then cancel for a full refund.
+  if (hoursUntilAppointment(booking.bookingDate, booking.bookingTime) < BOOKING_FULL_REFUND_HOURS) {
+    throw AppError.badRequest(
+      `Appointments within ${BOOKING_FULL_REFUND_HOURS} hours can't be rescheduled. Please contact support.`
+    );
+  }
+
   const bookingDate = dateOnlyToUtcDate(input.bookingDate);
 
   const conflict = await prisma.booking.findFirst({

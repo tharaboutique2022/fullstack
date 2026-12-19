@@ -9,6 +9,7 @@ import {
 } from './payment.service';
 import { refundPayment } from './razorpay.service';
 import { isExtraPayment, refundExtraPayment } from './extraPayment.service';
+import { recordOrderEvent, SYSTEM_ACTOR } from '../orders/orderEvents';
 
 type WebhookPayment = {
   id: string;
@@ -204,13 +205,28 @@ async function onRefundProcessed(refund: WebhookRefund) {
 
   if (current.paymentStatus === 'refunded' && current.refundId) return; // already recorded: no-op
 
-  await updateRefundFields(target.kind, target.id, {
-    paymentStatus: 'refunded',
+  const data = {
+    paymentStatus: 'refunded' as const,
     refundId: current.refundId ?? refund.id,
     refundedAt: current.refundedAt ?? new Date(),
     refundAmount: current.refundAmount ?? Number(refund.amount) / 100,
     refundError: null,
-  });
+  };
+  if (target.kind === 'order') {
+    // Same rule as refundPayment: the status change and its history row commit together, once.
+    await prisma.$transaction(async (tx) => {
+      const { count } = await tx.order.updateMany({ where: { id: target.id, OR: [{ NOT: { paymentStatus: 'refunded' } }, { refundId: null }] }, data });
+      if (count === 1) {
+        await recordOrderEvent(tx, target.id, {
+          ...SYSTEM_ACTOR,
+          type: 'refunded',
+          note: `Refund of ₹${Number(data.refundAmount.toString()).toFixed(2)} issued to the original payment method`,
+        });
+      }
+    });
+    return;
+  }
+  await updateRefundFields(target.kind, target.id, data);
 }
 
 async function onRefundFailed(refund: WebhookRefund) {

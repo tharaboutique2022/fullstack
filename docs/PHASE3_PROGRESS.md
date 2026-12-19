@@ -19,9 +19,20 @@ Task list: `docs/PHASE3.md`. One task per session, one commit per task.
   - New dependencies: `expo-notifications`, `expo-device` (mobile). No backend dependency: Expo's push API is called with `fetch`.
   - Notes: the unread-count and mark-all-read endpoints and mobile hooks already existed. Push cannot be tested in Expo Go; the receipts job and ticket table are per-database, so several API instances are safe (deleting a settled ticket twice is harmless).
 
+- 3.3 Order tracking and delivery events
+  - Schema: `Order.courierName/trackingUrl/shippedAt/deliveredAt`, `order_events` (`OrderEventType`, `OrderEventActor`); migration `20261220090000_order_tracking_events` adds a "created" event to every existing order and backfills `shippedAt`/`deliveredAt` from the last update time for shipped/delivered orders.
+  - Backend: `modules/orders/orderEvents.ts`; events are written in the same transaction as the change in order creation, payment (`markOrderPaidOnce` now does "paid" and pending to confirmed as two guarded updates, so it can no longer move a cancelled order), `cancelOrderAndRestore` (customer, admin, expiry job: "cancelled"/"expired", status read under a row lock), admin status/tracking changes, and refunds (`refundPayment` and the refund.processed webhook; once per refund). Shipped needs courier and tracking number; known couriers get an auto-built link; links must be http(s). New `POST /api/admin/orders/:id/notes` (internal by default). Customer responses hide internal notes and actor ids.
+  - Admin: shipping fields, status note, history list, add-note form. Mobile: real timeline from events, courier, copyable tracking number, Track button.
+  - Tests: `tests/orderTracking.test.ts` (events per flow, shipped validation, history order, notes visibility, races, migration backfill); `adminOrders.test.ts` now ships with a courier.
+  - New dependency: `expo-clipboard` (mobile) for copying the tracking number. No new env variables.
+  - Not done: an event for a failed payment attempt or a failed refund (only completed changes are recorded).
+
 ## Owner actions (collected)
 1. 3.1: create a Cloudinary account, set `STORAGE_PROVIDER=cloudinary` and `CLOUDINARY_*` on staging and production (see `docs/ENV.md`); development works without them (files go to `backend/uploads`, which is git-ignored).
 2. 3.1: run `npx prisma migrate deploy` on staging/production (dev: `npx prisma migrate dev`).
 3. 3.2: run `npx prisma migrate deploy` on staging/production. Set `PUSH_PROVIDER=expo` there (it is the default outside development).
 4. 3.2: add push credentials with `eas credentials`: an APNs key (Apple Developer account) for iOS and FCM credentials (Firebase project) for Android. Build with `eas build --profile development` (push cannot be tested in Expo Go).
 5. 3.2: owner test: place an order, change its status in admin, receive the push; switch Orders off in Account > Notification settings and confirm no push.
+6. 3.3: run `npx prisma migrate deploy` on staging/production (dev: `npx prisma migrate dev`). Stop the dev server first if `prisma generate` reports a locked file.
+7. 3.3: rebuild the mobile app (new native module `expo-clipboard`; needs a new development build, not Expo Go-only changes).
+8. 3.3: owner test: take one order through every status in admin (shipped needs courier and tracking number) and check the timeline, Track button, copy, and notifications in the app.

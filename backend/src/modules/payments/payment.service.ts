@@ -3,6 +3,7 @@ import { AppError } from '../../errors/AppError';
 import { env } from '../../config/env';
 import { prisma } from '../../config/prisma';
 import { orderInclude, serializeOrder } from '../orders/order.serializer';
+import { recordOrderEvent, SYSTEM_ACTOR } from '../orders/orderEvents';
 import { bookingInclude } from '../bookings/booking.service';
 import { serializeBooking } from '../bookings/booking.serializer';
 import { notifyPaymentSuccess } from '../../services/notification.service';
@@ -95,27 +96,32 @@ export async function initiateOrderPayment(userId: string, orderId: string) {
  * actually made the transition (used to send a single notification).
  */
 export async function markOrderPaidOnce(orderId: string, txnId: string, paymentRef: string | null) {
-  const order = await prisma.order.findUnique({ where: { id: orderId } });
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { id: true } });
   if (!order) {
     return null;
   }
 
-  const { count } = await prisma.order.updateMany({
-    where: { id: orderId, paymentStatus: { in: ['pending', 'failed'] } },
-    data: {
-      paymentStatus: 'paid',
-      paymentTxnId: txnId,
-      paymentRef,
-      paidAt: new Date(),
-      status: order.status === 'pending' ? 'confirmed' : order.status,
-    },
+  // Paying and the pending -> confirmed move are separate guarded updates, each with its history row, in one
+  // transaction. The status move only happens if the order is STILL pending (never un-cancels an order).
+  const changed = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.order.updateMany({
+      where: { id: orderId, paymentStatus: { in: ['pending', 'failed'] } },
+      data: { paymentStatus: 'paid', paymentTxnId: txnId, paymentRef, paidAt: new Date() },
+    });
+    if (count !== 1) return false;
+    await recordOrderEvent(tx, orderId, { ...SYSTEM_ACTOR, type: 'paid' });
+    const moved = await tx.order.updateMany({ where: { id: orderId, status: 'pending' }, data: { status: 'confirmed' } });
+    if (moved.count === 1) {
+      await recordOrderEvent(tx, orderId, { ...SYSTEM_ACTOR, type: 'status_changed', fromStatus: 'pending', toStatus: 'confirmed' });
+    }
+    return true;
   });
 
   const fresh = await prisma.order.findUnique({
     where: { id: orderId },
     include: { ...orderInclude, user: { select: { id: true, email: true } } },
   });
-  return fresh ? { order: fresh, changed: count === 1 } : null;
+  return fresh ? { order: fresh, changed } : null;
 }
 
 export async function markOrderPaid(orderId: string, txnId: string, paymentRef: string | null) {

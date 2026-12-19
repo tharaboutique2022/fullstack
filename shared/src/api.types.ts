@@ -522,6 +522,31 @@ export interface OrderItem {
   imageUrl?: string | null;
 }
 
+export type OrderEventType =
+  | 'created'
+  | 'paid'
+  | 'status_changed'
+  | 'tracking_added'
+  | 'cancelled'
+  | 'expired'
+  | 'refunded'
+  | 'note';
+
+export type OrderEventActor = 'customer' | 'admin' | 'system';
+
+export interface OrderEvent {
+  id: string;
+  type: OrderEventType;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus | null;
+  note: string | null;
+  actor: OrderEventActor;
+  customerVisible: boolean;
+  createdAt: string;
+  /** Admin responses only. */
+  actorId?: string | null;
+}
+
 export interface Order {
   id: string;
   userId: string;
@@ -537,7 +562,14 @@ export interface Order {
   refundError: string | null;
   refundAmount: string | null;
   couponCode: string | null;
+  /** The courier's tracking (consignment) number. */
   trackingId: string | null;
+  courierName: string | null;
+  trackingUrl: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  /** Oldest first. Customers only get the events meant for them; admins get all of them. */
+  events: OrderEvent[];
   totalAmount: string;
   subtotal: string;
   platformFee: string;
@@ -613,7 +645,19 @@ export interface CancelBookingInput {
 
 export interface UpdateOrderStatusInput {
   status: OrderStatus;
+  /** Tracking number. Moving to `shipped` needs this and `courierName` (sent now or already saved). */
   trackingId?: string | null;
+  courierName?: string | null;
+  /** Optional; built automatically for well-known couriers. Must be an http(s) link. */
+  trackingUrl?: string | null;
+  /** Optional note stored on the status event. */
+  note?: string | null;
+}
+
+export interface AddOrderNoteInput {
+  note: string;
+  /** Show the note on the customer's timeline. Default false (internal). */
+  visibleToCustomer?: boolean;
 }
 
 export interface UpdateBookingStatusInput {

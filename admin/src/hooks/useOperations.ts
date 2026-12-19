@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { BookingStatus, OrderStatus, UpdateBookingPaymentInput } from '@ecomm/shared/api.types';
+import type { AddOrderNoteInput, BookingStatus, OrderStatus, UpdateBookingPaymentInput, UpdateOrderStatusInput } from '@ecomm/shared/api.types';
 import { bookingsApi, ordersApi } from '@/api/operations';
 
 export const operationsKeys = {
@@ -29,8 +29,19 @@ export function useOrderStatusMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: OrderStatus }) =>
-      ordersApi.updateStatus(id, { status }),
+    mutationFn: ({ id, ...body }: { id: string } & UpdateOrderStatusInput) => ordersApi.updateStatus(id, body),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['adminOrders'] });
+      queryClient.invalidateQueries({ queryKey: operationsKeys.order(variables.id) });
+    },
+  });
+}
+
+export function useOrderNoteMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string } & AddOrderNoteInput) => ordersApi.addNote(id, body),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['adminOrders'] });
       queryClient.invalidateQueries({ queryKey: operationsKeys.order(variables.id) });

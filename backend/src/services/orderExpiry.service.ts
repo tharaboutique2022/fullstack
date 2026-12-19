@@ -64,6 +64,8 @@ export async function expireUnpaidOrders(now: Date = new Date()): Promise<Expiry
         cancelOrderAndRestore(tx, order.id, {
           cancelReason: PAYMENT_NOT_COMPLETED_REASON,
           onlyIfUnpaid: true,
+          by: { actor: 'system' },
+          eventType: 'expired',
         })
       );
       if (!cancelled) {

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { Order, OrderStatus } from '@ecomm/shared/api.types';
+import type { Order, OrderEvent, OrderStatus } from '@ecomm/shared/api.types';
 import { ORDER_STATUS_TRANSITIONS } from '@ecomm/shared';
 import { formatInstantInTimeZone, formatIndianMobileDisplay } from '@ecomm/shared';
-import { useAdminOrders, useOrderStatusMutation, useRetryOrderRefundMutation } from '@/hooks/useOperations';
+import { useAdminOrders, useOrderNoteMutation, useOrderStatusMutation, useRetryOrderRefundMutation } from '@/hooks/useOperations';
 import { QueryState } from '@/components/QueryState';
 import { Modal } from '@/components/Modal';
 import { getErrorMessage } from '@/lib/apiClient';
@@ -30,6 +30,27 @@ function displayPhone(phone?: string | null) {
   return phone ? formatIndianMobileDisplay(phone) : '—';
 }
 
+function describeEvent(event: OrderEvent): string {
+  switch (event.type) {
+    case 'created':
+      return 'Order placed';
+    case 'paid':
+      return 'Payment received';
+    case 'status_changed':
+      return `Status: ${event.fromStatus} → ${event.toStatus}`;
+    case 'tracking_added':
+      return 'Tracking details saved';
+    case 'cancelled':
+      return 'Cancelled';
+    case 'expired':
+      return 'Expired (payment not completed)';
+    case 'refunded':
+      return 'Refunded';
+    default:
+      return event.customerVisible ? 'Note (visible to customer)' : 'Internal note';
+  }
+}
+
 function statusLabel(status: OrderStatus) {
   return status.charAt(0).toUpperCase() + status.slice(1);
 }
@@ -39,6 +60,12 @@ export function OrdersPage() {
   const [statusFilter, setStatusFilter] = useState<OrderStatus | ''>('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [nextStatus, setNextStatus] = useState<OrderStatus>('pending');
+  const [courierName, setCourierName] = useState('');
+  const [trackingId, setTrackingId] = useState('');
+  const [trackingUrl, setTrackingUrl] = useState('');
+  const [statusNote, setStatusNote] = useState('');
+  const [noteText, setNoteText] = useState('');
+  const [noteVisible, setNoteVisible] = useState(false);
 
   const ordersQuery = useAdminOrders({
     page,
@@ -46,18 +73,62 @@ export function OrdersPage() {
   });
   const statusMutation = useOrderStatusMutation();
   const retryRefund = useRetryOrderRefundMutation();
+  const noteMutation = useOrderNoteMutation();
+
+  function fillForm(order: Order) {
+    setNextStatus(order.status);
+    setCourierName(order.courierName ?? '');
+    setTrackingId(order.trackingId ?? '');
+    setTrackingUrl(order.trackingUrl ?? '');
+    setStatusNote('');
+  }
 
   function openOrder(order: Order) {
     setSelectedOrder(order);
-    setNextStatus(order.status);
+    fillForm(order);
+    setNoteText('');
+    setNoteVisible(false);
+    statusMutation.reset();
+    noteMutation.reset();
   }
+
+  const shipping = nextStatus === 'shipped';
+  const trackingChanged =
+    shipping &&
+    selectedOrder != null &&
+    (courierName.trim() !== (selectedOrder.courierName ?? '') ||
+      trackingId.trim() !== (selectedOrder.trackingId ?? '') ||
+      trackingUrl.trim() !== (selectedOrder.trackingUrl ?? ''));
+  const canSave =
+    !!selectedOrder &&
+    (nextStatus !== selectedOrder.status || trackingChanged) &&
+    (!shipping || (courierName.trim() !== '' && trackingId.trim() !== ''));
 
   async function handleStatusUpdate() {
     if (!selectedOrder) return;
-    const updated = await statusMutation.mutateAsync({ id: selectedOrder.id, status: nextStatus });
+    const updated = await statusMutation.mutateAsync({
+      id: selectedOrder.id,
+      status: nextStatus,
+      ...(shipping
+        ? { courierName: courierName.trim(), trackingId: trackingId.trim(), trackingUrl: trackingUrl.trim() || null }
+        : {}),
+      ...(statusNote.trim() ? { note: statusNote.trim() } : {}),
+    });
     // The response carries the refund result, so a failed refund shows up immediately.
     setSelectedOrder((current) => (current ? { ...current, ...updated, user: current.user } : null));
-    setNextStatus(updated.status);
+    fillForm(updated);
+  }
+
+  async function handleAddNote() {
+    if (!selectedOrder || !noteText.trim()) return;
+    const updated = await noteMutation.mutateAsync({
+      id: selectedOrder.id,
+      note: noteText.trim(),
+      visibleToCustomer: noteVisible,
+    });
+    setSelectedOrder((current) => (current ? { ...current, ...updated, user: current.user } : null));
+    setNoteText('');
+    setNoteVisible(false);
   }
 
   async function handleRetryRefund() {
@@ -181,10 +252,10 @@ export function OrdersPage() {
             <button
               type="button"
               className="btn btn-primary"
-              disabled={statusMutation.isPending || nextStatus === selectedOrder?.status}
+              disabled={statusMutation.isPending || !canSave}
               onClick={handleStatusUpdate}
             >
-              {statusMutation.isPending ? 'Saving…' : 'Update status'}
+              {statusMutation.isPending ? 'Saving…' : nextStatus === selectedOrder?.status ? 'Save tracking' : 'Update status'}
             </button>
           </>
         }
@@ -257,9 +328,80 @@ export function OrdersPage() {
               </div>
             </div>
 
+            {shipping ? (
+              <div className="detail-grid" style={{ marginTop: 16 }}>
+                <label>
+                  <div className="muted">Courier *</div>
+                  <input
+                    value={courierName}
+                    maxLength={100}
+                    placeholder="Delhivery, DTDC, Blue Dart…"
+                    onChange={(event) => setCourierName(event.target.value)}
+                  />
+                </label>
+                <label>
+                  <div className="muted">Tracking number *</div>
+                  <input value={trackingId} maxLength={100} onChange={(event) => setTrackingId(event.target.value)} />
+                </label>
+                <label>
+                  <div className="muted">Tracking link (optional)</div>
+                  <input
+                    value={trackingUrl}
+                    maxLength={500}
+                    placeholder="Built automatically for well-known couriers"
+                    onChange={(event) => setTrackingUrl(event.target.value)}
+                  />
+                </label>
+              </div>
+            ) : null}
+            {nextStatus !== selectedOrder.status ? (
+              <label style={{ display: 'block', marginTop: 12 }}>
+                <div className="muted">Note for the customer timeline (optional)</div>
+                <input value={statusNote} maxLength={500} onChange={(event) => setStatusNote(event.target.value)} />
+              </label>
+            ) : null}
+
             {statusMutation.error ? (
               <p className="form-error">{getErrorMessage(statusMutation.error)}</p>
             ) : null}
+
+            <h4 style={{ marginTop: 24 }}>History</h4>
+            <table>
+              <tbody>
+                {[...selectedOrder.events].reverse().map((event) => (
+                  <tr key={event.id}>
+                    <td>{formatIst(event.createdAt)}</td>
+                    <td>
+                      {describeEvent(event)}
+                      {event.note ? <div className="muted">{event.note}</div> : null}
+                    </td>
+                    <td className="muted">{event.actor}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div style={{ marginTop: 12 }}>
+              <input
+                value={noteText}
+                maxLength={500}
+                placeholder="Add a note"
+                onChange={(event) => setNoteText(event.target.value)}
+              />
+              <label style={{ marginLeft: 12 }}>
+                <input type="checkbox" checked={noteVisible} onChange={(event) => setNoteVisible(event.target.checked)} /> Show to
+                customer
+              </label>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ marginLeft: 12 }}
+                disabled={noteMutation.isPending || !noteText.trim()}
+                onClick={handleAddNote}
+              >
+                Add note
+              </button>
+              {noteMutation.error ? <p className="form-error">{getErrorMessage(noteMutation.error)}</p> : null}
+            </div>
 
             <h4 style={{ marginTop: 24 }}>Items</h4>
             <table>

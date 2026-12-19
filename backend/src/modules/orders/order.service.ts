@@ -1,6 +1,6 @@
-import type { Prisma } from '@prisma/client';
+import type { OrderStatus, Prisma } from '@prisma/client';
 import { AppError } from '../../errors/AppError';
-import { canTransitionOrderStatus, formatAddress } from '@ecomm/shared';
+import { buildTrackingUrl, canTransitionOrderStatus, formatAddress } from '@ecomm/shared';
 import { resolveOrderAddress } from '../addresses/address.service';
 import { prisma } from '../../config/prisma';
 import { generateOrderNumber } from '../../utils/helpers';
@@ -10,7 +10,8 @@ import { decrementStock, restoreStockForOrder } from '../stock/stock.service';
 import { refundPayment } from '../payments/razorpay.service';
 import { notifyOrderUpdate } from '../../services/notification.service';
 import { calculateOrderTotal } from './order.constants';
-import type { CreateOrderInput, CancelOrderInput, ListAdminOrdersQuery, UpdateOrderStatusInput } from './order.validation';
+import { orderEventData, recordOrderEvent, type EventActor } from './orderEvents';
+import type { AddOrderNoteInput, CreateOrderInput, CancelOrderInput, ListAdminOrdersQuery, UpdateOrderStatusInput } from './order.validation';
 import { orderInclude, orderAdminInclude, serializeCheckoutQuote, serializeOrder } from './order.serializer';
 
 function getLineUnitPrice(item: {
@@ -52,8 +53,13 @@ function assertCartAvailable(items: Array<Parameters<typeof isLineAvailable>[0] 
 export async function cancelOrderAndRestore(
   tx: Prisma.TransactionClient,
   orderId: string,
-  data: { cancelReason: string; onlyIfUnpaid?: boolean }
+  data: { cancelReason: string; onlyIfUnpaid?: boolean; by: EventActor; eventType?: 'cancelled' | 'expired'; eventNote?: string }
 ): Promise<boolean> {
+  // Lock the row so the status recorded in the history is the one the cancel really replaced.
+  const locked = await tx.$queryRaw<Array<{ status: OrderStatus }>>`SELECT status::text AS status FROM orders WHERE id = ${orderId} FOR UPDATE`;
+  if (locked.length !== 1) return false;
+  const fromStatus = locked[0].status;
+
   const { count } = await tx.order.updateMany({
     where: {
       id: orderId,
@@ -65,6 +71,13 @@ export async function cancelOrderAndRestore(
   });
   if (count !== 1) return false;
 
+  await recordOrderEvent(tx, orderId, {
+    ...data.by,
+    type: data.eventType ?? 'cancelled',
+    fromStatus,
+    toStatus: 'cancelled',
+    note: data.eventNote ?? data.cancelReason,
+  });
   await restoreStockForOrder(tx, orderId);
   await releaseCouponRedemption(tx, orderId);
   return true;
@@ -217,6 +230,9 @@ export async function createOrderFromCart(
           contactPhone: input.contactPhone,
           notes: input.notes ?? null,
           idempotencyKey: key,
+          events: {
+            create: orderEventData({ actor: 'customer', actorId: userId, type: 'created', toStatus: 'pending' }),
+          },
           items: {
             create: cart.items.map((item) => ({
               productId: item.productId,
@@ -308,7 +324,13 @@ export async function getAdminOrderById(orderId: string) {
   return serializeOrder(order, { includeUser: true });
 }
 
-export async function updateOrderStatus(orderId: string, input: UpdateOrderStatusInput) {
+const clean = (value: string | null | undefined): string | null => value?.trim() || null;
+
+/**
+ * Admin status change. Everything that changes the order (status, tracking details, shipped/delivered time) and
+ * the history rows describing it happen in ONE transaction. Customer messages are sent after it commits.
+ */
+export async function updateOrderStatus(orderId: string, input: UpdateOrderStatusInput, adminId: string | null = null) {
   const existing = await prisma.order.findUnique({
     where: { id: orderId },
     include: { user: { select: { id: true, email: true } } },
@@ -317,6 +339,7 @@ export async function updateOrderStatus(orderId: string, input: UpdateOrderStatu
     throw AppError.notFound('Order not found');
   }
 
+  const by: EventActor = { actor: 'admin', actorId: adminId };
   const statusChanged = input.status !== existing.status;
   if (statusChanged && !canTransitionOrderStatus(existing.status, input.status)) {
     throw AppError.badRequest(`Cannot change order status from ${existing.status} to ${input.status}`);
@@ -325,29 +348,93 @@ export async function updateOrderStatus(orderId: string, input: UpdateOrderStatu
     throw AppError.badRequest(`Order is already ${existing.status} and cannot be changed`);
   }
 
+  const touchesTracking =
+    input.trackingId !== undefined || input.courierName !== undefined || input.trackingUrl !== undefined;
+  if (touchesTracking && input.status !== 'shipped') {
+    throw AppError.badRequest('Courier and tracking details can only be set when the order is shipped');
+  }
+
+  // Tracking details: what was sent wins, otherwise what is already saved.
+  const courierName = input.courierName !== undefined ? clean(input.courierName) : existing.courierName;
+  const trackingId = input.trackingId !== undefined ? clean(input.trackingId) : existing.trackingId;
+  if (input.status === 'shipped' && (!courierName || !trackingId)) {
+    throw AppError.badRequest('Courier name and tracking number are required to ship an order');
+  }
+  const trackingChanged =
+    input.status === 'shipped' && (courierName !== existing.courierName || trackingId !== existing.trackingId);
+  let trackingUrl = existing.trackingUrl;
+  if (input.status === 'shipped') {
+    if (input.trackingUrl !== undefined && clean(input.trackingUrl)) {
+      trackingUrl = clean(input.trackingUrl);
+    } else if (input.trackingUrl === null || input.trackingUrl === '' || trackingChanged || !existing.trackingUrl) {
+      // Cleared, or the courier / number changed so the old link is wrong: build one for known couriers.
+      trackingUrl = buildTrackingUrl(courierName, trackingId);
+    }
+  }
+  const trackingUrlChanged = input.status === 'shipped' && trackingUrl !== existing.trackingUrl;
+  const trackingTouched = trackingChanged || trackingUrlChanged;
+
+  if (!statusChanged && !trackingTouched && !clean(input.note)) {
+    throw AppError.badRequest('Nothing to change');
+  }
+
   await prisma.$transaction(async (tx) => {
     if (input.status === 'cancelled') {
       // Same exactly-once cancel as the customer path: restores stock and the coupon use.
-      const won = await cancelOrderAndRestore(tx, orderId, { cancelReason: 'Cancelled by admin' });
+      const won = await cancelOrderAndRestore(tx, orderId, {
+        cancelReason: 'Cancelled by admin',
+        by,
+        // Same rule as every other status change: the note is part of the (customer-visible) event.
+        eventNote: clean(input.note) ? `Cancelled by admin: ${clean(input.note)}` : undefined,
+      });
       if (!won) {
         throw AppError.badRequest('Order was already cancelled or delivered');
-      }
-      if (input.trackingId !== undefined) {
-        await tx.order.update({ where: { id: orderId }, data: { trackingId: input.trackingId } });
       }
       return;
     }
 
+    const now = new Date();
     // Guarded by the status we validated against, so a concurrent change cannot be overwritten.
     const { count } = await tx.order.updateMany({
-      where: { id: orderId, status: existing.status },
+      // Also guarded by the tracking we started from, so two admins editing it at once cannot overwrite each other.
+      where: {
+        id: orderId,
+        status: existing.status,
+        courierName: existing.courierName,
+        trackingId: existing.trackingId,
+        trackingUrl: existing.trackingUrl,
+      },
       data: {
         status: input.status,
-        ...(input.trackingId !== undefined ? { trackingId: input.trackingId } : {}),
+        ...(input.status === 'shipped' ? { courierName, trackingId, trackingUrl } : {}),
+        ...(statusChanged && input.status === 'shipped' ? { shippedAt: now } : {}),
+        ...(statusChanged && input.status === 'delivered' ? { deliveredAt: now } : {}),
       },
     });
     if (count !== 1) {
       throw AppError.conflict('Order status changed while updating. Reload and try again.');
+    }
+
+    if (statusChanged) {
+      await recordOrderEvent(tx, orderId, {
+        ...by,
+        type: 'status_changed',
+        fromStatus: existing.status,
+        toStatus: input.status,
+        note: clean(input.note),
+      });
+    }
+    if (trackingTouched) {
+      await recordOrderEvent(tx, orderId, {
+        ...by,
+        type: 'tracking_added',
+        fromStatus: existing.status,
+        toStatus: input.status,
+        note: [courierName, trackingId].filter(Boolean).join(' · '),
+      });
+    }
+    if (!statusChanged && !trackingTouched && clean(input.note)) {
+      await recordOrderEvent(tx, orderId, { ...by, type: 'note', note: clean(input.note), customerVisible: false });
     }
   });
 
@@ -357,20 +444,58 @@ export async function updateOrderStatus(orderId: string, input: UpdateOrderStatu
 
   const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: orderAdminInclude });
 
-  const statusMessage =
-    input.status === 'shipped'
-      ? `Your order ${order.orderNumber} has been shipped${input.trackingId ? ` (Tracking: ${input.trackingId})` : ''}.`
-      : `Your order ${order.orderNumber} status is now ${input.status}.`;
+  if (statusChanged || trackingTouched) {
+    void notifyOrderUpdate(
+      existing.user.id,
+      existing.user.email,
+      order.orderNumber,
+      statusChanged ? `Order ${order.orderNumber} ${input.status === 'shipped' ? 'shipped' : input.status === 'delivered' ? 'delivered' : 'updated'}` : `Order ${order.orderNumber} tracking updated`,
+      describeOrderUpdate(order, input.status, statusChanged),
+      order.id
+    );
+  }
 
-  void notifyOrderUpdate(
-    existing.user.id,
-    existing.user.email,
-    order.orderNumber,
-    `Order ${order.orderNumber} updated`,
-    statusMessage,
-    order.id
+  return serializeOrder(order, { includeUser: true });
+}
+
+function describeOrderUpdate(
+  order: { orderNumber: string; courierName: string | null; trackingId: string | null; trackingUrl: string | null },
+  status: OrderStatus,
+  statusChanged: boolean
+): string {
+  if (status === 'shipped') {
+    const details = [
+      order.courierName ? `Courier: ${order.courierName}` : null,
+      order.trackingId ? `Tracking number: ${order.trackingId}` : null,
+      order.trackingUrl ? `Track: ${order.trackingUrl}` : null,
+    ].filter(Boolean);
+    const lead = statusChanged
+      ? `Your order ${order.orderNumber} has been shipped.`
+      : `The tracking details for your order ${order.orderNumber} were updated.`;
+    return details.length ? `${lead} ${details.join('. ')}.` : lead;
+  }
+  if (status === 'delivered') {
+    return `Your order ${order.orderNumber} has been delivered. Thank you for shopping with us!`;
+  }
+  return `Your order ${order.orderNumber} status is now ${status}.`;
+}
+
+/** Admin note on an order's history. Internal unless the admin marks it as visible to the customer. */
+export async function addOrderNote(orderId: string, input: AddOrderNoteInput, adminId: string | null) {
+  const exists = await prisma.order.findUnique({ where: { id: orderId }, select: { id: true } });
+  if (!exists) {
+    throw AppError.notFound('Order not found');
+  }
+  await prisma.$transaction((tx) =>
+    recordOrderEvent(tx, orderId, {
+      actor: 'admin',
+      actorId: adminId,
+      type: 'note',
+      note: input.note,
+      customerVisible: input.visibleToCustomer === true,
+    })
   );
-
+  const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: orderAdminInclude });
   return serializeOrder(order, { includeUser: true });
 }
 
@@ -438,7 +563,7 @@ export async function cancelOrderByUser(userId: string, orderId: string, input: 
 
   // Cancel first (exactly once), then refund: a failed refund is recorded on the order, never lost.
   await prisma.$transaction(async (tx) => {
-    const won = await cancelOrderAndRestore(tx, orderId, { cancelReason: input.reason });
+    const won = await cancelOrderAndRestore(tx, orderId, { cancelReason: input.reason, by: { actor: 'customer', actorId: userId } });
     if (!won) {
       throw AppError.badRequest('This order can no longer be cancelled');
     }

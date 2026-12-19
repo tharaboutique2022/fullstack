@@ -322,7 +322,8 @@ All routes require admin JWT.
 |--------|----------|------|
 | GET | `/api/admin/orders` | Query: `page`, `limit`, `status?` |
 | GET | `/api/admin/orders/:id` | - |
-| PATCH | `/api/admin/orders/:id/status` | `{ status, trackingId? }`. Only valid transitions are accepted (see below); cancelling a paid order refunds it in full |
+| PATCH | `/api/admin/orders/:id/status` | `{ status, courierName?, trackingId?, trackingUrl?, note? }`. Only valid transitions are accepted (see below); cancelling a paid order refunds it in full. `shipped` needs `courierName` and `trackingId` (sent now or already saved), else `400`. Courier/tracking fields are only accepted with `shipped` (re-sending `shipped` with new details updates the tracking). `trackingUrl` must be http(s); when omitted it is built for Delhivery, Blue Dart, DTDC, India Post, Xpressbees and Ecom Express. `note` is stored on the status event and shown to the customer |
+| POST | `/api/admin/orders/:id/notes` | `{ note (1-500 chars), visibleToCustomer? }` (default internal). Returns the order, `201` |
 | GET | `/api/admin/bookings` | Query: `page`, `limit`, `status?` |
 | GET | `/api/admin/bookings/:id` | - |
 | PATCH | `/api/admin/bookings/:id/status` | `{ status }` |
@@ -332,6 +333,12 @@ All routes require admin JWT.
 Order statuses: `pending`, `confirmed`, `processing`, `shipped`, `delivered`, `cancelled`.
 
 Allowed admin transitions: `pending` → `confirmed`/`cancelled`; `confirmed` → `processing`/`shipped`/`cancelled`; `processing` → `shipped`/`cancelled`; `shipped` → `delivered`; `delivered` and `cancelled` are final. Any other jump returns `400 BAD_REQUEST`. Cancelling restores stock and the coupon use, and refunds a paid order in full via Razorpay. If the refund fails the order is still cancelled and `refundError` is set on it (order responses expose `refundId`, `refundedAt`, `refundAmount`, `refundError`).
+
+### Order tracking and history
+
+Order responses (customer and admin) include `courierName`, `trackingId` (the courier's number), `trackingUrl`, `shippedAt`, `deliveredAt` and `events`: the order's history, oldest first. Each event is `{ id, type, fromStatus, toStatus, note, actor, customerVisible, createdAt }`; admin responses also carry `actorId`. Types: `created`, `paid`, `status_changed`, `tracking_added`, `cancelled`, `expired`, `refunded`, `note`. Actors: `customer`, `admin`, `system`.
+
+Every change to an order writes its event in the same database transaction (order placed, payment, status moves, tracking, cancel by customer/admin, expiry, refund). Customers only receive events with `customerVisible: true`; internal admin notes are never sent to them. `deliveredAt` is set when the order moves to `delivered`, `shippedAt` when it moves to `shipped`. Shipped and delivered orders notify the customer (in-app, push, email; the shipped message carries courier, number and link).
 
 Booking statuses: `pending`, `confirmed`, `completed`, `cancelled`.
 

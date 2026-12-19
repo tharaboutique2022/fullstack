@@ -7,6 +7,7 @@ import type {
   UpdateBookingPaymentInput,
   UpdateBookingStatusInput,
   UpdateOrderStatusInput,
+  AddOrderNoteInput,
 } from '@ecomm/shared/api.types';
 import { request } from '@/lib/apiClient';
 
@@ -33,6 +34,8 @@ export const ordersApi = {
     }),
   retryRefund: (id: string) =>
     request<Order>(`/api/admin/orders/${id}/retry-refund`, { method: 'POST' }),
+  addNote: (id: string, body: AddOrderNoteInput) =>
+    request<Order>(`/api/admin/orders/${id}/notes`, { method: 'POST', body: JSON.stringify(body) }),
 };
 
 export const bookingsApi = {

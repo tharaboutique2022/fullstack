@@ -5,6 +5,7 @@ import { env } from '../../config/env';
 import { prisma } from '../../config/prisma';
 import { logger } from '../../utils/logger';
 import { assertRazorpayConfigured } from './razorpay.config';
+import { recordOrderEvent, SYSTEM_ACTOR } from '../orders/orderEvents';
 
 let client: Razorpay | null = null;
 
@@ -167,8 +168,14 @@ type RefundableEntity = {
 export async function refundPayment(entity: RefundableEntity, amountInr: number): Promise<boolean> {
   if (entity.refundId) return true;
 
-  const save = async (data: Record<string, unknown>) => {
-    if (entity.kind === 'order') {
+  const save = async (data: Record<string, unknown>, refundedNote?: string) => {
+    if (entity.kind === 'order' && refundedNote) {
+      // The refund and its history row commit together; an order already marked refunded (webhook won) is left alone.
+      await prisma.$transaction(async (tx) => {
+        const { count } = await tx.order.updateMany({ where: { id: entity.id, NOT: { paymentStatus: 'refunded' } }, data });
+        if (count === 1) await recordOrderEvent(tx, entity.id, { ...SYSTEM_ACTOR, type: 'refunded', note: refundedNote });
+      });
+    } else if (entity.kind === 'order') {
       await prisma.order.update({ where: { id: entity.id }, data });
     } else {
       await prisma.booking.update({ where: { id: entity.id }, data });
@@ -187,13 +194,16 @@ export async function refundPayment(entity: RefundableEntity, amountInr: number)
       receipt: `refund-${entity.number}`,
       notes: { [`${entity.kind}Id`]: entity.id, [`${entity.kind}Number`]: entity.number },
     });
-    await save({
-      refundId: refund.id,
-      refundedAt: new Date(),
-      refundAmount: amountInr,
-      refundError: null,
-      paymentStatus: 'refunded',
-    });
+    await save(
+      {
+        refundId: refund.id,
+        refundedAt: new Date(),
+        refundAmount: amountInr,
+        refundError: null,
+        paymentStatus: 'refunded',
+      },
+      `Refund of ₹${amountInr.toFixed(2)} issued to the original payment method`
+    );
     return true;
   } catch (error) {
     const message = formatRazorpayError(error);

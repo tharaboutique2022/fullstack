@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { Image } from 'expo-image';
+import * as Clipboard from 'expo-clipboard';
+import { isSafeTrackingUrl } from '@ecomm/shared';
 import { UNPAID_ORDER_EXPIRY_MINUTES } from '@ecomm/shared';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen, ScreenContent } from '@/components/layout/Screen';
 import { CheckoutSectionCard } from '@/components/orders/OrderBlocks';
-import { StatusTimeline } from '@/components/orders/StatusTimeline';
+import { OrderEventTimeline, StatusTimeline } from '@/components/orders/StatusTimeline';
 import { QueryState } from '@/components/QueryState';
 import { CancelReasonModal } from '@/components/ui/CancelReasonModal';
 import { useCancelOrder, useOrder } from '@/hooks/useOrders';
@@ -66,6 +68,23 @@ export function OrderDetailScreen() {
       ? formatIndianMobileDisplay(user.phone)
       : 'Not provided';
 
+  async function handleCopyTracking(value: string) {
+    try {
+      await Clipboard.setStringAsync(value);
+      Alert.alert('Copied', 'Tracking number copied.');
+    } catch {
+      Alert.alert('Could not copy', 'Please copy the tracking number manually.');
+    }
+  }
+
+  async function handleTrack(url: string) {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert('Could not open link', 'Please track the shipment on the courier website.');
+    }
+  }
+
   async function handleRetryPayment() {
     if (!order) return;
 
@@ -118,9 +137,26 @@ export function OrderDetailScreen() {
           {order ? (
             <ScrollView contentContainerStyle={styles.scroll}>
               <CheckoutSectionCard title={`Order ${order.orderNumber}`}>
-                <StatusTimeline steps={getOrderStatusSteps(order.status, order.paymentStatus)} />
+                {order.events?.length ? (
+                  <OrderEventTimeline events={order.events} />
+                ) : (
+                  <StatusTimeline steps={getOrderStatusSteps(order.status, order.paymentStatus)} />
+                )}
                 {order.trackingId ? (
-                  <Text style={type.body}>Tracking ID: {order.trackingId}</Text>
+                  <View style={styles.trackingBox}>
+                    {order.courierName ? <Text style={type.body}>Courier: {order.courierName}</Text> : null}
+                    <View style={styles.trackingRow}>
+                      <Text style={[type.body, styles.trackingNumber]}>Tracking number: {order.trackingId}</Text>
+                      <Pressable onPress={() => handleCopyTracking(order.trackingId!)} hitSlop={8}>
+                        <Ionicons name="copy-outline" size={20} color={colors.primary} />
+                      </Pressable>
+                    </View>
+                    {order.trackingUrl && isSafeTrackingUrl(order.trackingUrl) ? (
+                      <Pressable style={styles.trackBtn} onPress={() => handleTrack(order.trackingUrl!)}>
+                        <Text style={styles.retryText}>Track shipment</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
                 ) : null}
                 {order.cancelReason ? (
                   <Text style={styles.cancelReason}>Cancelled: {order.cancelReason}</Text>
@@ -247,6 +283,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scroll: { gap: 16, paddingBottom: 100 },
+  trackingBox: { gap: 8, marginTop: 12 },
+  trackingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  trackingNumber: { flex: 1 },
+  trackBtn: { height: 44, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   cancelReason: { ...type.caption, color: colors.danger, marginTop: 8 },
   itemRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   itemThumb: { width: 64, height: 64, borderRadius: 12, backgroundColor: colors.primarySoft },

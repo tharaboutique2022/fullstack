@@ -4,7 +4,7 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { sendSuccess } from '../../utils/apiResponse';
 import { getRouteParam } from '../../utils/routeParams';
 import { getValidatedBody, getValidatedQuery } from '../../utils/validatedRequest';
-import type { CreateOrderInput, CancelOrderInput, ListAdminOrdersQuery, UpdateOrderStatusInput } from './order.validation';
+import type { AddOrderNoteInput, CreateOrderInput, CancelOrderInput, ListAdminOrdersQuery, UpdateOrderStatusInput } from './order.validation';
 import * as orderService from './order.service';
 import * as paymentService from '../payments/payment.service';
 
@@ -88,7 +88,17 @@ export const retryOrderRefund = asyncHandler(async (req: Request, res: Response)
 export const updateOrderStatus = asyncHandler(async (req: Request, res: Response) => {
   const order = await orderService.updateOrderStatus(
     getRouteParam(req.params.id),
-    getValidatedBody<UpdateOrderStatusInput>(req)
+    getValidatedBody<UpdateOrderStatusInput>(req),
+    req.user!.id
   );
   sendSuccess(res, order, 'Order status updated successfully');
+});
+
+export const addOrderNote = asyncHandler(async (req: Request, res: Response) => {
+  const order = await orderService.addOrderNote(
+    getRouteParam(req.params.id),
+    getValidatedBody<AddOrderNoteInput>(req),
+    req.user!.id
+  );
+  sendSuccess(res, order, 'Note added', 201);
 });

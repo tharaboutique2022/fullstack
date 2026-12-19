@@ -5,6 +5,8 @@ import {
   calculateOrderTotal,
 } from './order.constants';
 
+const eventOrder = [{ createdAt: 'asc' }, { seq: 'asc' }] satisfies Prisma.OrderEventOrderByWithRelationInput[];
+
 export const orderAdminInclude = {
   user: {
     select: { id: true, name: true, email: true, phone: true },
@@ -15,6 +17,7 @@ export const orderAdminInclude = {
       variant: { select: { imageUrl: true } },
     },
   },
+  events: { orderBy: eventOrder },
 } satisfies Prisma.OrderInclude;
 
 export const orderInclude = {
@@ -24,6 +27,8 @@ export const orderInclude = {
       variant: { select: { imageUrl: true } },
     },
   },
+  // Customers never receive internal admin notes.
+  events: { where: { customerVisible: true }, orderBy: eventOrder },
 } satisfies Prisma.OrderInclude;
 
 type OrderWithItems = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
@@ -49,6 +54,22 @@ function getItemImageUrl(item: OrderWithItems['items'][number]): string | null {
 
 function getSubtotal(items: OrderWithItems['items']): number {
   return items.reduce((sum, item) => sum + Number(item.priceAtOrder) * item.quantity, 0);
+}
+
+type EventRow = OrderWithItems['events'][number];
+
+export function serializeOrderEvent(event: EventRow, options: { includeActorId?: boolean } = {}) {
+  return {
+    id: event.id,
+    type: event.type,
+    fromStatus: event.fromStatus,
+    toStatus: event.toStatus,
+    note: event.note,
+    actor: event.actor,
+    customerVisible: event.customerVisible,
+    createdAt: event.createdAt.toISOString(),
+    ...(options.includeActorId ? { actorId: event.actorId } : {}),
+  };
 }
 
 export function serializeOrderItem(item: OrderWithItems['items'][number]) {
@@ -88,6 +109,11 @@ export function serializeOrder(
     refundAmount: order.refundAmount?.toString() ?? null,
     couponCode: order.couponCode,
     trackingId: order.trackingId,
+    courierName: order.courierName,
+    trackingUrl: order.trackingUrl,
+    shippedAt: order.shippedAt?.toISOString() ?? null,
+    deliveredAt: order.deliveredAt?.toISOString() ?? null,
+    events: order.events.map((event) => serializeOrderEvent(event, { includeActorId: !!options.includeUser })),
     totalAmount: order.totalAmount.toString(),
     subtotal: subtotal.toFixed(2),
     platformFee: ORDER_PLATFORM_FEE.toFixed(2),

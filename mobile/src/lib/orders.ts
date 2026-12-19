@@ -3,7 +3,7 @@ import {
   formatInstantInTimeZone,
   todayDateOnly,
 } from '@ecomm/shared';
-import type { Booking, BookingStatus, Order, OrderStatus, PaymentMethod, PaymentStatus } from '@ecomm/shared/api.types';
+import type { Booking, BookingStatus, Order, OrderEvent, OrderStatus, PaymentMethod, PaymentStatus } from '@ecomm/shared/api.types';
 
 export const ORDER_PLATFORM_FEE = 7;
 export const ORDER_STANDARD_SHIPPING = 44;
@@ -81,6 +81,41 @@ export function canRetryPayment(order: Order): boolean {
 
 export function canCancelOrder(order: Order): boolean {
   return order.status === 'pending' || order.status === 'confirmed';
+}
+
+const STATUS_EVENT_LABELS: Record<OrderStatus, string> = {
+  pending: 'Order placed',
+  confirmed: 'Order confirmed',
+  processing: 'Being prepared',
+  shipped: 'Shipped',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+};
+
+/** The line shown for one history event on the order timeline. */
+export function describeOrderEvent(event: OrderEvent): string {
+  switch (event.type) {
+    case 'created':
+      return 'Order placed';
+    case 'paid':
+      return 'Payment received';
+    case 'status_changed':
+      return event.toStatus ? STATUS_EVENT_LABELS[event.toStatus] : 'Status updated';
+    case 'tracking_added':
+      return 'Tracking details added';
+    case 'cancelled':
+      return 'Order cancelled';
+    case 'expired':
+      return 'Order expired: payment not completed';
+    case 'refunded':
+      return 'Refund issued';
+    default:
+      return 'Update from the store';
+  }
+}
+
+export function formatEventTime(iso: string): string {
+  return formatInstantInTimeZone(iso, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 export interface OrderStatusStep {

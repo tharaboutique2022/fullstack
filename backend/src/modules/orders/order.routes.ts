@@ -4,6 +4,7 @@ import { userActionLimiter } from '../../middleware/rateLimit';
 import { validate, validateQuery } from '../../middleware/errorHandler';
 import * as orderController from './order.controller';
 import {
+  addOrderNoteSchema,
   createOrderSchema,
   cancelOrderSchema,
   listAdminOrdersQuerySchema,
@@ -34,5 +35,6 @@ adminRouter.patch(
   orderController.updateOrderStatus
 );
 adminRouter.post('/:id/retry-refund', orderController.retryOrderRefund);
+adminRouter.post('/:id/notes', validate(addOrderNoteSchema), orderController.addOrderNote);
 
 export default router;

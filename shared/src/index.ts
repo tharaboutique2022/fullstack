@@ -1,6 +1,7 @@
 export * from './api.types';
 export * from './dates';
 export * from './orderStatus';
+export * from './tracking';
 export * from './bookingTime';
 export * from './address';
 export * from './phone';

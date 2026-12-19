@@ -26,6 +26,23 @@ enum OrderStatus {
   cancelled
 }
 
+enum OrderEventType {
+  created
+  paid
+  status_changed
+  tracking_added
+  cancelled
+  expired
+  refunded
+  note
+}
+
+enum OrderEventActor {
+  customer
+  admin
+  system
+}
+
 enum BookingStatus {
   pending
   confirmed
@@ -428,6 +445,10 @@ model Order {
   couponCode    String? @map("coupon_code")
   discountAmount Decimal @default(0) @map("discount_amount") @db.Decimal(10, 2)
   trackingId    String? @map("tracking_id")
+  courierName   String? @map("courier_name")
+  trackingUrl   String? @map("tracking_url")
+  shippedAt     DateTime? @map("shipped_at")
+  deliveredAt   DateTime? @map("delivered_at")
   totalAmount Decimal     @map("total_amount") @db.Decimal(10, 2)
   shippingAddress String? @map("shipping_address")
   contactPhone    String? @map("contact_phone")
@@ -439,6 +460,7 @@ model Order {
 
   user  User        @relation(fields: [userId], references: [id], onDelete: Restrict)
   items OrderItem[]
+  events OrderEvent[]
   couponRedemption CouponRedemption?
 
   @@unique([userId, idempotencyKey])
@@ -450,6 +472,29 @@ model Order {
   // Admin order list filtered by status + payment status, newest first; also the unpaid-order expiry scan.
   @@index([status, paymentStatus, createdAt])
   @@map("orders")
+}
+
+/// One row per change to an order, written in the same transaction as the change itself.
+model OrderEvent {
+  id         String          @id @default(uuid())
+  /// Insertion order; tie-breaker when two events share a timestamp.
+  seq        Int             @unique @default(autoincrement())
+  orderId    String          @map("order_id")
+  type       OrderEventType
+  fromStatus OrderStatus?    @map("from_status")
+  toStatus   OrderStatus?    @map("to_status")
+  note       String?
+  actor      OrderEventActor
+  /// The admin or customer who caused it (no foreign key: history must outlive the user row).
+  actorId    String?         @map("actor_id")
+  /// Internal admin notes are false; every system event is true.
+  customerVisible Boolean    @default(true) @map("customer_visible")
+  createdAt  DateTime        @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt, seq])
+  @@map("order_events")
 }
 
 model OrderItem {

@@ -25,7 +25,11 @@ beforeEach(async () => {
 afterAll(() => prisma.$disconnect());
 
 const setStatus = (admin: { auth: Record<string, string> }, id: string, status: string) =>
-  request(app).patch(`/api/admin/orders/${id}/status`).set(admin.auth).send({ status });
+  request(app)
+    .patch(`/api/admin/orders/${id}/status`)
+    .set(admin.auth)
+    // Shipping needs a courier and a tracking number (task 3.3); other statuses are only accepted with shipped.
+    .send(status === 'shipped' ? { status, courierName: 'Delhivery', trackingId: 'TRK-HAPPY' } : { status });
 
 describe('admin order status transitions (task 1.3)', () => {
   const rejected: Array<[string, string]> = [
@@ -74,7 +78,7 @@ describe('admin order status transitions (task 1.3)', () => {
     const res = await request(app)
       .patch(`/api/admin/orders/${order.id}/status`)
       .set(admin.auth)
-      .send({ status: 'shipped', trackingId: 'TRK123' });
+      .send({ status: 'shipped', courierName: 'DTDC', trackingId: 'TRK123' });
     expect(res.status).toBe(200);
     expect(res.body.data.trackingId).toBe('TRK123');
   });

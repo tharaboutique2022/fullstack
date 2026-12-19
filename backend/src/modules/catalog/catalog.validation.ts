@@ -40,6 +40,16 @@ const productOptionValueSchema = z.object({
   imageUrl: optionalImageUrl,
 });
 
+export const MAX_PRODUCT_IMAGES = 8;
+
+/** One gallery entry: an uploaded image (by mediaId, the server looks up its URL) or a manually entered URL. */
+const productGalleryItemSchema = z
+  .object({
+    mediaId: z.string().uuid().optional(),
+    url: z.string().trim().url().max(2000).optional(),
+  })
+  .refine((item) => Boolean(item.mediaId) !== Boolean(item.url), { message: 'Give either mediaId or url' });
+
 export const productSchema = z.object({
   categoryId: z.string().uuid(),
   brand: z.string().trim().optional().nullable(),
@@ -48,6 +58,8 @@ export const productSchema = z.object({
   description: z.string().trim().optional().nullable(),
   price: z.coerce.number().positive(),
   imageUrl: optionalImageUrl,
+  /** Ordered gallery; the first image becomes the cover (imageUrl). When given, it replaces the whole gallery. */
+  images: z.array(productGalleryItemSchema).max(MAX_PRODUCT_IMAGES).optional(),
   // stockStatus is derived from stockQuantity on the server (in_stock when quantity > 0).
   stockQuantity: z.coerce.number().int().min(0).optional(),
   lowStockThreshold: z.coerce.number().int().min(0).optional(),

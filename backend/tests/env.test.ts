@@ -16,6 +16,9 @@ const prod = (over: Record<string, string | undefined> = {}) => ({
   SMTP_HOST: 'smtp.mail.test',
   SMTP_USER: 'mailer',
   SMTP_PASS: 'mailer-pass',
+  CLOUDINARY_CLOUD_NAME: 'demo-cloud',
+  CLOUDINARY_API_KEY: '123456789012345',
+  CLOUDINARY_API_SECRET: 'cloudinary-secret-value',
   ...over,
 });
 const problemsOf = (source: Record<string, string | undefined>) => {
@@ -153,5 +156,32 @@ describe('resolveSeedAdmin', () => {
     } catch (error) {
       expect(String(error)).not.toContain('tooshort1');
     }
+  });
+});
+
+describe('image storage settings', () => {
+  const dev = { NODE_ENV: 'development', DATABASE_URL: 'postgresql://u:p@localhost:5432/app', JWT_SECRET: 'dev-secret' };
+
+  it('defaults to local disk in development and to cloudinary in production', () => {
+    expect(loadEnv(dev).storage.provider).toBe('local');
+    expect(loadEnv(prod()).storage.provider).toBe('cloudinary');
+  });
+
+  it('refuses STORAGE_PROVIDER=local in production', () => {
+    expect(problemsOf(prod({ STORAGE_PROVIDER: 'local' }))).toContain('STORAGE_PROVIDER=local');
+  });
+
+  it('requires all three Cloudinary credentials when cloudinary is used', () => {
+    const text = problemsOf(prod({ CLOUDINARY_CLOUD_NAME: undefined, CLOUDINARY_API_KEY: undefined, CLOUDINARY_API_SECRET: undefined }));
+    expect(text).toContain('CLOUDINARY_CLOUD_NAME');
+    expect(text).toContain('CLOUDINARY_API_KEY');
+    expect(text).toContain('CLOUDINARY_API_SECRET');
+    expect(problemsOf({ ...dev, STORAGE_PROVIDER: 'cloudinary' })).toContain('CLOUDINARY_CLOUD_NAME');
+  });
+
+  it('never shows credentials in the startup summary', () => {
+    const summary = JSON.stringify(describeEnv(loadEnv(prod())));
+    expect(summary).not.toContain('cloudinary-secret-value');
+    expect(summary).not.toContain('123456789012345');
   });
 });

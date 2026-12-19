@@ -94,6 +94,26 @@ export interface ProductCategory {
   children?: ProductCategory[];
 }
 
+export interface ProductImage {
+  id: string;
+  /** null for images entered as a plain URL (including older seed data) */
+  mediaId: string | null;
+  url: string;
+  sortOrder: number;
+}
+
+export type MediaPurpose = 'product' | 'category' | 'variant' | 'provider' | 'package' | 'review' | 'return';
+
+/** Response of POST /api/admin/media and POST /api/media. */
+export interface MediaAsset {
+  id: string;
+  url: string;
+  width: number;
+  height: number;
+  bytes: number;
+  purpose: MediaPurpose;
+}
+
 export interface Product {
   id: string;
   categoryId: string;
@@ -103,7 +123,9 @@ export interface Product {
   description: string | null;
   price: string;
   priceFrom: string;
+  /** Cover image: always the first gallery image. */
   imageUrl: string | null;
+  images?: ProductImage[];
   stockStatus: StockStatus;
   stockQuantity: number;
   lowStockThreshold: number;
@@ -364,7 +386,11 @@ export interface ProductInput {
   categoryId: string;
   brand?: string | null;
   name: string;
+/** One gallery entry: an uploaded image by id, or a manually entered URL. */
+export type ProductImageInput = { mediaId: string; url?: undefined } | { url: string; mediaId?: undefined };
+
   slug?: string;
+  images?: ProductImageInput[];
   description?: string | null;
   price: number;
   imageUrl?: string | null;

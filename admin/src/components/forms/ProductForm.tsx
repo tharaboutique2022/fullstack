@@ -7,6 +7,9 @@ import type {
 } from '@ecomm/shared/api.types';
 import { getErrorMessage } from '@/lib/apiClient';
 import { ProductVariantsBuilder } from '@/components/forms/ProductVariantsBuilder';
+import { GalleryUploader, type GalleryItem } from '@/components/ImageUploader';
+
+export const MAX_PRODUCT_IMAGES = 8;
 
 export interface ProductFormValues {
   categoryId: string;
@@ -18,7 +21,8 @@ export interface ProductFormValues {
   stockQuantity: string;
   lowStockThreshold: string;
   isActive: boolean;
-  imageUrl: string;
+  /** Ordered gallery; the first image is the cover. */
+  images: GalleryItem[];
   hasVariants: boolean;
   options: ProductOptionInput[];
   variants: ProductVariantInput[];
@@ -34,7 +38,7 @@ export const emptyProductForm: ProductFormValues = {
   stockQuantity: '0',
   lowStockThreshold: '5',
   isActive: true,
-  imageUrl: '',
+  images: [],
   hasVariants: false,
   options: [],
   variants: [],
@@ -51,7 +55,11 @@ export function productToFormValues(product: Product): ProductFormValues {
     stockQuantity: String(product.stockQuantity),
     lowStockThreshold: String(product.lowStockThreshold),
     isActive: product.isActive,
-    imageUrl: product.imageUrl ?? '',
+    images: product.images?.length
+      ? product.images.map((image) => ({ mediaId: image.mediaId ?? undefined, url: image.url }))
+      : product.imageUrl
+        ? [{ url: product.imageUrl }]
+        : [],
     hasVariants: product.hasVariants,
     options:
       product.options?.map((option) => ({
@@ -87,7 +95,9 @@ export function formValuesToProductInput(values: ProductFormValues): ProductInpu
     stockQuantity: Math.max(0, Math.floor(Number(values.stockQuantity) || 0)),
     lowStockThreshold: Math.max(0, Math.floor(Number(values.lowStockThreshold) || 0)),
     isActive: values.isActive,
-    imageUrl: values.imageUrl.trim() || null,
+    // The server resolves uploaded images by id and keeps imageUrl (the cover) equal to the first one.
+    images: values.images.map((image) => (image.mediaId ? { mediaId: image.mediaId } : { url: image.url })),
+    imageUrl: values.images[0]?.url ?? null,
     hasVariants: values.hasVariants,
   };
 
@@ -247,14 +257,13 @@ export function ProductForm({ values, categories, onChange, error }: ProductForm
         </>
       ) : null}
 
-      <label className="form-field">
-        Image URL
-        <input
-          value={values.imageUrl}
-          onChange={(e) => update('imageUrl', e.target.value)}
-          placeholder="https://..."
-        />
-      </label>
+      <GalleryUploader
+        items={values.images}
+        onChange={(images) => update('images', images)}
+        purpose="product"
+        max={MAX_PRODUCT_IMAGES}
+        label="Product images"
+      />
 
       <label className="form-field form-checkbox">
         <input

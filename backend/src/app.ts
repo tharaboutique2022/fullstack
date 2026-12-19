@@ -20,6 +20,8 @@ import { couponRouter, couponAdminRouter } from './modules/coupons/coupon.routes
 import userAdminRoutes from './modules/users/user.routes';
 import paymentRoutes from './modules/payments/payment.routes';
 import reconciliationRoutes from './modules/reconciliation/reconciliation.routes';
+import { adminMediaRouter, customerMediaRouter } from './modules/media/media.routes';
+import { localUploadDir } from './services/storage/local.storage';
 import { razorpayWebhook } from './modules/payments/webhook.controller';
 import { globalLimiter } from './middleware/rateLimit';
 import { env } from './config/env';
@@ -70,7 +72,13 @@ app.get('/health', (_req, res) => {
 // Health checks (load balancer, uptime monitors) must never be rate limited.
 app.use(globalLimiter);
 
+// Development only: serve images written by the local storage provider. Production uses Cloudinary.
+if (!env.isProduction && env.storage.provider === 'local') {
+  app.use('/uploads', express.static(localUploadDir(), { fallthrough: false, index: false, dotfiles: 'deny' }));
+}
+
 app.use('/api/auth', authRoutes);
+app.use('/api/media', customerMediaRouter);
 app.use('/api/cart', cartRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/orders', orderRoutes);
@@ -90,6 +98,7 @@ app.use('/api/admin/coupons', authenticate, authorize('admin'), couponAdminRoute
 app.use('/api/admin/orders', authenticate, authorize('admin'), orderAdminRouter);
 app.use('/api/admin/reconciliation', authenticate, authorize('admin'), reconciliationRoutes);
 app.use('/api/admin/bookings', authenticate, authorize('admin'), bookingAdminRouter);
+app.use('/api/admin/media', authenticate, authorize('admin'), adminMediaRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

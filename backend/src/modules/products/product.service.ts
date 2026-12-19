@@ -17,6 +17,16 @@ import {
 import type { ProductOptionInput, ProductVariantInput } from './variant.utils';
 import { deriveStockStatus } from '../stock/stock.service';
 import { getOptionValueText } from './variant.utils';
+import { markAssetsAttached } from '../media/media.service';
+import { resolveGallery, syncCoverToGallery, writeGallery } from './product.images';
+
+function productImageUrls(data: Partial<ProductInput>): string[] {
+  return [
+    data.imageUrl,
+    ...(data.options ?? []).flatMap((o) => o.values.map((v) => v.imageUrl)),
+    ...(data.variants ?? []).map((v) => v.imageUrl),
+  ].filter((u): u is string => Boolean(u));
+}
 
 interface ListOptions extends Partial<PaginationQuery> {
   categoryId?: string;
@@ -198,8 +208,7 @@ export async function createProductCategory(data: CategoryInput) {
 
   await assertValidCategoryParent({ parentId: data.parentId, kind });
 
-  return serializeCategory(
-    await prisma.productCategory.create({
+  const created = await prisma.productCategory.create({
       data: {
         name: data.name,
         slug,
@@ -210,8 +219,9 @@ export async function createProductCategory(data: CategoryInput) {
         sortOrder: data.sortOrder ?? 0,
       },
       include: { parent: true },
-    })
-  );
+    });
+  await markAssetsAttached([created.imageUrl]);
+  return serializeCategory(created);
 }
 
 export async function updateProductCategory(id: string, data: Partial<CategoryInput>) {
@@ -233,8 +243,7 @@ export async function updateProductCategory(id: string, data: Partial<CategoryIn
     }
   }
 
-  return serializeCategory(
-    await prisma.productCategory.update({
+  const updated = await prisma.productCategory.update({
       where: { id },
       data: {
         name: data.name,
@@ -246,8 +255,9 @@ export async function updateProductCategory(id: string, data: Partial<CategoryIn
         sortOrder: data.sortOrder,
       },
       include: { parent: true },
-    })
-  );
+    });
+  await markAssetsAttached([updated.imageUrl]);
+  return serializeCategory(updated);
 }
 
 export async function deleteProductCategory(id: string) {
@@ -343,6 +353,9 @@ export async function createProduct(data: ProductInput) {
     throw AppError.badRequest('Variant products require options and variants');
   }
 
+  // Validate the gallery first so a bad image never leaves a half-created product behind.
+  if (data.images !== undefined) await resolveGallery(prisma, data.images);
+
   const product = await prisma.product.create({
     data: {
       categoryId: data.categoryId,
@@ -362,6 +375,13 @@ export async function createProduct(data: ProductInput) {
 
   await syncProductVariants(product.id, hasVariants, data.options, data.variants, data.price);
 
+  if (data.images !== undefined) {
+    await prisma.$transaction((tx) => writeGallery(tx, product.id, data.images!));
+  } else if (data.imageUrl) {
+    await prisma.$transaction((tx) => syncCoverToGallery(tx, product.id, data.imageUrl ?? null));
+  }
+  await markAssetsAttached(productImageUrls(data));
+
   return fetchProductWithVariants(product.id);
 }
 
@@ -377,6 +397,8 @@ export async function updateProduct(id: string, data: Partial<ProductInput>) {
   if (hasVariants && data.options !== undefined && (!data.options.length || !data.variants?.length)) {
     throw AppError.badRequest('Variant products require options and variants');
   }
+
+  if (data.images !== undefined) await resolveGallery(prisma, data.images);
 
   await prisma.product.update({
     where: { id },
@@ -402,6 +424,13 @@ export async function updateProduct(id: string, data: Partial<ProductInput>) {
   } else if (hasVariants && data.options !== undefined) {
     await syncProductVariants(id, true, data.options, data.variants, price);
   }
+
+  if (data.images !== undefined) {
+    await prisma.$transaction((tx) => writeGallery(tx, id, data.images!));
+  } else if (data.imageUrl !== undefined) {
+    await prisma.$transaction((tx) => syncCoverToGallery(tx, id, data.imageUrl ?? null));
+  }
+  await markAssetsAttached(productImageUrls(data));
 
   return fetchProductWithVariants(id);
 }

@@ -276,6 +276,23 @@ Service provider CRUD uses `/api/admin/service-providers` (legacy `/api/admin/se
 
 ## Admin orders & bookings
 
+## Image uploads (task 3.1)
+
+Both routes take `multipart/form-data` with one image in the field `file` and a text field `purpose` (`product`, `category`, `variant`, `provider`, `package`, `review`, `return`). The server checks the real file type from its first bytes (JPEG, PNG or WebP only; the filename and Content-Type are ignored), applies the orientation, resizes to at most 2000 px, removes EXIF/location data and stores the result through the storage provider. Response (`201`): `{ id, url, width, height, bytes, purpose }`.
+
+| Route | Auth | Limits |
+|---|---|---|
+| `POST /api/admin/media` | admin | 5 MB; 120 uploads / 15 min per admin; any purpose |
+| `POST /api/media` | any signed-in user | 3 MB; 20 uploads / hour per user; purposes `review` and `return` only (`403` otherwise) |
+
+Errors: `400` not an allowed image type, damaged file, missing file or invalid purpose; `413` file too large; `429` (with `Retry-After`) rate limit; `502` the storage service failed (nothing is recorded).
+
+**Product gallery.** `POST/PUT /api/admin/products` accept `images`: an ordered array (max 8) of `{ "mediaId": "<uuid>" }` (uploaded image, URL looked up on the server) or `{ "url": "https://..." }` (manually entered link, kept for existing data). When `images` is sent it replaces the whole gallery; `imageUrl` (the cover) is always set to the first image. Sending only `imageUrl` still works and updates the first gallery image. Product responses include `images: [{ id, mediaId, url, sortOrder }]`. A product image must be a `product`/`variant` upload; unknown, deleted or duplicate images give `400`.
+
+Provider `PUT /api/admin/service-providers/:id` now applies `gallery` (array of URLs) when sent, replacing the provider gallery in order.
+
+Uploaded images are marked attached when a saved record references them. A daily job deletes images never attached after 24 hours and images no record has referenced for 24 hours; it re-checks every table before deleting and never removes an image that is still referenced. Cloudinary URLs can be requested at thumbnail, card or detail size (`imageUrlFor` in `@ecomm/shared`); other URLs are returned unchanged.
+
 All routes require admin JWT.
 
 | Method | Endpoint | Body |

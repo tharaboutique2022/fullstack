@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import type { Product } from '@ecomm/shared/api.types';
-import { getProductBrand, getProductListPrice, resolveImageUrl } from '@/lib/catalog';
+import { getProductBrand, getProductListPrice, sizedImageUrl } from '@/lib/catalog';
 import { PriceBlock } from '@/components/product/PriceBlock';
 import { colors, type } from '@/theme/styles';
 
@@ -18,9 +18,10 @@ export const ProductCard = memo(function ProductCard({ product, onPress }: Produ
     <Pressable onPress={() => onPress?.(product)} style={styles.card}>
       <View style={styles.imageWrap}>
         <Image
-          source={{ uri: resolveImageUrl(product.imageUrl) }}
+          source={{ uri: sizedImageUrl(product.imageUrl, 'card') }}
           style={styles.image}
           contentFit="cover"
+          transition={200}
         />
         {product.hasVariants ? (
           <View style={styles.variantBadge}>

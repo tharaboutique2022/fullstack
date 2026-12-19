@@ -73,8 +73,9 @@ export function ProductDetailScreen() {
   const images = useMemo(() => {
     if (!product) return [];
     const primary = resolveImageUrl(displayImageUrl ?? product.imageUrl);
-    const extras = (product.variants ?? [])
-      .map((variant) => variant.imageUrl)
+    // Gallery in the order the admin set, then variant pictures.
+    const gallery = (product.images ?? []).map((image) => resolveImageUrl(image.url));
+    const extras = [...gallery, ...(product.variants ?? []).map((variant) => variant.imageUrl)]
       .filter((url): url is string => !!url)
       .map((url) => resolveImageUrl(url));
     const unique = [primary, ...extras].filter((url, index, list) => list.indexOf(url) === index);

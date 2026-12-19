@@ -10,6 +10,7 @@ import { prisma } from './config/prisma';
 import { startOrderExpiryJob } from './services/orderExpiry.service';
 import { createShutdown, registerProcessHandlers } from './lifecycle';
 import { startReconciliationJob } from './services/reconciliation.service';
+import { startMediaCleanupJob } from './services/mediaCleanup.service';
 
 function getLanAddresses(): string[] {
   const addresses = new Set<string>();
@@ -33,6 +34,7 @@ async function startServer(): Promise<void> {
 
     const expiryTimer = startOrderExpiryJob();
     const stopReconciliation = startReconciliationJob();
+    const stopMediaCleanup = startMediaCleanupJob();
 
     const server = app.listen(env.port, '0.0.0.0', () => {
       const lanAddresses = getLanAddresses();
@@ -60,6 +62,7 @@ async function startServer(): Promise<void> {
         stopJobs: () => {
           clearInterval(expiryTimer);
           stopReconciliation();
+          stopMediaCleanup();
         },
         disconnect: () => prisma.$disconnect(),
         exit: (code) => process.exit(code),

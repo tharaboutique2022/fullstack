@@ -29,6 +29,11 @@
 | `SENTRY_DSN` | No | `https://<key>@o0.ingest.sentry.io/<id>` | Backend Sentry project DSN; empty disables Sentry. Must be https |
 | `SENTRY_RELEASE` | No | `v1.4.0` | Release tag; defaults to Render's `RENDER_GIT_COMMIT` |
 | `SENTRY_TRACES_SAMPLE_RATE` | No | `0` | 0 to 1; share of requests sent as performance traces (0 = off) |
+| `STORAGE_PROVIDER` | No | `cloudinary` | `cloudinary` or `local`. Default: `local` in development, `cloudinary` in production. **`local` is refused in production** (files would vanish on each deploy). Local writes to `backend/uploads` and serves `/uploads` |
+| `CLOUDINARY_CLOUD_NAME` | When `STORAGE_PROVIDER=cloudinary` | `my-shop` | From the Cloudinary dashboard |
+| `CLOUDINARY_API_KEY` | When `STORAGE_PROVIDER=cloudinary` | `123456789012345` | Keep in the host's secret settings only |
+| `CLOUDINARY_API_SECRET` | When `STORAGE_PROVIDER=cloudinary` | (secret) | Never logged or returned by the API |
+| `CLOUDINARY_FOLDER` | No | `thara` | Root folder for uploads (default `thara`; use e.g. `thara-staging` per environment) |
 | `DATABASE_URL_TEST` | Tests only | `postgresql://postgres:postgres@localhost:5432/ecomm_beauty_test` | **Separate** database used by `npm test`. The name must contain `test` and differ from `DATABASE_URL`; the tests refuse to run otherwise. Migrations are applied to it automatically |
 
 Copy from `backend/.env.example` and update values before production deployment.

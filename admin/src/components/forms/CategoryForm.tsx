@@ -1,5 +1,6 @@
 import type { CategoryInput, ProductCategory, ProductCategoryKind } from '@ecomm/shared/api.types';
 import { getErrorMessage } from '@/lib/apiClient';
+import { ImageUploader } from '@/components/ImageUploader';
 
 export interface CategoryFormValues {
   name: string;
@@ -95,10 +96,12 @@ export function CategoryForm({
             onChange={(e) => update('sortOrder', Number(e.target.value))}
           />
         </label>
-        <label className="form-field">
-          Image URL
-          <input value={values.imageUrl} onChange={(e) => update('imageUrl', e.target.value)} />
-        </label>
+        <ImageUploader
+          value={values.imageUrl}
+          onChange={(url) => update('imageUrl', url)}
+          purpose="category"
+          label="Image"
+        />
         <label className="form-field form-checkbox">
           <input
             type="checkbox"
@@ -132,21 +135,19 @@ export function CategoryForm({
       </label>
 
       {showImage ? (
-        <label className="form-field">
-          Category avatar URL
-          <input
+        <div className="form-field">
+          <ImageUploader
             value={values.imageUrl}
-            onChange={(e) => update('imageUrl', e.target.value)}
-            placeholder="Leave empty to use first product image"
+            onChange={(url) => update('imageUrl', url)}
+            purpose="category"
+            label="Category avatar"
+            shape="round"
           />
-          {values.imageUrl ? (
-            <img src={values.imageUrl} alt="" className="category-avatar-preview" />
-          ) : null}
           <span className="category-field-hint">
             Shown as the round icon in the app. Leave blank to auto-use the first product image in
             this category.
           </span>
-        </label>
+        </div>
       ) : null}
 
       <details className="category-advanced">

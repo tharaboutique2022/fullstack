@@ -1,5 +1,6 @@
 import type { ServiceCategory, ServiceProviderInput } from '@ecomm/shared/api.types';
 import { getErrorMessage } from '@/lib/apiClient';
+import { GalleryUploader, ImageUploader, type GalleryItem } from '@/components/ImageUploader';
 
 export interface ServiceFormValues {
   categoryId: string;
@@ -11,6 +12,7 @@ export interface ServiceFormValues {
   location: string;
   isActive: boolean;
   imageUrl: string;
+  gallery: GalleryItem[];
 }
 
 export const emptyServiceForm: ServiceFormValues = {
@@ -23,6 +25,7 @@ export const emptyServiceForm: ServiceFormValues = {
   location: '',
   isActive: true,
   imageUrl: '',
+  gallery: [],
 };
 
 export function serviceToFormValues(service: {
@@ -35,6 +38,7 @@ export function serviceToFormValues(service: {
   location: string | null;
   isActive: boolean;
   imageUrl: string | null;
+  gallery?: { imageUrl: string }[];
 }): ServiceFormValues {
   return {
     categoryId: service.categoryId,
@@ -46,6 +50,7 @@ export function serviceToFormValues(service: {
     location: service.location ?? '',
     isActive: service.isActive,
     imageUrl: service.imageUrl ?? '',
+    gallery: (service.gallery ?? []).map((image) => ({ url: image.imageUrl })),
   };
 }
 
@@ -60,6 +65,7 @@ export function formValuesToServiceInput(values: ServiceFormValues): ServiceProv
     location: values.location.trim() || null,
     isActive: values.isActive,
     imageUrl: values.imageUrl.trim() || null,
+    gallery: values.gallery.map((image) => image.url),
   };
 }
 
@@ -154,14 +160,20 @@ export function ServiceForm({ values, categories, onChange, error }: ServiceForm
         />
       </label>
 
-      <label className="form-field">
-        Image URL
-        <input
-          value={values.imageUrl}
-          onChange={(e) => update('imageUrl', e.target.value)}
-          placeholder="https://..."
-        />
-      </label>
+      <ImageUploader
+        value={values.imageUrl}
+        onChange={(url) => update('imageUrl', url)}
+        purpose="provider"
+        label="Main image"
+      />
+
+      <GalleryUploader
+        items={values.gallery}
+        onChange={(gallery) => update('gallery', gallery)}
+        purpose="provider"
+        max={12}
+        label="Gallery"
+      />
 
       <label className="form-field form-checkbox">
         <input

@@ -141,7 +141,10 @@ export async function apiRequest<T>(
   const token = client.getToken ? await client.getToken() : null;
 
   const headers = new Headers(init.headers);
-  headers.set('Content-Type', 'application/json');
+  // File uploads (FormData) need the browser to set the multipart boundary itself.
+  if (!(typeof FormData !== 'undefined' && init.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json');
+  }
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }

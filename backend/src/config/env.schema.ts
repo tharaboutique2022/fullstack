@@ -46,6 +46,11 @@ const rawSchema = z.object({
   SENTRY_DSN: optionalString,
   SENTRY_RELEASE: optionalString,
   RENDER_GIT_COMMIT: optionalString,
+  STORAGE_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['cloudinary', 'local']).optional()),
+  CLOUDINARY_CLOUD_NAME: optionalString,
+  CLOUDINARY_API_KEY: optionalString,
+  CLOUDINARY_API_SECRET: optionalString,
+  CLOUDINARY_FOLDER: z.preprocess(emptyToUndefined, z.string().trim().regex(/^[A-Za-z0-9_\-/]+$/, 'letters, digits, - _ / only').default('thara')),
   SENTRY_TRACES_SAMPLE_RATE: z.preprocess(emptyToUndefined, z.coerce.number().min(0).max(1).default(0)),
 });
 
@@ -136,6 +141,18 @@ export function loadEnv(source: Record<string, string | undefined>) {
     if (!v.SMTP_PASS) problems.push('SMTP_PASS is required in production');
   }
 
+  // Images: production must use Cloudinary (local disk is lost on every deploy); Cloudinary needs all three credentials.
+  const hasCloudinaryKeys = Boolean(v.CLOUDINARY_CLOUD_NAME && v.CLOUDINARY_API_KEY && v.CLOUDINARY_API_SECRET);
+  const storageProvider = v.STORAGE_PROVIDER ?? (isProduction || hasCloudinaryKeys ? 'cloudinary' : 'local');
+  if (isProduction && storageProvider === 'local') {
+    problems.push('STORAGE_PROVIDER=local is for development only; use cloudinary in production');
+  }
+  if (storageProvider === 'cloudinary') {
+    if (!v.CLOUDINARY_CLOUD_NAME) problems.push('CLOUDINARY_CLOUD_NAME is required when STORAGE_PROVIDER=cloudinary');
+    if (!v.CLOUDINARY_API_KEY) problems.push('CLOUDINARY_API_KEY is required when STORAGE_PROVIDER=cloudinary');
+    if (!v.CLOUDINARY_API_SECRET) problems.push('CLOUDINARY_API_SECRET is required when STORAGE_PROVIDER=cloudinary');
+  }
+
   if (v.SENTRY_DSN && !/^https:\/\/[^/\s]+\/\S+$/.test(v.SENTRY_DSN)) {
     problems.push('SENTRY_DSN must be a https DSN URL copied from the Sentry project settings');
   }
@@ -170,6 +187,15 @@ export function loadEnv(source: Record<string, string | undefined>) {
     },
     appName: v.APP_NAME,
     ownerEmail: v.OWNER_EMAIL ?? '',
+    storage: {
+      provider: storageProvider as 'cloudinary' | 'local',
+      cloudinary: {
+        cloudName: v.CLOUDINARY_CLOUD_NAME ?? '',
+        apiKey: v.CLOUDINARY_API_KEY ?? '',
+        apiSecret: v.CLOUDINARY_API_SECRET ?? '',
+        folder: v.CLOUDINARY_FOLDER,
+      },
+    },
     logFormat: (v.LOG_FORMAT ?? (isProduction ? 'json' : 'pretty')) as 'json' | 'pretty',
     sentry: {
       dsn: v.SENTRY_DSN ?? '',
@@ -206,6 +232,7 @@ export function describeEnv(env: Env) {
     webhookConfigured: Boolean(env.razorpay.webhookSecret),
     razorpayConfigured: Boolean(env.razorpay.keyId && env.razorpay.keySecret),
     smtpConfigured: Boolean(env.smtp.host),
+    storageProvider: env.storage.provider,
     jwtExpiresIn: env.jwtExpiresIn,
     logFormat: env.logFormat,
     ownerEmailConfigured: Boolean(env.ownerEmail),

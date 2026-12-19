@@ -1,31 +1,63 @@
-import { memo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, useEffect, useRef, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Image } from 'expo-image';
-import { colors, type } from '@/theme/styles';
+import { imageUrlFor } from '@ecomm/shared';
+import { colors } from '@/theme/styles';
 
 interface ImageCarouselProps {
   images: string[];
 }
 
+/** Swipeable product gallery (full-size "detail" images with a soft placeholder while loading). */
 export const ImageCarousel = memo(function ImageCarousel({ images }: ImageCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [width, setWidth] = useState(0);
+  const list = useRef<FlatList<string>>(null);
+  const first = images[0];
+
+  // A new selection (for example another colour) puts its picture first: jump back to it.
+  useEffect(() => {
+    setActiveIndex(0);
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [first]);
+
+  function onScrollEnd(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    if (!width) return;
+    setActiveIndex(Math.round(event.nativeEvent.contentOffset.x / width));
+  }
 
   return (
-    <View style={styles.carousel}>
-      <Image
-        source={{ uri: images[activeIndex] ?? images[0] }}
-        style={styles.image}
-        contentFit="cover"
-      />
-      <View style={styles.dots}>
-        {images.map((_, index) => (
-          <Pressable
-            key={index}
-            onPress={() => setActiveIndex(index)}
-            style={[styles.dot, index === activeIndex ? styles.dotActive : styles.dotInactive]}
-          />
-        ))}
-      </View>
+    <View style={styles.carousel} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {width ? (
+        <FlatList
+          ref={list}
+          data={images}
+          keyExtractor={(url, index) => `${index}-${url}`}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={onScrollEnd}
+          getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+          renderItem={({ item }) => (
+            <Image
+              source={{ uri: imageUrlFor(item, 'detail') ?? item }}
+              style={[styles.image, { width }]}
+              contentFit="cover"
+              transition={200}
+              recyclingKey={item}
+            />
+          )}
+        />
+      ) : (
+        <View style={styles.image} />
+      )}
+      {images.length > 1 ? (
+        <View style={styles.dots} pointerEvents="none">
+          {images.map((_, index) => (
+            <View key={index} style={[styles.dot, index === activeIndex ? styles.dotActive : styles.dotInactive]} />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 });

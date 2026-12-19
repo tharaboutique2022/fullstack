@@ -3,6 +3,7 @@ import { prisma } from '../../config/prisma';
 import { slugify } from '../../utils/helpers';
 import type { CategoryInput, PaginationQuery } from '../catalog/catalog.validation';
 import type { ServiceProviderInput } from './provider.validation';
+import { markAssetsAttached } from '../media/media.service';
 import {
   providerAdminInclude,
   providerDetailInclude,
@@ -51,6 +52,7 @@ export async function createServiceCategory(data: CategoryInput) {
       sortOrder: data.sortOrder ?? 0,
     },
   });
+  await markAssetsAttached([category.imageUrl]);
 
   return serializeServiceCategory(category);
 }
@@ -67,6 +69,7 @@ export async function updateServiceCategory(id: string, data: Partial<CategoryIn
       sortOrder: data.sortOrder,
     },
   });
+  await markAssetsAttached([category.imageUrl]);
 
   return serializeServiceCategory(category);
 }
@@ -199,12 +202,27 @@ export async function createServiceProvider(data: ServiceProviderInput) {
 
     return created;
   });
+  await markAssetsAttached([
+    provider.imageUrl,
+    ...(data.gallery ?? []),
+    ...(data.packages ?? []).flatMap((pkg) => pkg.gallery ?? []),
+  ]);
 
   return serializeServiceProvider(provider);
 }
 
 export async function updateServiceProvider(id: string, data: Partial<ServiceProviderInput>) {
-  const provider = await prisma.serviceProvider.update({
+  const provider = await prisma.$transaction(async (tx) => {
+    // When a gallery is sent it replaces the whole provider gallery, in the given order.
+    if (data.gallery !== undefined) {
+      await tx.serviceProviderImage.deleteMany({ where: { providerId: id } });
+      if (data.gallery.length) {
+        await tx.serviceProviderImage.createMany({
+          data: data.gallery.map((imageUrl, index) => ({ providerId: id, imageUrl, sortOrder: index })),
+        });
+      }
+    }
+    return tx.serviceProvider.update({
     where: { id },
     data: {
       categoryId: data.categoryId,
@@ -224,7 +242,9 @@ export async function updateServiceProvider(id: string, data: Partial<ServicePro
       sortOrder: data.sortOrder,
     },
     include: providerAdminInclude,
+    });
   });
+  await markAssetsAttached([provider.imageUrl, ...(data.gallery ?? [])]);
 
   return serializeServiceProvider(provider);
 }

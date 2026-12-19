@@ -5,6 +5,7 @@ import type {
   ServicePackage,
   ServiceProvider,
 } from '@ecomm/shared/api.types';
+import { imageUrlFor, type ImageSize } from '@ecomm/shared';
 import { env } from '@/config/env';
 
 export const PLACEHOLDER_IMAGE =
@@ -21,6 +22,12 @@ export function resolveImageUrl(url?: string | null): string {
   if (url.startsWith('http://') || url.startsWith('https://')) return url;
   const base = env.apiBaseUrl.replace(/\/$/, '');
   return url.startsWith('/') ? `${base}${url}` : `${base}/${url}`;
+}
+
+/** Image URL at a fitting size (Cloudinary transform); other URLs are returned unchanged. */
+export function sizedImageUrl(url: string | null | undefined, size: ImageSize): string {
+  const resolved = resolveImageUrl(url);
+  return imageUrlFor(resolved, size) ?? resolved;
 }
 
 export function getProductListPrice(product: Product): number {

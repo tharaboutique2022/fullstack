@@ -57,6 +57,16 @@ enum NotificationType {
   general
 }
 
+enum MediaPurpose {
+  product
+  category
+  variant
+  provider
+  package
+  review
+  return
+}
+
 enum ReviewTargetType {
   product
   service
@@ -85,6 +95,7 @@ model User {
   notifications Notification[]
   couponRedemptions CouponRedemption[]
   refreshTokens RefreshToken[]
+  mediaAssets MediaAsset[]
 
   @@map("users")
 }
@@ -179,6 +190,7 @@ model Product {
   orderItems OrderItem[]
   wishlistItems WishlistItem[]
   reviews    Review[]
+  images     ProductImage[]
 
   @@index([categoryId, isActive])
   // Customer catalog: active products sorted by newest or by price.
@@ -631,4 +643,46 @@ model ExtraPaymentRefund {
   @@index([orderId])
   @@index([bookingId])
   @@map("extra_payment_refunds")
+}
+
+/// One uploaded image. `attachedAt` is set when a saved record references it; `unreferencedAt` when the cleanup job first
+/// found it no longer referenced; `deletedAt` once it has been removed from storage.
+model MediaAsset {
+  id             String       @id @default(uuid())
+  url            String       @unique
+  publicId       String       @map("public_id")
+  width          Int
+  height         Int
+  bytes          Int
+  mimeType       String       @map("mime_type")
+  purpose        MediaPurpose
+  uploadedBy     String       @map("uploaded_by")
+  attachedAt     DateTime?    @map("attached_at")
+  unreferencedAt DateTime?    @map("unreferenced_at")
+  deletedAt      DateTime?    @map("deleted_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  uploader      User           @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+  productImages ProductImage[]
+
+  @@index([deletedAt, attachedAt, createdAt])
+  @@index([uploadedBy, createdAt])
+  @@map("media_assets")
+}
+
+/// Product gallery. `Product.imageUrl` stays as the cover and equals the first image (lowest sortOrder).
+/// `mediaId` is null for rows that came from a manually entered URL (including backfilled seed data).
+model ProductImage {
+  id        String  @id @default(uuid())
+  productId String  @map("product_id")
+  mediaId   String? @map("media_id")
+  url       String
+  sortOrder Int     @default(0) @map("sort_order")
+
+  product Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  media   MediaAsset? @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+
+  @@index([productId, sortOrder])
+  @@index([mediaId])
+  @@map("product_images")
 }

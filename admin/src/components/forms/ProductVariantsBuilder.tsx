@@ -5,6 +5,7 @@ import type {
   ProductVariantInput,
 } from '@ecomm/shared/api.types';
 
+import { ImageUploader } from '@/components/ImageUploader';
 export type { ProductOptionInput, ProductVariantInput };
 
 function cartesianProduct<T>(arrays: T[][]): T[][] {
@@ -74,21 +75,12 @@ function OptionValuesEditor({ values, onChange }: OptionValuesEditorProps) {
             onChange={(e) => updateValue(valueIndex, { value: e.target.value })}
             placeholder="e.g. Red, M, 32"
           />
-          <input
+          <ImageUploader
             value={entry.imageUrl ?? ''}
-            onChange={(e) => updateValue(valueIndex, { imageUrl: e.target.value })}
-            placeholder="Swatch image URL (optional)"
+            onChange={(url) => updateValue(valueIndex, { imageUrl: url })}
+            purpose="variant"
+            label="Swatch image (optional)"
           />
-          {entry.imageUrl ? (
-            <img
-              src={entry.imageUrl}
-              alt=""
-              className="option-value-swatch"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-              }}
-            />
-          ) : null}
           <button
             type="button"
             className="btn btn-danger btn-sm"
@@ -238,24 +230,12 @@ export function ProductVariantsBuilder({
                   <td>{variant.optionValues.join(' / ')}</td>
                   <td>
                     <div className="variant-image-cell">
-                      <input
-                        className="table-input"
+                      <ImageUploader
                         value={variant.imageUrl ?? ''}
-                        onChange={(e) =>
-                          updateVariant(index, { imageUrl: e.target.value.trim() || null })
-                        }
-                        placeholder="https://..."
+                        onChange={(url) => updateVariant(index, { imageUrl: url.trim() || null })}
+                        purpose="variant"
+                        label="Variant image"
                       />
-                      {variant.imageUrl ? (
-                        <img
-                          src={variant.imageUrl}
-                          alt=""
-                          className="variant-thumb"
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                          }}
-                        />
-                      ) : null}
                     </div>
                   </td>
                   <td>

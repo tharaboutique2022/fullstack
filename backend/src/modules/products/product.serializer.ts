@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 
 export const productWithVariantsInclude = {
   category: true,
+  images: { orderBy: { sortOrder: 'asc' as const } },
   options: {
     orderBy: { position: 'asc' as const },
     include: {
@@ -77,6 +78,12 @@ export function serializeProduct(product: ProductWithVariants) {
     price: product.price.toString(),
     priceFrom: priceFrom.toString(),
     imageUrl: product.imageUrl,
+    images: product.images.map((image) => ({
+      id: image.id,
+      mediaId: image.mediaId,
+      url: image.url,
+      sortOrder: image.sortOrder,
+    })),
     stockStatus: product.stockStatus,
     stockQuantity: product.stockQuantity,
     lowStockThreshold: product.lowStockThreshold,

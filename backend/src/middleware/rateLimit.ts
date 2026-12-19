@@ -78,3 +78,18 @@ export const userActionLimiter = build({
   keyGenerator: (req) => `user:${req.user?.id ?? 'anonymous'}`,
   message: 'Too many requests. Please try again later.',
 });
+
+/** Admin uploads: 120 per 15 min per admin (an admin adding a product gallery uploads in bursts). */
+export const adminMediaLimiter = build({
+  limit: 120,
+  keyGenerator: (req) => `media-admin:${req.user?.id ?? 'anonymous'}`,
+  message: 'Too many uploads. Please try again later.',
+});
+
+/** Customer uploads (review and return photos): 20 per hour per user. */
+export const customerMediaLimiter = build({
+  limit: 20,
+  windowMs: 60 * 60 * 1000,
+  keyGenerator: (req) => `media-user:${req.user?.id ?? 'anonymous'}`,
+  message: 'You have uploaded too many photos. Please try again in a while.',
+});

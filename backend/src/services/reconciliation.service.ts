@@ -233,7 +233,10 @@ export async function findPaymentMismatches(now: Date): Promise<{
     });
   }
 
-  // 6. Refunds Razorpay made, compared with what we recorded.
+  // 6. Refunds Razorpay made, compared with what we recorded. Partial refunds are normal (returns), so the check is
+  //    "is this refund in the ledger", not "is the order fully refunded".
+  const ledgerRows = await prisma.refund.findMany({ where: { razorpayRefundId: { in: refunds.map((r) => r.id) } }, select: { razorpayRefundId: true } });
+  const inLedger = new Set(ledgerRows.map((row) => row.razorpayRefundId));
   for (const r of refunds) {
     if (r.status === 'failed') {
       candidates.push({
@@ -248,7 +251,7 @@ export async function findPaymentMismatches(now: Date): Promise<{
     const entity = orderByRef.get(r.payment_id) ?? bookingByRef.get(r.payment_id);
     const extra = extraByPayment.get(r.payment_id);
     if (entity) {
-      if (!entity.refundId && entity.paymentStatus !== 'refunded') {
+      if (!inLedger.has(r.id) && entity.refundId !== r.id && entity.paymentStatus !== 'refunded') {
         const isOrder = 'orderNumber' in entity;
         candidates.push({
           dedupeKey: `refund_not_recorded:${r.id}`,

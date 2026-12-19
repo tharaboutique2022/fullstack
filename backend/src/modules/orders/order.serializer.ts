@@ -107,6 +107,7 @@ export function serializeOrder(
     refundedAt: order.refundedAt?.toISOString() ?? null,
     refundError: order.refundError ?? null,
     refundAmount: order.refundAmount?.toString() ?? null,
+    refundedTotal: order.refundedTotal.toString(),
     couponCode: order.couponCode,
     trackingId: order.trackingId,
     courierName: order.courierName,

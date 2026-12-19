@@ -5,7 +5,8 @@ import { env } from '../../config/env';
 import { prisma } from '../../config/prisma';
 import { logger } from '../../utils/logger';
 import { assertRazorpayConfigured } from './razorpay.config';
-import { recordOrderEvent, SYSTEM_ACTOR } from '../orders/orderEvents';
+import { AppError } from '../../errors/AppError';
+import { completeRefund, failRefund, reserveRefund, round2 } from './refund.ledger';
 
 let client: Razorpay | null = null;
 
@@ -161,54 +162,60 @@ type RefundableEntity = {
 };
 
 /**
- * Refunds a paid order/booking. Idempotent (skips if refundId is set) and never
- * swallows failures: on error the message is stored in refundError and logged.
- * Returns true if the entity is refunded (now or previously).
+ * Refunds (all or part of) a paid order/booking through the refund ledger.
+ *  - Without `returnRequestId` it is the legacy full-refund flow and is idempotent: it does nothing once `refundId` is set.
+ *  - The amount is reserved with a conditional update first, so refunds can never add up to more than was paid.
+ *  - It never swallows failures: on error the message is stored in refundError, the reservation is released and the
+ *    error is logged.
+ * Returns true if the amount is refunded (now or previously).
  */
-export async function refundPayment(entity: RefundableEntity, amountInr: number): Promise<boolean> {
-  if (entity.refundId) return true;
+export async function refundPayment(
+  entity: RefundableEntity,
+  amountInr: number,
+  options: { returnRequestId?: string } = {}
+): Promise<boolean> {
+  if (!options.returnRequestId && entity.refundId) return true;
 
-  const save = async (data: Record<string, unknown>, refundedNote?: string) => {
-    if (entity.kind === 'order' && refundedNote) {
-      // The refund and its history row commit together; an order already marked refunded (webhook won) is left alone.
-      await prisma.$transaction(async (tx) => {
-        const { count } = await tx.order.updateMany({ where: { id: entity.id, NOT: { paymentStatus: 'refunded' } }, data });
-        if (count === 1) await recordOrderEvent(tx, entity.id, { ...SYSTEM_ACTOR, type: 'refunded', note: refundedNote });
-      });
-    } else if (entity.kind === 'order') {
-      await prisma.order.update({ where: { id: entity.id }, data });
-    } else {
-      await prisma.booking.update({ where: { id: entity.id }, data });
-    }
+  const amount = round2(amountInr);
+  const saveError = async (message: string) => {
+    if (entity.kind === 'order') await prisma.order.update({ where: { id: entity.id }, data: { refundError: message } });
+    else await prisma.booking.update({ where: { id: entity.id }, data: { refundError: message } });
   };
 
   if (!entity.paymentRef) {
     const message = 'No Razorpay payment reference on record; refund must be done manually';
     reportError(new Error(message), { area: 'refund', extra: { kind: entity.kind, number: entity.number } });
-    await save({ refundError: message });
+    await saveError(message);
     return false;
   }
 
+  const reservation = await reserveRefund(entity.kind, entity.id, amount, options.returnRequestId);
+  if (!reservation.ok) {
+    if (reservation.reason === 'duplicate') {
+      throw AppError.conflict('A refund for this return is already in progress or done');
+    }
+    if (options.returnRequestId) {
+      throw AppError.badRequest('This refund is more than the amount still available to refund on the order');
+    }
+    // Legacy full refund: nothing left to give back means it is already refunded.
+    const fresh =
+      entity.kind === 'order'
+        ? await prisma.order.findUnique({ where: { id: entity.id }, select: { paymentStatus: true } })
+        : await prisma.booking.findUnique({ where: { id: entity.id }, select: { paymentStatus: true } });
+    return fresh?.paymentStatus === 'refunded';
+  }
+
   try {
-    const refund = await createRazorpayRefund(entity.paymentRef, amountInr, {
+    const refund = await createRazorpayRefund(entity.paymentRef, amount, {
       receipt: `refund-${entity.number}`,
-      notes: { [`${entity.kind}Id`]: entity.id, [`${entity.kind}Number`]: entity.number },
+      notes: { [`${entity.kind}Id`]: entity.id, [`${entity.kind}Number`]: entity.number, refundRowId: reservation.refundId },
     });
-    await save(
-      {
-        refundId: refund.id,
-        refundedAt: new Date(),
-        refundAmount: amountInr,
-        refundError: null,
-        paymentStatus: 'refunded',
-      },
-      `Refund of ₹${amountInr.toFixed(2)} issued to the original payment method`
-    );
+    await completeRefund(reservation.refundId, refund.id, 'issued');
     return true;
   } catch (error) {
     const message = formatRazorpayError(error);
     reportError(new Error(message), { area: 'refund', extra: { kind: entity.kind, number: entity.number } });
-    await save({ refundError: message });
+    await failRefund(reservation.refundId, message);
     return false;
   }
 }

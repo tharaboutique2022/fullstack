@@ -49,6 +49,7 @@ export type AccountStackParamList = {
   ServicesBooked: undefined;
   MyOrders: undefined;
   OrderDetail: { orderId: string; paymentResult?: 'success' | 'failure' };
+  RequestReturn: { orderId: string };
   Payment: PaymentScreenParams;
   BookingDetail: { bookingId: string; paymentResult?: 'success' | 'failure' };
   Wishlist: undefined;

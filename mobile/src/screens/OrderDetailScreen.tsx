@@ -5,7 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
-import { isSafeTrackingUrl } from '@ecomm/shared';
+import { RETURN_STATUS_LABELS, isSafeTrackingUrl } from '@ecomm/shared';
 import { UNPAID_ORDER_EXPIRY_MINUTES } from '@ecomm/shared';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen, ScreenContent } from '@/components/layout/Screen';
@@ -15,6 +15,7 @@ import { QueryState } from '@/components/QueryState';
 import { CancelReasonModal } from '@/components/ui/CancelReasonModal';
 import { useCancelOrder, useOrder } from '@/hooks/useOrders';
 import { useInitiateOrderPayment } from '@/hooks/usePayments';
+import { useMyReturns, useReturnEligibility } from '@/hooks/useReturns';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import {
   canCancelOrder,
@@ -41,6 +42,10 @@ export function OrderDetailScreen() {
   const cancelOrder = useCancelOrder();
   const initiatePayment = useInitiateOrderPayment();
   const order = orderQuery.data;
+  const isDelivered = order?.status === 'delivered';
+  const returnEligibility = useReturnEligibility(route.params.orderId, isDelivered);
+  const myReturns = useMyReturns(isDelivered);
+  const orderReturns = (myReturns.data ?? []).filter((r) => r.orderId === route.params.orderId);
 
   useEffect(() => {
     const result = route.params.paymentResult;
@@ -224,6 +229,33 @@ export function OrderDetailScreen() {
                 </Text>
               ) : null}
 
+              {orderReturns.length ? (
+                <CheckoutSectionCard title="Returns">
+                  {orderReturns.map((r) => (
+                    <View key={r.id} style={styles.returnRow}>
+                      <Text style={type.title}>
+                        {RETURN_STATUS_LABELS[r.status]} · {r.items.map((i) => `${i.quantity} × ${i.productName}`).join(', ')}
+                      </Text>
+                      {r.status === 'refunded' && r.refundAmount ? <Text style={type.body}>Refunded {formatInrAmount(r.refundAmount)}</Text> : null}
+                      {r.status === 'rejected' && r.adminNote ? <Text style={type.caption}>{r.adminNote}</Text> : null}
+                    </View>
+                  ))}
+                </CheckoutSectionCard>
+              ) : null}
+
+              {isDelivered && returnEligibility.data?.canRequest ? (
+                <>
+                  <Pressable style={styles.retryBtn} onPress={() => navigation.navigate('RequestReturn', { orderId: order.id })}>
+                    <Text style={styles.retryText}>Request a return</Text>
+                  </Pressable>
+                  {returnEligibility.data.deadline ? (
+                    <Text style={styles.retryNote}>
+                      Returns are accepted until {new Date(returnEligibility.data.deadline).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}.
+                    </Text>
+                  ) : null}
+                </>
+              ) : null}
+
               {canCancelOrder(order) ? (
                 <Pressable style={styles.cancelBtn} onPress={() => setShowCancelModal(true)}>
                   <Text style={styles.cancelText}>Cancel order</Text>
@@ -287,6 +319,7 @@ const styles = StyleSheet.create({
   trackingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   trackingNumber: { flex: 1 },
   trackBtn: { height: 44, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  returnRow: { gap: 2, marginBottom: 8 },
   cancelReason: { ...type.caption, color: colors.danger, marginTop: 8 },
   itemRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   itemThumb: { width: 64, height: 64, borderRadius: 12, backgroundColor: colors.primarySoft },

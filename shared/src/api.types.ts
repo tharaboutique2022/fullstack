@@ -340,6 +340,7 @@ export interface Booking {
   refundedAt: string | null;
   refundError: string | null;
   refundAmount: string | null;
+  refundedTotal: string;
   status: BookingStatus;
   contactPhone: string | null;
   alternatePhone: string | null;
@@ -561,6 +562,8 @@ export interface Order {
   refundedAt: string | null;
   refundError: string | null;
   refundAmount: string | null;
+  /** Running total refunded so far (a return can refund part of an order). */
+  refundedTotal: string;
   couponCode: string | null;
   /** The courier's tracking (consignment) number. */
   trackingId: string | null;

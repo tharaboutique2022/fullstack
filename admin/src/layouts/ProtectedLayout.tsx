@@ -34,6 +34,9 @@ export function ProtectedLayout() {
           <NavLink to="/orders" className={navLinkClass}>
             Orders
           </NavLink>
+          <NavLink to="/returns" className={navLinkClass}>
+            Returns
+          </NavLink>
           <NavLink to="/bookings" className={navLinkClass}>
             Bookings
           </NavLink>

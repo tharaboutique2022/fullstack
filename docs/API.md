@@ -344,6 +344,23 @@ Booking statuses: `pending`, `confirmed`, `completed`, `cancelled`.
 
 Admin list/detail responses include a `user` summary (`name`, `email`, `phone`).
 
+## Returns and refunds (task 3.4)
+
+Customer (login required; always scoped to the caller's own orders):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/returns/eligibility/:orderId` | `{ canRequest, reason, deadline, items[{ orderItemId, ordered, available, unitRefund }] }`. `404` for someone else's order |
+| POST | `/api/returns` | `{ orderId, items[{ orderItemId, quantity }], reasonType (customer_remorse/defective/wrong_item), reason (5-500), photoUrls? (max 3, must be the caller's own `return` uploads) }`. Only `delivered` paid orders, within 7 days of `deliveredAt`; quantity per item is at most ordered minus units held by other requests that are not rejected or closed. `201` |
+| GET | `/api/returns`, `/api/returns/:id` | Own requests |
+
+Admin: `GET /api/admin/returns?status&page&limit`, `GET /api/admin/returns/:id` (with `refundPreview`), and POST `approve` (`note?`, `reasonType?`), `reject` (`note`), `receive` (`restock`, `note?`; stock goes back only when true), `refund` (`includeShipping?`), `close` (`note`, no refund) under `/api/admin/returns/:id/`. Status flow: requested, approved, received, refunded (or rejected / closed).
+
+Refund amount is always computed by the server: each returned unit refunds its price less its share of the order's coupon discount (in proportion to price). Shipping and platform fee are added only when the admin sets `includeShipping` and the reason is defective or wrong item, once per order. `refund` can be repeated after a failure (`200` with `status: received` and `refundError`); a refund that is already done or in progress returns `409`.
+
+### Refund ledger
+Every refund (cancellation, booking, return; duplicate-payment refunds keep their own table) is a row in `refunds`. `orders.refunded_total` / `bookings.refunded_total` hold the running total of pending, issued and processed rows; it is increased with a conditional update and can never exceed the amount paid. `paymentStatus` becomes `refunded` only when the refunds Razorpay accepted add up to the full amount. `refund.processed` / `refund.failed` webhooks find the row by Razorpay refund id or by `notes.refundRowId`; a failed refund gives its amount back. Reconciliation treats a refund as recorded when it is in the ledger.
+
 ## Admin account (seed)
 
 There is no default admin. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12+ characters in production) before running the seed; the password is never printed.

@@ -27,6 +27,13 @@ Task list: `docs/PHASE3.md`. One task per session, one commit per task.
   - New dependency: `expo-clipboard` (mobile) for copying the tracking number. No new env variables.
   - Not done: an event for a failed payment attempt or a failed refund (only completed changes are recorded).
 
+- 3.4 Returns and refunds
+  - Schema: `refunds` ledger, `return_requests` (+ items, photos), `refunded_total` on orders and bookings (CHECK 0..total); migration `20261220120000_returns_and_refund_ledger` backfills one ledger row per already-refunded order or booking.
+  - Backend: `payments/refund.ledger.ts` (reserve, complete, fail, external); `refundPayment` now reserves through the ledger (still idempotent for full refunds) and takes `{ returnRequestId }` for partial ones; webhooks update the ledger row; reconciliation checks the ledger. New `modules/returns` (customer + admin routes, see docs/API.md). Return events appear on the order history as notes.
+  - Admin: Returns page (approve, reject, receive with restock choice, refund with optional shipping, retry, close). Mobile: Request return screen and Returns section on delivered orders.
+  - Tests: `tests/returns.test.ts`; the security suite lists the two new owned routes.
+  - Not done: return photos in the mobile app (the API, table and cleanup reference are ready; it needs `expo-image-picker`, a new native module); booking refunds use the ledger but have no partial-refund UI.
+
 ## Owner actions (collected)
 1. 3.1: create a Cloudinary account, set `STORAGE_PROVIDER=cloudinary` and `CLOUDINARY_*` on staging and production (see `docs/ENV.md`); development works without them (files go to `backend/uploads`, which is git-ignored).
 2. 3.1: run `npx prisma migrate deploy` on staging/production (dev: `npx prisma migrate dev`).
@@ -36,3 +43,5 @@ Task list: `docs/PHASE3.md`. One task per session, one commit per task.
 6. 3.3: run `npx prisma migrate deploy` on staging/production (dev: `npx prisma migrate dev`). Stop the dev server first if `prisma generate` reports a locked file.
 7. 3.3: rebuild the mobile app (new native module `expo-clipboard`; needs a new development build, not Expo Go-only changes).
 8. 3.3: owner test: take one order through every status in admin (shipped needs courier and tracking number) and check the timeline, Track button, copy, and notifications in the app.
+9. 3.4: run `npx prisma migrate deploy` on staging/production (dev: `npx prisma migrate dev`); stop the dev server first if `prisma generate` reports a locked file.
+10. 3.4: owner test: deliver an order, request a return for one of two items in the app, approve, receive and refund in admin, and check the amount in Razorpay's test dashboard and in the app.

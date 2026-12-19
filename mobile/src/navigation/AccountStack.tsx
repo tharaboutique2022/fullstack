@@ -7,6 +7,7 @@ import { EditProfileScreen } from '@/screens/EditProfileScreen';
 import { ServicesBookedScreen } from '@/screens/ServicesBookedScreen';
 import { MyOrdersScreen } from '@/screens/MyOrdersScreen';
 import { OrderDetailScreen } from '@/screens/OrderDetailScreen';
+import { RequestReturnScreen } from '@/screens/RequestReturnScreen';
 import { BookingDetailScreen } from '@/screens/BookingDetailScreen';
 import { ForgotPasswordScreen } from '@/screens/ForgotPasswordScreen';
 import { ResetPasswordScreen } from '@/screens/ResetPasswordScreen';
@@ -35,6 +36,7 @@ export function AccountStack() {
       <Stack.Screen name="ServicesBooked" component={ServicesBookedScreen} />
       <Stack.Screen name="MyOrders" component={MyOrdersScreen} />
       <Stack.Screen name="OrderDetail" component={OrderDetailScreen} />
+      <Stack.Screen name="RequestReturn" component={RequestReturnScreen} />
       <Stack.Screen name="Payment" component={PaymentScreen} />
       <Stack.Screen name="BookingDetail" component={BookingDetailScreen} />
       <Stack.Screen name="Wishlist" component={WishlistScreen} />

@@ -50,6 +50,31 @@ enum BookingStatus {
   cancelled
 }
 
+enum RefundStatus {
+  /// Amount reserved against the order; the Razorpay call is in flight.
+  pending
+  /// Razorpay accepted the refund.
+  issued
+  /// Razorpay confirmed it (webhook).
+  processed
+  failed
+}
+
+enum ReturnStatus {
+  requested
+  approved
+  rejected
+  received
+  refunded
+  closed
+}
+
+enum ReturnReasonType {
+  customer_remorse
+  defective
+  wrong_item
+}
+
 enum PaymentMethod {
   cod
   online
@@ -113,6 +138,7 @@ model User {
 
   cart     Cart?
   orders   Order[]
+  returnRequests ReturnRequest[]
   bookings Booking[]
   addresses Address[]
   wishlistItems WishlistItem[]
@@ -442,6 +468,8 @@ model Order {
   refundedAt    DateTime? @map("refunded_at")
   refundError   String? @map("refund_error")
   refundAmount  Decimal? @map("refund_amount") @db.Decimal(10, 2)
+  /// Running total of active refunds (pending, issued or processed). Never exceeds totalAmount.
+  refundedTotal Decimal @default(0) @map("refunded_total") @db.Decimal(10, 2)
   couponCode    String? @map("coupon_code")
   discountAmount Decimal @default(0) @map("discount_amount") @db.Decimal(10, 2)
   trackingId    String? @map("tracking_id")
@@ -461,6 +489,8 @@ model Order {
   user  User        @relation(fields: [userId], references: [id], onDelete: Restrict)
   items OrderItem[]
   events OrderEvent[]
+  returnRequests ReturnRequest[]
+  refunds Refund[]
   couponRedemption CouponRedemption?
 
   @@unique([userId, idempotencyKey])
@@ -510,6 +540,7 @@ model OrderItem {
   order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
   variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  returnItems ReturnRequestItem[]
 
   @@map("order_items")
 }
@@ -532,6 +563,7 @@ model Booking {
   refundedAt    DateTime? @map("refunded_at")
   refundError   String? @map("refund_error")
   refundAmount  Decimal? @map("refund_amount") @db.Decimal(10, 2)
+  refundedTotal Decimal @default(0) @map("refunded_total") @db.Decimal(10, 2)
   status       BookingStatus @default(pending)
   contactPhone String?       @map("contact_phone")
   alternatePhone String?     @map("alternate_phone")
@@ -544,6 +576,7 @@ model Booking {
   provider ServiceProvider @relation(fields: [providerId], references: [id], onDelete: Restrict)
   package  ServicePackage  @relation(fields: [packageId], references: [id], onDelete: Restrict)
   reviews  Review[]
+  refunds  Refund[]
 
   @@index([userId, createdAt])
   @@index([status])
@@ -681,6 +714,91 @@ model ReconciliationRun {
 
   @@index([startedAt])
   @@map("reconciliation_runs")
+}
+
+/// Refund ledger: one row per refund of an order or booking (full or partial). Active rows (pending, issued,
+/// processed) add up to `refundedTotal` on the order or booking.
+model Refund {
+  id               String       @id @default(uuid())
+  orderId          String?      @map("order_id")
+  bookingId        String?      @map("booking_id")
+  returnRequestId  String?      @map("return_request_id")
+  amount           Decimal      @db.Decimal(10, 2)
+  status           RefundStatus @default(pending)
+  razorpayRefundId String?      @unique @map("razorpay_refund_id")
+  error            String?
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  order         Order?         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  booking       Booking?       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  returnRequest ReturnRequest? @relation(fields: [returnRequestId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, status])
+  @@index([bookingId, status])
+  @@index([returnRequestId, status])
+  @@map("refunds")
+}
+
+model ReturnRequest {
+  id          String           @id @default(uuid())
+  orderId     String           @map("order_id")
+  userId      String           @map("user_id")
+  status      ReturnStatus     @default(requested)
+  reasonType  ReturnReasonType @map("reason_type")
+  reason      String
+  adminNote   String?          @map("admin_note")
+  /// Chosen by the admin when marking the goods received; stock is put back only when true.
+  restock     Boolean          @default(false)
+  restockedAt DateTime?        @map("restocked_at")
+  /// Shipping and platform fee refunded with this return (only for defective or wrong item).
+  shippingRefund Decimal       @default(0) @map("shipping_refund") @db.Decimal(10, 2)
+  /// Total sent back for this return once refunded.
+  refundAmount Decimal?        @map("refund_amount") @db.Decimal(10, 2)
+  approvedAt  DateTime?        @map("approved_at")
+  receivedAt  DateTime?        @map("received_at")
+  refundedAt  DateTime?        @map("refunded_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  order   Order                @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  user    User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items   ReturnRequestItem[]
+  photos  ReturnRequestPhoto[]
+  refunds Refund[]
+
+  @@index([orderId])
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("return_requests")
+}
+
+model ReturnRequestItem {
+  id              String  @id @default(uuid())
+  returnRequestId String  @map("return_request_id")
+  orderItemId     String  @map("order_item_id")
+  quantity        Int
+  /// What the customer paid for these units after their share of the coupon (fixed when the request is made).
+  refundAmount    Decimal @map("refund_amount") @db.Decimal(10, 2)
+
+  returnRequest ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  orderItem     OrderItem     @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+
+  @@unique([returnRequestId, orderItemId])
+  @@index([orderItemId])
+  @@map("return_request_items")
+}
+
+model ReturnRequestPhoto {
+  id              String @id @default(uuid())
+  returnRequestId String @map("return_request_id")
+  url             String
+  sortOrder       Int    @default(0) @map("sort_order")
+
+  returnRequest ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+
+  @@index([returnRequestId, sortOrder])
+  @@map("return_request_photos")
 }
 
 model ExtraPaymentRefund {

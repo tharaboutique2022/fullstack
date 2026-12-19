@@ -19,6 +19,7 @@ export const MEDIA_REFERENCE_COLUMNS: ReadonlyArray<readonly [table: string, col
   ['service_providers', 'image_url'],
   ['service_provider_images', 'image_url'],
   ['service_package_images', 'image_url'],
+  ['return_request_photos', 'url'],
 ];
 
 export const ORPHAN_GRACE_MS = 24 * 60 * 60 * 1000;

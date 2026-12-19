@@ -70,6 +70,8 @@ const OWNERSHIP: Record<string, 'idor-tested' | 'scoped-to-session'> = {
   'POST /api/bookings/:id/cancel': 'idor-tested',
   'GET /api/orders/:id': 'idor-tested',
   'POST /api/orders/:id/cancel': 'idor-tested',
+  'GET /api/returns/eligibility/:orderId': 'idor-tested', // tests/returns.test.ts
+  'GET /api/returns/:id': 'idor-tested', // tests/returns.test.ts
   'POST /api/payments/bookings/:id/initiate': 'idor-tested',
   'POST /api/payments/bookings/:id/sync': 'idor-tested',
   'POST /api/payments/orders/:id/initiate': 'idor-tested',

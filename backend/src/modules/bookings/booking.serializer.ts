@@ -20,6 +20,7 @@ type BookingRow = {
   refundedAt: Date | null;
   refundError: string | null;
   refundAmount: { toString(): string } | null;
+  refundedTotal?: { toString(): string } | null;
   status: Booking['status'];
   contactPhone: string | null;
   alternatePhone: string | null;
@@ -102,6 +103,7 @@ export function serializeBooking(
     refundedAt: booking.refundedAt?.toISOString() ?? null,
     refundError: booking.refundError,
     refundAmount: booking.refundAmount?.toString() ?? null,
+    refundedTotal: booking.refundedTotal?.toString() ?? '0',
     status: booking.status,
     contactPhone: booking.contactPhone,
     alternatePhone: booking.alternatePhone,

@@ -9,7 +9,7 @@ import {
 } from './payment.service';
 import { refundPayment } from './razorpay.service';
 import { isExtraPayment, refundExtraPayment } from './extraPayment.service';
-import { recordOrderEvent, SYSTEM_ACTOR } from '../orders/orderEvents';
+import { completeRefund, failRefund, recordExternalRefund } from './refund.ledger';
 
 type WebhookPayment = {
   id: string;
@@ -25,6 +25,7 @@ type WebhookRefund = {
   amount: number | string;
   status?: string;
   error_description?: string | null;
+  notes?: Record<string, unknown> | unknown[] | null;
 };
 
 export type RazorpayWebhookEvent = {
@@ -184,15 +185,21 @@ async function findByPaymentRef(paymentId: string) {
   return null;
 }
 
-async function updateRefundFields(kind: 'order' | 'booking', id: string, data: Record<string, unknown>) {
-  if (kind === 'order') {
-    await prisma.order.update({ where: { id }, data });
-  } else {
-    await prisma.booking.update({ where: { id }, data });
-  }
+/** The ledger row for a Razorpay refund: by its Razorpay id, or by the row id we put in the refund's notes. */
+async function findLedgerRow(refund: WebhookRefund) {
+  const byId = await prisma.refund.findUnique({ where: { razorpayRefundId: refund.id } });
+  if (byId) return byId;
+  const rowId = refund.notes && !Array.isArray(refund.notes) ? refund.notes.refundRowId : undefined;
+  return typeof rowId === 'string' ? prisma.refund.findUnique({ where: { id: rowId } }) : null;
 }
 
 async function onRefundProcessed(refund: WebhookRefund) {
+  const row = await findLedgerRow(refund);
+  if (row) {
+    await completeRefund(row.id, refund.id, 'processed');
+    return;
+  }
+
   const target = await findByPaymentRef(refund.payment_id);
   if (!target) {
     logger.warn(`[webhook] refund.processed ${refund.id}: no matching order/booking`);
@@ -202,49 +209,38 @@ async function onRefundProcessed(refund: WebhookRefund) {
     target.kind === 'order'
       ? await prisma.order.findUniqueOrThrow({ where: { id: target.id } })
       : await prisma.booking.findUniqueOrThrow({ where: { id: target.id } });
+  if (current.refundId === refund.id) return; // already recorded: no-op
 
-  if (current.paymentStatus === 'refunded' && current.refundId) return; // already recorded: no-op
-
-  const data = {
-    paymentStatus: 'refunded' as const,
-    refundId: current.refundId ?? refund.id,
-    refundedAt: current.refundedAt ?? new Date(),
-    refundAmount: current.refundAmount ?? Number(refund.amount) / 100,
-    refundError: null,
-  };
-  if (target.kind === 'order') {
-    // Same rule as refundPayment: the status change and its history row commit together, once.
-    await prisma.$transaction(async (tx) => {
-      const { count } = await tx.order.updateMany({ where: { id: target.id, OR: [{ NOT: { paymentStatus: 'refunded' } }, { refundId: null }] }, data });
-      if (count === 1) {
-        await recordOrderEvent(tx, target.id, {
-          ...SYSTEM_ACTOR,
-          type: 'refunded',
-          note: `Refund of ₹${Number(data.refundAmount.toString()).toFixed(2)} issued to the original payment method`,
-        });
-      }
-    });
-    return;
-  }
-  await updateRefundFields(target.kind, target.id, data);
+  await recordExternalRefund(target.kind, target.id, refund.id, Number(refund.amount) / 100);
 }
 
 async function onRefundFailed(refund: WebhookRefund) {
+  const message = refund.error_description || `Razorpay reported refund ${refund.id} as failed`;
+  const row = await findLedgerRow(refund);
+  if (row) {
+    reportError(new Error(message), { area: 'refund', extra: { source: 'webhook refund.failed', refundRowId: row.id } });
+    // Back to what was really refunded, so the admin can see the money was not returned and retry.
+    await failRefund(row.id, message);
+    return;
+  }
+
   const target = await findByPaymentRef(refund.payment_id);
   if (!target) {
     logger.warn(`[webhook] refund.failed ${refund.id}: no matching order/booking`);
     return;
   }
-  const message = refund.error_description || `Razorpay reported refund ${refund.id} as failed`;
   reportError(new Error(message), { area: 'refund', extra: { source: 'webhook refund.failed', kind: target.kind, id: target.id } });
-  // Back to "paid" so the admin can see the money was not returned and retry.
-  await updateRefundFields(target.kind, target.id, {
-    paymentStatus: 'paid',
-    refundId: null,
-    refundedAt: null,
-    refundAmount: null,
-    refundError: message,
-  });
+  const current =
+    target.kind === 'order'
+      ? await prisma.order.findUniqueOrThrow({ where: { id: target.id } })
+      : await prisma.booking.findUniqueOrThrow({ where: { id: target.id } });
+  // A refund recorded before the ledger existed: undo it the way it was recorded.
+  const data =
+    current.refundId === refund.id
+      ? { paymentStatus: 'paid' as const, refundId: null, refundedAt: null, refundAmount: null, refundedTotal: 0, refundError: message }
+      : { refundError: message };
+  if (target.kind === 'order') await prisma.order.update({ where: { id: target.id }, data });
+  else await prisma.booking.update({ where: { id: target.id }, data });
 }
 
 /** Applies one verified webhook event. Every handler is idempotent. */

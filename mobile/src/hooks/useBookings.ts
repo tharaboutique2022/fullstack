@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateBookingInput, RescheduleBookingInput } from '@ecomm/shared/api.types';
 import { bookingsApi } from '@/api/bookings';
+import { promptForPushAfterFirstPurchase } from '@/lib/pushNotifications';
 
 export const bookingKeys = {
   list: ['bookings'] as const,
@@ -22,6 +23,7 @@ export function useCreateBooking() {
     mutationFn: (input: CreateBookingInput) => bookingsApi.create(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: bookingKeys.list });
+      void promptForPushAfterFirstPurchase();
     },
   });
 }

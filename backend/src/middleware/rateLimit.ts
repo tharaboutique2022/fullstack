@@ -93,3 +93,10 @@ export const customerMediaLimiter = build({
   keyGenerator: (req) => `media-user:${req.user?.id ?? 'anonymous'}`,
   message: 'You have uploaded too many photos. Please try again in a while.',
 });
+
+/** Push token register/unregister: 30 per 15 min per user (the app registers once per login). */
+export const pushTokenLimiter = build({
+  limit: 30,
+  keyGenerator: (req) => `push-token:${req.user?.id ?? 'anonymous'}`,
+  message: 'Too many requests. Please try again later.',
+});

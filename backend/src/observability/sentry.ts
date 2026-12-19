@@ -29,7 +29,7 @@ export function isSentryEnabled(): boolean {
   return enabled;
 }
 
-export type ErrorArea = 'http' | 'webhook' | 'refund' | 'expiry' | 'reconciliation' | 'process' | 'email' | 'media';
+export type ErrorArea = 'http' | 'webhook' | 'refund' | 'expiry' | 'reconciliation' | 'process' | 'email' | 'media' | 'push' | 'notification';
 
 /**
  * Logs an error and reports it to Sentry with an `area` tag. Alert rules are written against these tags

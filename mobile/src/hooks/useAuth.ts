@@ -4,6 +4,7 @@ import { authApi } from '@/api/auth';
 import { cartApi } from '@/api/cart';
 import { authKeys, cartKeys } from '@/lib/queryKeys';
 import { getErrorMessage } from '@/lib/apiClient';
+import { unregisterPushToken } from '@/lib/pushNotifications';
 import { clearToken, getRefreshToken, setSession } from '@/lib/authStorage';
 import { clearGuestCart, getGuestCartLines, toMergeCartItems } from '@/lib/guestCart';
 
@@ -79,6 +80,8 @@ export function useChangePassword() {
 }
 
 export async function logout(queryClient: QueryClient): Promise<void> {
+  // Stop pushes to this phone while the login still works (best effort).
+  await unregisterPushToken();
   // Revoke server-side (best effort; never block signing out locally).
   try {
     const refreshToken = await getRefreshToken();

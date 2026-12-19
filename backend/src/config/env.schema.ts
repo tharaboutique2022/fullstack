@@ -51,6 +51,8 @@ const rawSchema = z.object({
   CLOUDINARY_API_KEY: optionalString,
   CLOUDINARY_API_SECRET: optionalString,
   CLOUDINARY_FOLDER: z.preprocess(emptyToUndefined, z.string().trim().regex(/^[A-Za-z0-9_\-/]+$/, 'letters, digits, - _ / only').default('thara')),
+  PUSH_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['expo', 'log']).optional()),
+  EXPO_ACCESS_TOKEN: optionalString,
   SENTRY_TRACES_SAMPLE_RATE: z.preprocess(emptyToUndefined, z.coerce.number().min(0).max(1).default(0)),
 });
 
@@ -196,6 +198,11 @@ export function loadEnv(source: Record<string, string | undefined>) {
         folder: v.CLOUDINARY_FOLDER,
       },
     },
+    push: {
+      // 'log' only prints a masked summary (development and tests; production defaults to expo); 'expo' sends through Expo's push service.
+      provider: (v.PUSH_PROVIDER ?? (v.NODE_ENV === 'production' ? 'expo' : 'log')) as 'expo' | 'log',
+      expoAccessToken: v.EXPO_ACCESS_TOKEN ?? '',
+    },
     logFormat: (v.LOG_FORMAT ?? (isProduction ? 'json' : 'pretty')) as 'json' | 'pretty',
     sentry: {
       dsn: v.SENTRY_DSN ?? '',
@@ -233,6 +240,7 @@ export function describeEnv(env: Env) {
     razorpayConfigured: Boolean(env.razorpay.keyId && env.razorpay.keySecret),
     smtpConfigured: Boolean(env.smtp.host),
     storageProvider: env.storage.provider,
+    pushProvider: env.push.provider,
     jwtExpiresIn: env.jwtExpiresIn,
     logFormat: env.logFormat,
     ownerEmailConfigured: Boolean(env.ownerEmail),

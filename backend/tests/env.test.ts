@@ -185,3 +185,18 @@ describe('image storage settings', () => {
     expect(summary).not.toContain('123456789012345');
   });
 });
+
+describe('push provider (task 3.2)', () => {
+  const dev = { NODE_ENV: 'development', DATABASE_URL: 'postgresql://u:p@localhost/db', JWT_SECRET: 'x' };
+  it('defaults to log in development and expo elsewhere, and can be set', () => {
+    expect(loadEnv(dev).push.provider).toBe('log');
+    expect(loadEnv(prod()).push.provider).toBe('expo');
+    expect(loadEnv({ ...dev, NODE_ENV: 'test' }).push.provider).toBe('log');
+    expect(loadEnv({ ...dev, PUSH_PROVIDER: 'expo' }).push.provider).toBe('expo');
+    expect(problemsOf({ ...dev, PUSH_PROVIDER: 'sms' })).toMatch(/PUSH_PROVIDER/);
+  });
+  it('never puts the Expo access token in the startup summary', () => {
+    const summary = JSON.stringify(describeEnv(loadEnv({ ...dev, EXPO_ACCESS_TOKEN: 'secret-expo-token' })));
+    expect(summary).not.toContain('secret-expo-token');
+  });
+});

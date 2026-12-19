@@ -1,4 +1,8 @@
 import { prisma } from '../../config/prisma';
+import { getPreferences } from '../../services/notificationPreferences';
+import type { RegisterDeviceInput, UpdatePreferencesInput } from './notification.validation';
+
+export { getPreferences };
 
 function serializeNotification(row: {
   id: string;
@@ -57,4 +61,32 @@ export async function getUnreadCount(userId: string) {
     where: { userId, readAt: null },
   });
   return { count };
+}
+
+/**
+ * Registers the device for the signed-in user. A token is unique: if the same phone was used by another account
+ * (logout/login), the token moves to the current user, so the previous user stops receiving pushes on it.
+ */
+export async function registerDevice(userId: string, input: RegisterDeviceInput) {
+  await prisma.pushToken.upsert({
+    where: { token: input.token },
+    create: { userId, token: input.token, platform: input.platform, deviceName: input.deviceName ?? null },
+    update: { userId, platform: input.platform, deviceName: input.deviceName ?? null, lastSeenAt: new Date() },
+  });
+  return { registered: true };
+}
+
+/** Removes the device for this user only; another user's token is never touched. */
+export async function unregisterDevice(userId: string, token: string) {
+  const { count } = await prisma.pushToken.deleteMany({ where: { userId, token } });
+  return { removed: count > 0 };
+}
+
+export async function updatePreferences(userId: string, input: UpdatePreferencesInput) {
+  await prisma.notificationPreference.upsert({
+    where: { userId },
+    create: { userId, ...input },
+    update: input,
+  });
+  return getPreferences(userId);
 }

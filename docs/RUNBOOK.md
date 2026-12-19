@@ -97,6 +97,14 @@ Rotate everything that was in the file (all of the above), then follow the histo
 7. Duplicate payment for one order: the system refunds the extra payment automatically and records it; **Payment issues** lists any that failed.
 8. Money check: after any incident, run reconciliation (**Run now**) and make sure the list is empty or explained.
 
+### Push notifications are not arriving (task 3.2)
+
+1. The in-app notification and email are independent of push; if those work, only push is broken. Orders and bookings are never affected by a push failure.
+2. Sentry `area:push` / `area:notification`. `Expo rejected a push: ...` lists Expo's reason (for example `InvalidCredentials`: the APNs key or FCM credentials are missing or wrong; fix them with `eas credentials` for that build profile, no API change needed).
+3. Customer side: push cannot work in Expo Go or on simulators, needs the notification permission and the matching preference (Account, Notification settings). Offers are off by default.
+4. `PUSH_PROVIDER=log` sends nothing (development default). Production must use `expo`.
+5. Dead devices clean themselves up: the 15-minute receipts job deletes tokens Expo reports as `DeviceNotRegistered`.
+
 ## 6. Uptime monitoring
 
 Owner action (any monitor works; UptimeRobot and Better Stack have free tiers):

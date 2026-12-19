@@ -35,6 +35,13 @@
     "plugins": [
       "@sentry/react-native",
       "expo-image",
+      [
+        "expo-notifications",
+        {
+          "color": "#AD1457",
+          "defaultChannel": "default"
+        }
+      ],
       "expo-secure-store",
       "expo-status-bar"
     ]

@@ -11,6 +11,17 @@ Task list: `docs/PHASE3.md`. One task per session, one commit per task.
   - New dependencies: `multer`, `sharp`, `cloudinary` (+ `@types/multer`).
   - Not done: package gallery upload in admin (no package editor exists yet; the `package` purpose and the cleanup reference list are ready). Review/return photo columns must be added to `MEDIA_REFERENCE_COLUMNS` in tasks 3.4 and 3.5.
 
+- 3.2 Push notifications and preferences
+  - Backend: `services/push.service.ts` (Expo push client behind `PushClient`, a log client for development, batches of 100, dead-token cleanup, 15-minute receipts job); `dispatchNotification()` in `services/notification.service.ts` (in-app, then push if the preference allows, then email; never throws; `notifyOrderUpdate`, `notifyBookingUpdate` and `notifyPaymentSuccess` now route through it, so all existing call sites, which run after commit, use it). Routes: `GET/PUT /api/notifications/preferences`, `POST /api/notifications/devices` and `/devices/unregister` (unread count and read-all already existed).
+  - Schema: `push_tokens`, `notification_preferences`, `push_tickets`; `NotificationType` gains `return`, `review`, `reminder`. Migrations `20261219110000_notification_types` (enum values only) and `20261219110100_push_notifications`.
+  - Mobile: `expo-notifications` and `expo-device` (plugin in `app.json`), token registered after login and removed on logout, permission asked once after the first order or booking, tap opens the order or booking, unread badge on the Account tab, Account > Notification settings screen.
+  - Tests: `tests/pushNotifications.test.ts` (tokens, several devices, replacing owner, preferences, receipts cleanup, push failure never breaking an order status change), env tests.
+  - New dependencies: `expo-notifications`, `expo-device` (mobile). No backend dependency: Expo's push API is called with `fetch`.
+  - Notes: the unread-count and mark-all-read endpoints and mobile hooks already existed. Push cannot be tested in Expo Go; the receipts job and ticket table are per-database, so several API instances are safe (deleting a settled ticket twice is harmless).
+
 ## Owner actions (collected)
 1. 3.1: create a Cloudinary account, set `STORAGE_PROVIDER=cloudinary` and `CLOUDINARY_*` on staging and production (see `docs/ENV.md`); development works without them (files go to `backend/uploads`, which is git-ignored).
 2. 3.1: run `npx prisma migrate deploy` on staging/production (dev: `npx prisma migrate dev`).
+3. 3.2: run `npx prisma migrate deploy` on staging/production. Set `PUSH_PROVIDER=expo` there (it is the default outside development).
+4. 3.2: add push credentials with `eas credentials`: an APNs key (Apple Developer account) for iOS and FCM credentials (Firebase project) for Android. Build with `eas build --profile development` (push cannot be tested in Expo Go).
+5. 3.2: owner test: place an order, change its status in admin, receive the push; switch Orders off in Account > Notification settings and confirm no push.

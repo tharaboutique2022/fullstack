@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateOrderInput } from '@ecomm/shared/api.types';
 import { ordersApi } from '@/api/orders';
+import { promptForPushAfterFirstPurchase } from '@/lib/pushNotifications';
 import { cartKeys, orderKeys } from '@/lib/queryKeys';
 
 export { orderKeys };
@@ -39,6 +40,7 @@ export function useCreateOrder() {
       queryClient.invalidateQueries({ queryKey: orderKeys.list });
       queryClient.removeQueries({ queryKey: ['orders', 'checkout-quote'] });
       queryClient.invalidateQueries({ queryKey: cartKeys.cart });
+      void promptForPushAfterFirstPurchase();
     },
   });
 }

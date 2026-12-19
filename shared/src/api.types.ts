@@ -4,7 +4,20 @@ export type OrderStatus = 'pending' | 'confirmed' | 'processing' | 'shipped' | '
 export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
 export type PaymentMethod = 'cod' | 'online';
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
-export type NotificationType = 'order' | 'booking' | 'payment' | 'general';
+export type NotificationType = 'order' | 'booking' | 'payment' | 'general' | 'return' | 'review' | 'reminder';
+
+/** Push preferences (in-app notifications are always saved). Defaults: orders and bookings on, offers off. */
+export interface NotificationPreferences {
+  orders: boolean;
+  bookings: boolean;
+  offers: boolean;
+}
+
+export interface RegisterDeviceInput {
+  token: string;
+  platform: 'ios' | 'android';
+  deviceName?: string | null;
+}
 export type ReviewTargetType = 'product' | 'service';
 
 export type ErrorCode =

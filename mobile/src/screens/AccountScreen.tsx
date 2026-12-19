@@ -20,6 +20,7 @@ const menuItems: {
   { label: 'Wishlist', route: 'Wishlist', requiresAuth: true },
   { label: 'Services Booked', route: 'ServicesBooked', requiresAuth: true },
   { label: 'Notifications', route: 'Notifications', requiresAuth: true },
+  { label: 'Notification settings', route: 'NotificationSettings', requiresAuth: true },
   { label: 'Addresses', route: 'Addresses', requiresAuth: true },
   { label: 'Change Password', route: 'ChangePassword', requiresAuth: true },
   { label: 'Privacy & Terms', route: 'Policy' },
@@ -50,6 +51,9 @@ export function AccountScreen() {
         break;
       case 'Notifications':
         navigation.navigate('Notifications');
+        break;
+      case 'NotificationSettings':
+        navigation.navigate('NotificationSettings');
         break;
       case 'Addresses':
         navigation.navigate('Addresses');

@@ -53,6 +53,7 @@ export type AccountStackParamList = {
   BookingDetail: { bookingId: string; paymentResult?: 'success' | 'failure' };
   Wishlist: undefined;
   Notifications: undefined;
+  NotificationSettings: undefined;
   Policy: undefined;
   ChangePassword: undefined;
 };

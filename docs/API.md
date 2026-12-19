@@ -293,6 +293,29 @@ Provider `PUT /api/admin/service-providers/:id` now applies `gallery` (array of 
 
 Uploaded images are marked attached when a saved record references them. A daily job deletes images never attached after 24 hours and images no record has referenced for 24 hours; it re-checks every table before deleting and never removes an image that is still referenced. Cloudinary URLs can be requested at thumbnail, card or detail size (`imageUrlFor` in `@ecomm/shared`); other URLs are returned unchanged.
 
+## Notifications and push (task 3.2)
+
+All routes require a valid JWT and only ever touch the caller's own data.
+
+| Method | Endpoint | Body | Result |
+|--------|----------|------|--------|
+| GET | `/api/notifications` | - | the latest 100 in-app notifications |
+| GET | `/api/notifications/unread-count` | - | `{ count }` |
+| POST | `/api/notifications/read-all` | - | marks all of the caller's notifications read |
+| POST | `/api/notifications/:id/read` | - | marks one read (404 if it is not the caller's) |
+| GET | `/api/notifications/preferences` | - | `{ orders, bookings, offers }` |
+| PUT | `/api/notifications/preferences` | any of `{ orders?, bookings?, offers? }` (booleans, at least one, no other keys) | the saved preferences |
+| POST | `/api/notifications/devices` | `{ token, platform: 'ios'\|'android', deviceName? }` | registers this device; `400` unless `token` is an Expo push token (`ExponentPushToken[...]`) |
+| POST | `/api/notifications/devices/unregister` | `{ token }` | removes the caller's own device token (never another user's) |
+
+Preferences control **push only**: the in-app notification is always saved. Defaults: orders and bookings on, offers off. Order, return and order-payment messages follow `orders`; booking, reminder and booking-payment messages follow `bookings`; general (offer) messages follow `offers`. Notification types: `order`, `booking`, `payment`, `general`, `return`, `review`, `reminder`.
+
+A device token belongs to one user: registering a token that another account used moves it to the current user. Registering and unregistering are limited to 30 requests per 15 minutes per user.
+
+**How a notification is sent.** Every order, booking and payment event calls `dispatchNotification()` (`services/notification.service.ts`) after the database change has committed: it saves the in-app notification, sends a push to the user's devices when the preference allows it, then sends the email where one exists. It never throws into the caller; failures go to Sentry (areas `notification`, `push`, `email`). The push carries `data: { entityType, entityId, type }`, is sent in batches of at most 100 through Expo's push service, and uses the Android channel `default`. Expo's answer is stored as a ticket; every 15 minutes a job reads the receipts and deletes device tokens reported as `DeviceNotRegistered` (tickets older than 24 hours are dropped).
+
+## Admin orders & bookings
+
 All routes require admin JWT.
 
 | Method | Endpoint | Body |

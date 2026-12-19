@@ -24,4 +24,5 @@ export const reviewKeys = {
 export const notificationKeys = {
   list: ['notifications'] as const,
   unreadCount: ['notifications', 'unread-count'] as const,
+  preferences: ['notifications', 'preferences'] as const,
 };

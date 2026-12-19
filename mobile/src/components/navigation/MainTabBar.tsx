@@ -2,6 +2,8 @@ import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuthSession } from '@/hooks/useAuthSession';
+import { useUnreadNotificationCount } from '@/hooks/useNotifications';
 import { colors } from '@/theme/styles';
 
 type TabIconName = keyof typeof Ionicons.glyphMap;
@@ -16,6 +18,8 @@ const tabConfig: Record<string, { label: string; icon: TabIconName; activeIcon: 
 
 export function MainTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const { isAuthenticated } = useAuthSession();
+  const unread = useUnreadNotificationCount(isAuthenticated).data?.count ?? 0;
 
   return (
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 8) }]}>
@@ -31,7 +35,14 @@ export function MainTabBar({ state, navigation }: BottomTabBarProps) {
               onPress={() => navigation.navigate(route.name)}
               style={styles.tab}
             >
-              <Ionicons name={focused ? config.activeIcon : config.icon} size={22} color={iconColor} />
+              <View>
+                <Ionicons name={focused ? config.activeIcon : config.icon} size={22} color={iconColor} />
+                {route.name === 'Account' && unread > 0 ? (
+                  <View style={styles.badge} accessibilityLabel={`${unread} unread notifications`}>
+                    <Text style={styles.badgeText}>{unread > 9 ? '9+' : String(unread)}</Text>
+                  </View>
+                ) : null}
+              </View>
               <Text style={[styles.label, focused && styles.labelActive]}>{config.label}</Text>
             </Pressable>
           );
@@ -51,6 +62,19 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
   tab: { minWidth: 64, alignItems: 'center', gap: 4 },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -10,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+  },
+  badgeText: { fontSize: 10, fontWeight: '700', color: '#fff' },
   label: { fontSize: 11, fontWeight: '500', color: colors.muted },
   labelActive: { color: colors.primary },
 });

@@ -34,6 +34,8 @@
 | `CLOUDINARY_API_KEY` | When `STORAGE_PROVIDER=cloudinary` | `123456789012345` | Keep in the host's secret settings only |
 | `CLOUDINARY_API_SECRET` | When `STORAGE_PROVIDER=cloudinary` | (secret) | Never logged or returned by the API |
 | `CLOUDINARY_FOLDER` | No | `thara` | Root folder for uploads (default `thara`; use e.g. `thara-staging` per environment) |
+| `PUSH_PROVIDER` | No | `expo` | `expo` or `log`. Default: `log` in development (prints a masked line, sends nothing), `expo` otherwise. Expo push needs no key; delivery needs the APNs/FCM credentials added with `eas credentials` |
+| `EXPO_ACCESS_TOKEN` | No | (secret) | Only if Enhanced Push Security is on in your Expo account. Never logged |
 | `DATABASE_URL_TEST` | Tests only | `postgresql://postgres:postgres@localhost:5432/ecomm_beauty_test` | **Separate** database used by `npm test`. The name must contain `test` and differ from `DATABASE_URL`; the tests refuse to run otherwise. Migrations are applied to it automatically |
 
 Copy from `backend/.env.example` and update values before production deployment.

@@ -13,6 +13,7 @@ import { TodayBookingsPage } from '@/pages/TodayBookingsPage';
 import { CustomersPage } from '@/pages/CustomersPage';
 import { CouponsPage } from '@/pages/CouponsPage';
 import { PaymentIssuesPage } from '@/pages/PaymentIssuesPage';
+import { ContentSettingsPage } from '@/pages/ContentSettingsPage';
 import { SentryTestPage } from '@/pages/SentryTestPage';
 import { appEnv } from '@/lib/sentry';
 
@@ -34,6 +35,7 @@ export function AppRouter() {
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="/coupons" element={<CouponsPage />} />
           <Route path="/payment-issues" element={<PaymentIssuesPage />} />
+          <Route path="/content-settings" element={<ContentSettingsPage />} />
           {appEnv !== 'production' && <Route path="/sentry-test" element={<SentryTestPage />} />}
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

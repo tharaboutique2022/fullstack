@@ -55,7 +55,7 @@ export type AccountStackParamList = {
   Wishlist: undefined;
   Notifications: undefined;
   NotificationSettings: undefined;
-  Policy: undefined;
+  Policy: { slug?: string } | undefined;
   ChangePassword: undefined;
 };
 

@@ -9,7 +9,8 @@ import { calculateCouponDiscount, redeemCoupon, releaseCouponRedemption, validat
 import { decrementStock, restoreStockForOrder } from '../stock/stock.service';
 import { refundPayment } from '../payments/razorpay.service';
 import { notifyOrderUpdate } from '../../services/notification.service';
-import { calculateOrderTotal } from './order.constants';
+import { calculateFees, calculateOrderTotal } from './order.constants';
+import { getFeeConfig } from '../settings/settings.service';
 import { orderEventData, recordOrderEvent, type EventActor } from './orderEvents';
 import type { AddOrderNoteInput, CreateOrderInput, CancelOrderInput, ListAdminOrdersQuery, UpdateOrderStatusInput } from './order.validation';
 import { orderInclude, orderAdminInclude, serializeCheckoutQuote, serializeOrder } from './order.serializer';
@@ -127,7 +128,7 @@ export async function getCheckoutQuote(userId: string, couponCode?: string) {
   }
 
   return {
-    ...serializeCheckoutQuote(subtotal, discount),
+    ...serializeCheckoutQuote(subtotal, discount, calculateFees(subtotal, discount, await getFeeConfig())),
     couponCode: appliedCoupon,
   };
 }
@@ -217,6 +218,8 @@ export async function createOrderFromCart(
         couponCode = coupon.code;
       }
 
+      const fees = calculateFees(subtotal, discount, await getFeeConfig());
+
       const created = await tx.order.create({
         data: {
           userId,
@@ -225,7 +228,9 @@ export async function createOrderFromCart(
           paymentMethod: 'online',
           couponCode,
           discountAmount: discount,
-          totalAmount: calculateOrderTotal(subtotal, discount),
+          platformFee: fees.platformFee,
+          shippingFee: fees.shippingFee,
+          totalAmount: calculateOrderTotal(subtotal, discount, fees),
           shippingAddress,
           contactPhone: input.contactPhone,
           notes: input.notes ?? null,

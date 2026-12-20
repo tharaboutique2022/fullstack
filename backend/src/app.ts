@@ -26,6 +26,8 @@ import { localUploadDir } from './services/storage/local.storage';
 import { razorpayWebhook } from './modules/payments/webhook.controller';
 import { globalLimiter } from './middleware/rateLimit';
 import * as linksController from './modules/links/links.controller';
+import { settingsRouter, contentRouter, settingsAdminRouter, contentAdminRouter } from './modules/settings/settings.routes';
+import { legalPage } from './modules/settings/settings.controller';
 import { env } from './config/env';
 import { sendError, sendSuccess } from './utils/apiResponse';
 import { prisma } from './config/prisma';
@@ -75,6 +77,7 @@ app.get('/.well-known/apple-app-site-association', linksController.appleAppSiteA
 app.get('/.well-known/assetlinks.json', linksController.assetLinks);
 app.get('/p/:id', linksController.sharePage('product'));
 app.get('/s/:id', linksController.sharePage('provider'));
+app.get('/legal/:slug', legalPage);
 
 // Health checks (load balancer, uptime monitors) must never be rate limited.
 app.use(globalLimiter);
@@ -85,6 +88,8 @@ if (!env.isProduction && env.storage.provider === 'local') {
 }
 
 app.use('/api/auth', authRoutes);
+app.use('/api/settings', settingsRouter);
+app.use('/api/content', contentRouter);
 app.use('/api/media', customerMediaRouter);
 app.use('/api/cart', cartRoutes);
 app.use('/api/bookings', bookingRoutes);
@@ -108,6 +113,8 @@ app.use('/api/admin/returns', authenticate, authorize('admin'), returnAdminRoute
 app.use('/api/admin/reviews', authenticate, authorize('admin'), reviewAdminRouter);
 app.use('/api/admin/reconciliation', authenticate, authorize('admin'), reconciliationRoutes);
 app.use('/api/admin/bookings', authenticate, authorize('admin'), bookingAdminRouter);
+app.use('/api/admin/settings', authenticate, authorize('admin'), settingsAdminRouter);
+app.use('/api/admin/content', authenticate, authorize('admin'), contentAdminRouter);
 app.use('/api/admin/media', authenticate, authorize('admin'), adminMediaRouter);
 
 app.use(notFoundHandler);

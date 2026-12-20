@@ -5,8 +5,6 @@ import {
 } from '@ecomm/shared';
 import type { Booking, BookingStatus, Order, OrderEvent, OrderStatus, PaymentMethod, PaymentStatus } from '@ecomm/shared/api.types';
 
-export const ORDER_PLATFORM_FEE = 7;
-export const ORDER_STANDARD_SHIPPING = 44;
 
 export function formatInrAmount(value: string | number): string {
   const amount = typeof value === 'string' ? Number(value) : value;

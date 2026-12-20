@@ -518,7 +518,10 @@ model Order {
   refundedTotal Decimal @default(0) @map("refunded_total") @db.Decimal(10, 2)
   couponCode    String? @map("coupon_code")
   discountAmount Decimal @default(0) @map("discount_amount") @db.Decimal(10, 2)
-  trackingId    String? @map("tracking_id")
+  /// Fees charged on this order, copied from the admin settings at order time (totalAmount includes them).
+  platformFee   Decimal @default(0) @map("platform_fee") @db.Decimal(10, 2)
+  shippingFee   Decimal @default(0) @map("shipping_fee") @db.Decimal(10, 2)
+  trackingId   String? @map("tracking_id")
   courierName   String? @map("courier_name")
   trackingUrl   String? @map("tracking_url")
   shippedAt     DateTime? @map("shipped_at")
@@ -995,4 +998,23 @@ model PushTicket {
 
   @@index([createdAt])
   @@map("push_tickets")
+}
+
+/// Admin-editable key/value settings (support contact, fees, app versions, invoice details). See settings.registry.ts.
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+}
+
+/// Public policy pages (privacy, terms, refund, shipping, about). Markdown body. Missing row = built-in draft text.
+model ContentPage {
+  slug      String   @id
+  title     String
+  body      String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("content_pages")
 }

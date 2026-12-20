@@ -1,9 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import {
-  ORDER_PLATFORM_FEE,
-  ORDER_STANDARD_SHIPPING,
-  calculateOrderTotal,
-} from './order.constants';
+import { calculateOrderTotal, type OrderFees } from './order.constants';
 
 const eventOrder = [{ createdAt: 'asc' }, { seq: 'asc' }] satisfies Prisma.OrderEventOrderByWithRelationInput[];
 
@@ -117,8 +113,8 @@ export function serializeOrder(
     events: order.events.map((event) => serializeOrderEvent(event, { includeActorId: !!options.includeUser })),
     totalAmount: order.totalAmount.toString(),
     subtotal: subtotal.toFixed(2),
-    platformFee: ORDER_PLATFORM_FEE.toFixed(2),
-    shippingCharge: ORDER_STANDARD_SHIPPING.toFixed(2),
+    platformFee: Number(order.platformFee).toFixed(2),
+    shippingCharge: Number(order.shippingFee).toFixed(2),
     discount: discount.toFixed(2),
     shippingAddress: order.shippingAddress,
     contactPhone: order.contactPhone,
@@ -133,12 +129,12 @@ export function serializeOrder(
   };
 }
 
-export function serializeCheckoutQuote(subtotal: number, discount = 0) {
-  const total = calculateOrderTotal(subtotal, discount);
+export function serializeCheckoutQuote(subtotal: number, discount: number, fees: OrderFees) {
+  const total = calculateOrderTotal(subtotal, discount, fees);
   return {
     subtotal: subtotal.toFixed(2),
-    platformFee: ORDER_PLATFORM_FEE.toFixed(2),
-    shippingCharge: ORDER_STANDARD_SHIPPING.toFixed(2),
+    platformFee: fees.platformFee.toFixed(2),
+    shippingCharge: fees.shippingFee.toFixed(2),
     discount: discount.toFixed(2),
     totalAmount: total.toFixed(2),
   };

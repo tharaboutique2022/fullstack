@@ -24,7 +24,7 @@ import type { CouponValidationResult, PaymentInitResponse } from '@ecomm/shared/
 import { useDefaultAddress } from '@/hooks/useAddresses';
 import { getErrorMessage } from '@/lib/apiClient';
 import { getPhoneValidationError, normalizeIndianMobile } from '@/lib/phone';
-import { formatInrAmount, ORDER_STANDARD_SHIPPING } from '@/lib/orders';
+import { formatInrAmount } from '@/lib/orders';
 import { resolveImageUrl } from '@/lib/catalog';
 import type { CartStackParamList, RootTabParamList } from '@/navigation/types';
 import { colors, type } from '@/theme/styles';
@@ -283,7 +283,7 @@ export function CheckoutScreen() {
                     <Text style={type.title}>Standard</Text>
                     <Text style={styles.shippingEta}>5-7 days</Text>
                   </View>
-                  <Text style={type.title}>{formatInrAmount(ORDER_STANDARD_SHIPPING)}</Text>
+                  <Text style={type.title}>{quote ? (Number(quote.shippingCharge) === 0 ? 'Free' : formatInrAmount(quote.shippingCharge)) : ''}</Text>
                 </View>
               </View>
             </ScrollView>

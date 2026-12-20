@@ -887,3 +887,37 @@ export interface AdminReviewList {
   pageSize: number;
   items: AdminReview[];
 }
+
+// ---- Settings, content pages and app config (Phase 4) ----
+
+export interface FaqItem {
+  q: string;
+  a: string;
+}
+
+export interface PublicSettings {
+  supportEmail: string;
+  supportPhone: string;
+  supportWhatsapp: string;
+  supportHours: string;
+  flatShippingFee: string;
+  platformFee: string;
+  /** Empty string = no free-shipping threshold. */
+  freeShippingAbove: string;
+  faq: FaqItem[];
+  pages: Array<{ slug: string; title: string }>;
+}
+
+export interface ContentPageView {
+  slug: string;
+  title: string;
+  body: string;
+  updatedAt: string | null;
+  /** True while the owner has not saved their own text yet (still the built-in draft). */
+  isDraftDefault: boolean;
+}
+
+export interface AdminSettingsResponse {
+  settings: Record<string, string>;
+  defaults: Record<string, string>;
+}

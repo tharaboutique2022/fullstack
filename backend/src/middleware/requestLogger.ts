@@ -39,7 +39,7 @@ function captureResponsePayload(res: Response): void {
 }
 
 function getErrorDetails(payload: ApiPayload | undefined) {
-  if (!payload || payload.success) {
+  if (!payload || payload.success !== false || !payload.error) {
     return undefined;
   }
 

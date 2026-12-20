@@ -4,43 +4,31 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen, ScreenContent } from '@/components/layout/Screen';
 import { env } from '@/config/env';
+import { usePublicSettings } from '@/hooks/useContent';
 import type { AccountStackParamList } from '@/navigation/types';
 import { colors, type } from '@/theme/styles';
 
 type Nav = NativeStackNavigationProp<AccountStackParamList, 'HelpSupport'>;
 
-const FAQ = [
-  {
-    q: 'How do I track my order?',
-    a: 'Open Account → My Orders and tap your order to see the latest status.',
-  },
-  {
-    q: 'Can I cancel a booking?',
-    a: 'Yes, from Services Booked → booking details, if the appointment is not today.',
-  },
-  {
-    q: 'Which payment methods are supported?',
-    a: 'Online payment via Razorpay (UPI, cards, net banking). Cash on Delivery is shown but not enabled yet.',
-  },
-  {
-    q: 'How does the courier contact me?',
-    a: 'The delivery partner calls the phone number you enter at checkout.',
-  },
-];
-
 export function HelpSupportScreen() {
   const navigation = useNavigation<Nav>();
+  const { data } = usePublicSettings();
+  // The owner edits these in admin; the env values are only the fallback while offline.
+  const phone = data?.supportPhone ?? env.supportPhone;
+  const email = data?.supportEmail ?? env.supportEmail;
+  const whatsapp = data?.supportWhatsapp ?? env.supportWhatsApp;
+  const faq = data?.faq ?? [];
 
   function openPhone() {
-    void Linking.openURL(`tel:${env.supportPhone}`);
+    void Linking.openURL(`tel:${phone}`);
   }
 
   function openEmail() {
-    void Linking.openURL(`mailto:${env.supportEmail}`);
+    void Linking.openURL(`mailto:${email}`);
   }
 
   function openWhatsApp() {
-    void Linking.openURL(`https://wa.me/${env.supportWhatsApp}`);
+    void Linking.openURL(`https://wa.me/${whatsapp.replace(/\D/g, '')}`);
   }
 
   return (
@@ -56,6 +44,7 @@ export function HelpSupportScreen() {
 
         <ScrollView contentContainerStyle={styles.scroll}>
           <Text style={type.caption}>We're here to help with orders, bookings, and delivery.</Text>
+          {!!data?.supportHours && <Text style={type.caption}>{data.supportHours}</Text>}
 
           <View style={styles.actions}>
             <ContactButton icon="call-outline" label="Call us" onPress={openPhone} />
@@ -64,7 +53,7 @@ export function HelpSupportScreen() {
           </View>
 
           <Text style={type.h3}>FAQ</Text>
-          {FAQ.map((item) => (
+          {faq.map((item) => (
             <View key={item.q} style={styles.faqCard}>
               <Text style={type.title}>{item.q}</Text>
               <Text style={type.body}>{item.a}</Text>

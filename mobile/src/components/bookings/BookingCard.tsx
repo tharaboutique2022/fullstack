@@ -11,7 +11,7 @@ import {
 } from '@/lib/bookings';
 import { resolveImageUrl } from '@/lib/catalog';
 import { getErrorMessage } from '@/lib/apiClient';
-import { useCreateServiceReview } from '@/hooks/useReviews';
+import { useCreateServiceReview, useDeleteReview, useMyReviews, useUpdateReview } from '@/hooks/useReviews';
 import { colors, type } from '@/theme/styles';
 
 interface BookingCardProps {
@@ -27,10 +27,39 @@ export function BookingCard({ booking, onPress }: BookingCardProps) {
   const [showReview, setShowReview] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const canReview = booking.status === 'completed';
+  const updateReview = useUpdateReview();
+  const deleteReview = useDeleteReview();
+  const myReviews = useMyReviews(canReview);
+  const existing = myReviews.data?.find((r) => r.bookingId === booking.id) ?? null;
+  const busy = createReview.isPending || updateReview.isPending || deleteReview.isPending;
+
+  function handleDelete() {
+    if (!existing) return;
+    Alert.alert('Delete review', 'Delete your review?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteReview.mutateAsync(existing.id);
+            setShowReview(false);
+          } catch (error) {
+            setReviewError(getErrorMessage(error));
+          }
+        },
+      },
+    ]);
+  }
 
   async function handleSubmitReview(rating: number, comment: string) {
     try {
       setReviewError(null);
+      if (existing) {
+        await updateReview.mutateAsync({ id: existing.id, rating, comment });
+        setShowReview(false);
+        return;
+      }
       await createReview.mutateAsync({
         providerId: booking.providerId,
         bookingId: booking.id,
@@ -70,7 +99,7 @@ export function BookingCard({ booking, onPress }: BookingCardProps) {
             }}
             style={styles.reviewBtn}
           >
-            <Text style={styles.reviewText}>Rate your review</Text>
+            <Text style={styles.reviewText}>{existing ? 'Edit your review' : 'Rate your visit'}</Text>
             <Ionicons name="star-outline" size={16} color={colors.primary} />
           </Pressable>
         ) : null}
@@ -84,8 +113,10 @@ export function BookingCard({ booking, onPress }: BookingCardProps) {
           setReviewError(null);
         }}
         onSubmit={handleSubmitReview}
-        busy={createReview.isPending}
+        busy={busy}
         error={reviewError}
+        initial={existing}
+        onDelete={existing ? handleDelete : undefined}
       />
     </>
   );

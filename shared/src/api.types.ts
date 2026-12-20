@@ -19,6 +19,7 @@ export interface RegisterDeviceInput {
   deviceName?: string | null;
 }
 export type ReviewTargetType = 'product' | 'service';
+export type ReviewStatus = 'visible' | 'hidden';
 
 export type ErrorCode =
   | 'VALIDATION_ERROR'
@@ -144,6 +145,8 @@ export interface Product {
   lowStockThreshold: number;
   isActive: boolean;
   hasVariants: boolean;
+  ratingAverage?: number | null;
+  reviewCount?: number;
   createdAt: string;
   updatedAt: string;
   category?: ProductCategory;
@@ -465,6 +468,8 @@ export interface CartProductSummary {
   slug: string;
   imageUrl: string | null;
   hasVariants: boolean;
+  ratingAverage?: number | null;
+  reviewCount?: number;
 }
 
 export interface CartVariantSummary {
@@ -707,6 +712,11 @@ export interface Review {
   rating: number;
   comment: string | null;
   authorName: string;
+  status: ReviewStatus;
+  photos: string[];
+  updatedAt: string;
+  /** Only on "my reviews": last moment the customer may edit or delete it. */
+  editableUntil?: string;
   createdAt: string;
 }
 
@@ -715,6 +725,7 @@ export interface CreateProductReviewInput {
   orderId: string;
   rating: number;
   comment?: string;
+  photoUrls?: string[];
 }
 
 export interface CreateServiceReviewInput {
@@ -722,6 +733,7 @@ export interface CreateServiceReviewInput {
   bookingId: string;
   rating: number;
   comment?: string;
+  photoUrls?: string[];
 }
 
 export interface WishlistItem {
@@ -800,4 +812,22 @@ export interface CreateBookingResponse {
 
 export interface MergeCartInput {
   items: Array<{ productId: string; variantId?: string | null; quantity: number }>;
+}
+
+export interface UpdateReviewInput {
+  rating?: number;
+  comment?: string;
+  photoUrls?: string[];
+}
+
+export interface AdminReview extends Review {
+  targetName: string;
+  reportCount: number;
+}
+
+export interface AdminReviewList {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: AdminReview[];
 }

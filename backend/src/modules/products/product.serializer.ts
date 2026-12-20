@@ -89,6 +89,8 @@ export function serializeProduct(product: ProductWithVariants) {
     lowStockThreshold: product.lowStockThreshold,
     isActive: product.isActive,
     hasVariants: product.hasVariants,
+    ratingAverage: product.ratingAverage === null ? null : Number(product.ratingAverage),
+    reviewCount: product.reviewCount,
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),
     category: product.category

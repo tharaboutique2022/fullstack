@@ -14,7 +14,7 @@ import {
 } from '@/lib/orders';
 import { resolveImageUrl } from '@/lib/catalog';
 import { getErrorMessage } from '@/lib/apiClient';
-import { useCreateProductReview } from '@/hooks/useReviews';
+import { useCreateProductReview, useDeleteReview, useMyReviews, useUpdateReview } from '@/hooks/useReviews';
 import { colors, type } from '@/theme/styles';
 
 interface OrderCardProps {
@@ -29,12 +29,41 @@ export function OrderCard({ order, onPress }: OrderCardProps) {
   const [showReview, setShowReview] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const canReview = order.status === 'delivered' && !!item;
+  const updateReview = useUpdateReview();
+  const deleteReview = useDeleteReview();
+  const myReviews = useMyReviews(canReview);
+  const existing = myReviews.data?.find((r) => r.orderId === order.id && r.productId === item?.productId) ?? null;
+  const busy = createReview.isPending || updateReview.isPending || deleteReview.isPending;
+
+  function handleDelete() {
+    if (!existing) return;
+    Alert.alert('Delete review', 'Delete your review?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteReview.mutateAsync(existing.id);
+            setShowReview(false);
+          } catch (error) {
+            setReviewError(getErrorMessage(error));
+          }
+        },
+      },
+    ]);
+  }
 
   async function handleSubmitReview(rating: number, comment: string) {
     if (!item) return;
 
     try {
       setReviewError(null);
+      if (existing) {
+        await updateReview.mutateAsync({ id: existing.id, rating, comment });
+        setShowReview(false);
+        return;
+      }
       await createReview.mutateAsync({
         productId: item.productId,
         orderId: order.id,
@@ -73,7 +102,7 @@ export function OrderCard({ order, onPress }: OrderCardProps) {
             }}
             style={styles.reviewBtn}
           >
-            <Text style={styles.reviewText}>Rate your review</Text>
+            <Text style={styles.reviewText}>{existing ? 'Edit your review' : 'Rate your order'}</Text>
             <Ionicons name="star-outline" size={16} color={colors.primary} />
           </Pressable>
         ) : null}
@@ -87,8 +116,10 @@ export function OrderCard({ order, onPress }: OrderCardProps) {
           setReviewError(null);
         }}
         onSubmit={handleSubmitReview}
-        busy={createReview.isPending}
+        busy={busy}
         error={reviewError}
+        initial={existing}
+        onDelete={existing ? handleDelete : undefined}
       />
     </>
   );

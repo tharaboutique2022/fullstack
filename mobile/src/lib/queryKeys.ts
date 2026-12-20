@@ -19,6 +19,7 @@ export const wishlistKeys = {
 
 export const reviewKeys = {
   product: (productId: string) => ['reviews', 'product', productId] as const,
+  mine: ['reviews', 'mine'] as const,
 };
 
 export const notificationKeys = {

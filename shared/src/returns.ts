@@ -1,6 +1,7 @@
 /** Customers may request a return this many days after the order was delivered. */
 export const RETURN_WINDOW_DAYS = 7;
 export const RETURN_MAX_PHOTOS = 3;
+export const REVIEW_MAX_PHOTOS = 3;
 
 export type ReturnStatus = 'requested' | 'approved' | 'rejected' | 'received' | 'refunded' | 'closed';
 export type ReturnReasonType = 'customer_remorse' | 'defective' | 'wrong_item';

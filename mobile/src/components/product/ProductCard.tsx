@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import type { Product } from '@ecomm/shared/api.types';
 import { getProductBrand, getProductListPrice, sizedImageUrl } from '@/lib/catalog';
-import { PriceBlock } from '@/components/product/PriceBlock';
+import { PriceBlock, RatingBadge } from '@/components/product/PriceBlock';
 import { colors, type } from '@/theme/styles';
 
 interface ProductCardProps {
@@ -35,6 +35,9 @@ export const ProductCard = memo(function ProductCard({ product, onPress }: Produ
       <Text style={styles.name} numberOfLines={2}>
         {product.name}
       </Text>
+      {product.ratingAverage && product.reviewCount ? (
+        <RatingBadge rating={Number(product.ratingAverage.toFixed(1))} reviewCount={product.reviewCount} compact />
+      ) : null}
       <PriceBlock
         price={price}
         size="sm"

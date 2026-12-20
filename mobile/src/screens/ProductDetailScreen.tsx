@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { Screen, ScreenContent, screenStyles } from '@/components/layout/Screen';
 import { OptionValuePicker } from '@/components/product/OptionValuePicker';
-import { PriceBlock } from '@/components/product/PriceBlock';
+import { PriceBlock, RatingBadge } from '@/components/product/PriceBlock';
 import { ProductReviewsSection } from '@/components/product/ProductReviewsSection';
 import { ImageCarousel, StickyBuyBar } from '@/components/product/ProductMedia';
 import { QueryState } from '@/components/QueryState';
@@ -209,6 +209,9 @@ export function ProductDetailScreen() {
                   </Pressable>
                 </View>
 
+                {product.ratingAverage && product.reviewCount ? (
+                  <RatingBadge rating={Number(product.ratingAverage.toFixed(1))} reviewCount={product.reviewCount} />
+                ) : null}
                 <PriceBlock price={price} size="lg" showTaxNote />
                 {cartMessage ? <Text style={styles.added}>{cartMessage}</Text> : null}
                 {!isAvailable && product.hasVariants ? (
@@ -236,7 +239,7 @@ export function ProductDetailScreen() {
                   </View>
                 ))}
 
-                <ProductReviewsSection productId={product.id} />
+                <ProductReviewsSection productId={product.id} ratingAverage={product.ratingAverage} reviewCount={product.reviewCount} />
               </ScrollView>
 
               <StickyBuyBar

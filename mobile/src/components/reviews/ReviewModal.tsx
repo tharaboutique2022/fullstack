@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, type } from '@/theme/styles';
@@ -8,6 +8,8 @@ interface ReviewModalProps {
   title: string;
   onClose: () => void;
   onSubmit: (rating: number, comment: string) => void;
+  initial?: { rating: number; comment: string | null } | null;
+  onDelete?: () => void;
   busy?: boolean;
   error?: string | null;
 }
@@ -17,11 +19,20 @@ export function ReviewModal({
   title,
   onClose,
   onSubmit,
+  initial,
+  onDelete,
   busy = false,
   error,
 }: ReviewModalProps) {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
+
+  useEffect(() => {
+    if (visible) {
+      setRating(initial?.rating ?? 0);
+      setComment(initial?.comment ?? '');
+    }
+  }, [visible, initial?.rating, initial?.comment]);
 
   function handleClose() {
     setRating(0);
@@ -66,6 +77,12 @@ export function ReviewModal({
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
+          {onDelete ? (
+            <Pressable onPress={onDelete} disabled={busy}>
+              <Text style={styles.error}>Delete my review</Text>
+            </Pressable>
+          ) : null}
+
           <View style={styles.actions}>
             <Pressable onPress={handleClose} style={[styles.btn, styles.secondaryBtn]}>
               <Text style={styles.secondaryText}>Cancel</Text>
@@ -75,7 +92,7 @@ export function ReviewModal({
               disabled={rating < 1 || busy}
               style={[styles.btn, styles.primaryBtn, (rating < 1 || busy) && styles.disabled]}
             >
-              <Text style={styles.primaryText}>{busy ? 'Submitting…' : 'Submit review'}</Text>
+              <Text style={styles.primaryText}>{busy ? 'Saving…' : initial ? 'Save changes' : 'Submit review'}</Text>
             </Pressable>
           </View>
         </Pressable>

@@ -1,7 +1,7 @@
 {
   "cli": {
     "version": ">= 13.2.0",
-    "appVersionSource": "local"
+    "appVersionSource": "remote"
   },
   "build": {
     "development": {
@@ -23,7 +23,8 @@
         "EXPO_PUBLIC_API_BASE_URL": "https://REPLACE-WITH-STAGING-API-URL",
         "EXPO_PUBLIC_DEBUG_API": "false",
         "EXPO_PUBLIC_APP_ENV": "staging"
-      }
+      },
+      "autoIncrement": true
     },
     "production": {
       "channel": "production",
@@ -32,10 +33,21 @@
         "EXPO_PUBLIC_API_BASE_URL": "https://fullstack-kzxl.onrender.com",
         "EXPO_PUBLIC_DEBUG_API": "false",
         "EXPO_PUBLIC_APP_ENV": "production"
+      },
+      "android": {
+        "buildType": "app-bundle"
       }
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "ascAppId": "REPLACE-WITH-APP-STORE-CONNECT-APP-ID"
+      },
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+    }
   }
 }

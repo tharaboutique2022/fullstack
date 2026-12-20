@@ -1,5 +1,12 @@
 import { AppError } from '../../errors/AppError';
-import { dateOnlyToUtcDate, isDateOnlyString } from '@ecomm/shared';
+import {
+  BOOKING_AFTER_START_STATUSES,
+  BOOKING_MAX_RESCHEDULES,
+  canTransitionBookingStatus,
+  dateOnlyToUtcDate,
+  isDateOnlyString,
+  toDateOnlyString,
+} from '@ecomm/shared';
 import { prisma } from '../../config/prisma';
 import type {
   CancelBookingInput,
@@ -14,6 +21,7 @@ import { notifyBookingUpdate } from '../../services/notification.service';
 import { refundPayment } from '../payments/razorpay.service';
 import { BOOKING_FULL_REFUND_HOURS, appointmentStartsAt, hoursUntilAppointment } from './booking.time';
 import { reserveSlotInTx } from './availability.service';
+import { alertProvider } from './bookingAlerts.service';
 
 type BookingRefundTarget = {
   id: string;
@@ -130,6 +138,18 @@ export async function createBooking(userId: string, input: CreateBookingInput) {
     return created;
   });
 
+  const customer = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  if (customer) {
+    void notifyBookingUpdate(
+      userId,
+      customer.email,
+      booking.bookingNumber,
+      `Booking ${booking.bookingNumber} received`,
+      `Your booking ${booking.bookingNumber} for ${input.bookingDate} at ${input.bookingTime} was received.`,
+      booking.id
+    );
+  }
+
   return serializeBooking(booking);
 }
 
@@ -159,6 +179,18 @@ export async function listAdminBookings(query: ListAdminBookingsQuery) {
   };
 }
 
+/** Admin "Today's bookings": every active booking dated today in India time, in time order. */
+export async function listTodayBookings() {
+  const ist = new Date(Date.now() + (5 * 60 + 30) * 60_000);
+  const today = toDateOnlyString({ year: ist.getUTCFullYear(), month: ist.getUTCMonth() + 1, day: ist.getUTCDate() });
+  const rows = await prisma.booking.findMany({
+    where: { bookingDate: dateOnlyToUtcDate(today), status: { not: 'cancelled' } },
+    include: bookingAdminInclude,
+    orderBy: [{ startsAt: 'asc' }, { bookingTime: 'asc' }],
+  });
+  return { date: today, items: rows.map((row) => serializeBooking(row, { includeUser: true })) };
+}
+
 export async function getAdminBookingById(bookingId: string) {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
@@ -181,12 +213,40 @@ export async function updateBookingStatus(bookingId: string, input: UpdateBookin
     throw AppError.notFound('Booking not found');
   }
 
+  if (!canTransitionBookingStatus(existing.status, input.status)) {
+    throw AppError.badRequest(
+      input.status === 'cancelled'
+        ? `Booking is already ${existing.status} and cannot be cancelled`
+        : `A ${existing.status} booking cannot be changed to ${input.status}`
+    );
+  }
+
+  if (BOOKING_AFTER_START_STATUSES.includes(input.status)) {
+    const startsAt = existing.startsAt ?? appointmentStartsAt(existing.bookingDate, existing.bookingTime);
+    if (startsAt.getTime() > Date.now()) {
+      throw AppError.badRequest(`A booking can only be marked ${input.status.replace('_', ' ')} after its start time`);
+    }
+  }
+
   if (input.status !== 'cancelled') {
-    const booking = await prisma.booking.update({
-      where: { id: bookingId },
+    const { count: moved } = await prisma.booking.updateMany({
+      where: { id: bookingId, status: existing.status },
       data: { status: input.status },
-      include: bookingAdminInclude,
     });
+    if (moved !== 1) {
+      throw AppError.conflict('This booking was just changed. Please refresh and try again.');
+    }
+    const booking = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId }, include: bookingAdminInclude });
+    const label = input.status.replace('_', ' ');
+    void notifyBookingUpdate(
+      existing.user.id,
+      existing.user.email,
+      existing.bookingNumber,
+      `Booking ${existing.bookingNumber} ${label}`,
+      `Your booking ${existing.bookingNumber} is now ${label}.`,
+      existing.id
+    );
+    if (input.status === 'confirmed') void alertProvider(bookingId, 'new');
     return serializeBooking(booking, { includeUser: true });
   }
 
@@ -209,6 +269,7 @@ export async function updateBookingStatus(bookingId: string, input: UpdateBookin
     cancellationMessage(existing.bookingNumber, paid, refunded),
     existing.id
   );
+  void alertProvider(bookingId, 'cancelled', 'Cancelled by admin');
 
   const booking = await prisma.booking.findUniqueOrThrow({
     where: { id: bookingId },
@@ -260,6 +321,7 @@ export async function updateBookingPayment(bookingId: string, input: UpdateBooki
     include: bookingAdminInclude,
   });
 
+  if (input.paymentStatus === 'paid' && existing.status === 'pending') void alertProvider(bookingId, 'new');
   return serializeBooking(booking, { includeUser: true });
 }
 
@@ -320,6 +382,7 @@ export async function cancelBookingByUser(
     cancellationMessage(booking.bookingNumber, paid, refunded),
     booking.id
   );
+  void alertProvider(bookingId, 'cancelled', `Reason: ${input.reason}`);
 
   const updated = await prisma.booking.findUniqueOrThrow({
     where: { id: bookingId },
@@ -358,19 +421,31 @@ export async function rescheduleBookingByUser(
     );
   }
 
+  if (booking.rescheduleCount >= BOOKING_MAX_RESCHEDULES) {
+    throw AppError.badRequest(`A booking can be rescheduled at most ${BOOKING_MAX_RESCHEDULES} times`);
+  }
+
   const bookingDate = dateOnlyToUtcDate(input.bookingDate);
+  const previous = `${toDateOnlyString({
+    year: booking.bookingDate.getUTCFullYear(),
+    month: booking.bookingDate.getUTCMonth() + 1,
+    day: booking.bookingDate.getUTCDate(),
+  })} at ${booking.bookingTime}`;
 
   const updated = await prisma.$transaction(async (tx) => {
     await reserveSlotInTx(tx, booking.providerId, input.bookingDate, input.bookingTime, bookingId);
-    return tx.booking.update({
-      where: { id: bookingId },
+    // Conditional update: the count check and the increment are one statement, so parallel requests cannot exceed the limit.
+    const { count } = await tx.booking.updateMany({
+      where: { id: bookingId, status: { in: ['pending', 'confirmed'] }, rescheduleCount: { lt: BOOKING_MAX_RESCHEDULES } },
       data: {
         bookingDate,
         bookingTime: input.bookingTime,
         startsAt: appointmentStartsAt(bookingDate, input.bookingTime),
+        rescheduleCount: { increment: 1 },
       },
-      include: bookingInclude,
     });
+    if (count !== 1) throw AppError.badRequest('This booking can no longer be rescheduled');
+    return tx.booking.findUniqueOrThrow({ where: { id: bookingId }, include: bookingInclude });
   });
 
   void notifyBookingUpdate(
@@ -381,6 +456,7 @@ export async function rescheduleBookingByUser(
     `Your booking was rescheduled to ${input.bookingDate} at ${input.bookingTime}.`,
     booking.id
   );
+  void alertProvider(bookingId, 'rescheduled', `Previously: ${previous}`);
 
   return serializeBooking(updated);
 }

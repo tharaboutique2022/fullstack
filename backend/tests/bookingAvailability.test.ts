@@ -162,6 +162,7 @@ describe('booking availability engine (task 3.6)', () => {
 
     expect((await expireUnpaidBookings()).cancelled).toBe(0); // too fresh
     await prisma.booking.update({ where: { id: first.body.data.id }, data: { createdAt: new Date(Date.now() - 31 * 60_000) } });
+    notifyBookingUpdate.mockClear();
     expect((await expireUnpaidBookings()).cancelled).toBe(1);
     expect(notifyBookingUpdate).toHaveBeenCalledTimes(1);
     expect((await book(await customer(), provider.id, pkg.id, day(3))).status).toBe(201);

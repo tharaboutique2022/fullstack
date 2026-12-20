@@ -79,7 +79,7 @@ type ProviderSerializable = ServiceProvider & {
 
 export function serializeServiceProvider(
   provider: ProviderSerializable,
-  { includeRelations = true }: { includeRelations?: boolean } = {}
+  { includeRelations = true, includeContact = false }: { includeRelations?: boolean; includeContact?: boolean } = {}
 ) {
   return {
     id: provider.id,
@@ -102,6 +102,7 @@ export function serializeServiceProvider(
     weeklyOffDays: provider.weeklyOffDays,
     leadTimeMinutes: provider.leadTimeMinutes,
     maxAdvanceDays: provider.maxAdvanceDays,
+    ...(includeContact ? { contactEmail: provider.contactEmail, contactPhone: provider.contactPhone } : {}),
     createdAt: provider.createdAt.toISOString(),
     updatedAt: provider.updatedAt.toISOString(),
     ...(includeRelations && provider.category

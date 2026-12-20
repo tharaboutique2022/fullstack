@@ -28,6 +28,7 @@ adminRouter.get(
   validateQuery(listAdminBookingsQuerySchema),
   bookingController.listAdminBookings
 );
+adminRouter.get('/today', bookingController.listTodayBookings);
 adminRouter.get('/:id', bookingController.getAdminBooking);
 adminRouter.patch(
   '/:id/payment',

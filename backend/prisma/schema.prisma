@@ -48,6 +48,7 @@ enum BookingStatus {
   confirmed
   completed
   cancelled
+  no_show
 }
 
 enum RefundStatus {
@@ -358,6 +359,8 @@ model ServiceProvider {
   weeklyOffDays   Int[] @default([]) @map("weekly_off_days")
   leadTimeMinutes Int   @default(120) @map("lead_time_minutes")
   maxAdvanceDays  Int   @default(60) @map("max_advance_days")
+  contactEmail    String? @map("contact_email")
+  contactPhone    String? @map("contact_phone")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
@@ -575,6 +578,7 @@ model Booking {
   bookingDate  DateTime      @map("booking_date") @db.Date
   bookingTime  String        @map("booking_time")
   startsAt     DateTime?     @map("starts_at")
+  rescheduleCount Int        @default(0) @map("reschedule_count")
   totalAmount  Decimal       @map("total_amount") @db.Decimal(10, 2)
   paymentMethod PaymentMethod @default(online) @map("payment_method")
   paymentStatus PaymentStatus @default(pending) @map("payment_status")
@@ -607,6 +611,17 @@ model Booking {
   @@index([paymentTxnId])
   @@index([paymentRef])
   @@map("bookings")
+}
+
+/// One row per scheduled digest per day (e.g. kind "booking_digest", date 2026-12-21): the unique key makes it send once across instances.
+model DigestRun {
+  id        String   @id @default(uuid())
+  kind      String
+  runDate   String   @map("run_date")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([kind, runDate])
+  @@map("digest_runs")
 }
 
 model WishlistItem {

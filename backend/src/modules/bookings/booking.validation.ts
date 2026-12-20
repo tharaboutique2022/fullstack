@@ -19,13 +19,13 @@ export type CancelBookingInput = z.infer<typeof cancelBookingSchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 
 export const updateBookingStatusSchema = z.object({
-  status: z.enum(['pending', 'confirmed', 'completed', 'cancelled']),
+  status: z.enum(['pending', 'confirmed', 'completed', 'cancelled', 'no_show']),
 });
 
 export const listAdminBookingsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  status: z.enum(['pending', 'confirmed', 'completed', 'cancelled']).optional(),
+  status: z.enum(['pending', 'confirmed', 'completed', 'cancelled', 'no_show']).optional(),
 });
 
 export const rescheduleBookingSchema = z.object({

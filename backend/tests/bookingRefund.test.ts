@@ -229,7 +229,7 @@ describe('admin cancel of a booking (task 1.4)', () => {
   it('other status changes still work', async () => {
     const admin = await createUser('admin');
     const { user } = await createUser();
-    const booking = await createBooking(user.id, { ...paid });
+    const booking = await createBooking(user.id, { ...paid, status: 'confirmed', startsAt: new Date(Date.now() - 3_600_000) });
     const res = await request(app).patch(`/api/admin/bookings/${booking.id}/status`).set(admin.auth).send({ status: 'completed' });
     expect(res.status).toBe(200);
     expect(res.body.data.status).toBe('completed');

@@ -3,6 +3,7 @@ export * from './dates';
 export * from './orderStatus';
 export * from './tracking';
 export * from './bookingTime';
+export * from './bookingStatus';
 export * from './address';
 export * from './phone';
 export { ApiClientError, apiRequest } from './apiClient';

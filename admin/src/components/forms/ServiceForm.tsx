@@ -18,6 +18,8 @@ export interface ServiceFormValues {
   weeklyOffDays: number[];
   leadTimeMinutes: string;
   maxAdvanceDays: string;
+  contactEmail: string;
+  contactPhone: string;
 }
 
 export const emptyServiceForm: ServiceFormValues = {
@@ -35,6 +37,8 @@ export const emptyServiceForm: ServiceFormValues = {
   weeklyOffDays: [],
   leadTimeMinutes: '120',
   maxAdvanceDays: '60',
+  contactEmail: '',
+  contactPhone: '',
 };
 
 export function serviceToFormValues(service: {
@@ -52,6 +56,8 @@ export function serviceToFormValues(service: {
   weeklyOffDays?: number[];
   leadTimeMinutes?: number;
   maxAdvanceDays?: number;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
 }): ServiceFormValues {
   return {
     categoryId: service.categoryId,
@@ -68,6 +74,8 @@ export function serviceToFormValues(service: {
     weeklyOffDays: service.weeklyOffDays ?? [],
     leadTimeMinutes: String(service.leadTimeMinutes ?? 120),
     maxAdvanceDays: String(service.maxAdvanceDays ?? 60),
+    contactEmail: service.contactEmail ?? '',
+    contactPhone: service.contactPhone ?? '',
   };
 }
 
@@ -87,6 +95,8 @@ export function formValuesToServiceInput(values: ServiceFormValues): ServiceProv
     weeklyOffDays: values.weeklyOffDays,
     leadTimeMinutes: Number(values.leadTimeMinutes) || 0,
     maxAdvanceDays: Number(values.maxAdvanceDays) || 60,
+    contactEmail: values.contactEmail.trim() || null,
+    contactPhone: values.contactPhone.trim() || null,
   };
 }
 
@@ -234,6 +244,16 @@ export function ServiceForm({ values, categories, onChange, error, providerId }:
       <label className="form-field">
         Book up to (days ahead)
         <input type="number" min="1" max="365" value={values.maxAdvanceDays} onChange={(e) => update('maxAdvanceDays', e.target.value)} />
+      </label>
+
+      <label className="form-field">
+        Provider alert email
+        <input type="email" value={values.contactEmail} onChange={(e) => update('contactEmail', e.target.value)} />
+      </label>
+
+      <label className="form-field">
+        Provider contact phone
+        <input type="tel" value={values.contactPhone} onChange={(e) => update('contactPhone', e.target.value)} />
       </label>
 
       {providerId ? <ProviderAvailability providerId={providerId} /> : null}

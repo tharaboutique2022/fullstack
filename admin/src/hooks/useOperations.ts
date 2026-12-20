@@ -56,6 +56,10 @@ export function useAdminBookings(params?: { page?: number; status?: BookingStatu
   });
 }
 
+export function useTodayBookings() {
+  return useQuery({ queryKey: ['bookings', 'today'], queryFn: () => bookingsApi.today() });
+}
+
 export function useAdminBooking(id: string, enabled = true) {
   return useQuery({
     queryKey: operationsKeys.booking(id),

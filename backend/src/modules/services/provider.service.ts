@@ -135,7 +135,7 @@ export async function getServiceProviderById(
     throw AppError.notFound('Service provider not found');
   }
 
-  return serializeServiceProvider(provider);
+  return serializeServiceProvider(provider, { includeContact: admin });
 }
 
 export async function createServiceProvider(data: ServiceProviderInput) {
@@ -163,6 +163,8 @@ export async function createServiceProvider(data: ServiceProviderInput) {
         ...(data.weeklyOffDays !== undefined ? { weeklyOffDays: [...new Set(data.weeklyOffDays)] } : {}),
         ...(data.leadTimeMinutes !== undefined ? { leadTimeMinutes: data.leadTimeMinutes } : {}),
         ...(data.maxAdvanceDays !== undefined ? { maxAdvanceDays: data.maxAdvanceDays } : {}),
+        contactEmail: data.contactEmail ?? null,
+        contactPhone: data.contactPhone ?? null,
         gallery: data.gallery?.length
           ? {
               create: data.gallery.map((imageUrl, index) => ({
@@ -212,7 +214,7 @@ export async function createServiceProvider(data: ServiceProviderInput) {
     ...(data.packages ?? []).flatMap((pkg) => pkg.gallery ?? []),
   ]);
 
-  return serializeServiceProvider(provider);
+  return serializeServiceProvider(provider, { includeContact: true });
 }
 
 export async function updateServiceProvider(id: string, data: Partial<ServiceProviderInput>) {
@@ -248,13 +250,15 @@ export async function updateServiceProvider(id: string, data: Partial<ServicePro
       weeklyOffDays: data.weeklyOffDays ? [...new Set(data.weeklyOffDays)] : undefined,
       leadTimeMinutes: data.leadTimeMinutes,
       maxAdvanceDays: data.maxAdvanceDays,
+      contactEmail: data.contactEmail,
+      contactPhone: data.contactPhone,
     },
     include: providerAdminInclude,
     });
   });
   await markAssetsAttached([provider.imageUrl, ...(data.gallery ?? [])]);
 
-  return serializeServiceProvider(provider);
+  return serializeServiceProvider(provider, { includeContact: true });
 }
 
 export async function deleteServiceProvider(id: string) {

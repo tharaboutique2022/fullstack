@@ -39,10 +39,12 @@ export function canRetryBookingPayment(booking: Booking): boolean {
   return (
     booking.paymentMethod === 'online' &&
     booking.paymentStatus !== 'paid' &&
-    booking.status !== 'cancelled'
+    booking.status !== 'cancelled' &&
+    booking.status !== 'no_show'
   );
 }
 
 export function getBookingStatusLabel(status: Booking['status']): string {
-  return status.charAt(0).toUpperCase() + status.slice(1);
+  const text = status.replace('_', ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

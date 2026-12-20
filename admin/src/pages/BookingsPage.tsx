@@ -11,7 +11,7 @@ import { QueryState } from '@/components/QueryState';
 import { Modal } from '@/components/Modal';
 import { getErrorMessage } from '@/lib/apiClient';
 
-const BOOKING_STATUSES: BookingStatus[] = ['pending', 'confirmed', 'completed', 'cancelled'];
+const BOOKING_STATUSES: BookingStatus[] = ['pending', 'confirmed', 'completed', 'cancelled', 'no_show'];
 const PAYMENT_STATUSES: PaymentStatus[] = ['pending', 'paid', 'failed', 'refunded'];
 
 function formatIst(iso: string) {
@@ -29,7 +29,8 @@ function displayPhone(phone?: string | null) {
 }
 
 function statusLabel(status: BookingStatus) {
-  return status.charAt(0).toUpperCase() + status.slice(1);
+  const text = status.replace('_', ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function paymentLabel(status: PaymentStatus) {

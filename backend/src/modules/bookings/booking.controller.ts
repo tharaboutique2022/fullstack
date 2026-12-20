@@ -47,6 +47,10 @@ export const listAdminBookings = asyncHandler(async (req: Request, res: Response
   sendSuccess(res, result, 'Bookings fetched successfully');
 });
 
+export const listTodayBookings = asyncHandler(async (_req: Request, res: Response) => {
+  sendSuccess(res, await bookingService.listTodayBookings(), 'Today\'s bookings fetched successfully');
+});
+
 export const getAdminBooking = asyncHandler(async (req: Request, res: Response) => {
   const booking = await bookingService.getAdminBookingById(getRouteParam(req.params.id));
   sendSuccess(res, booking, 'Booking fetched successfully');

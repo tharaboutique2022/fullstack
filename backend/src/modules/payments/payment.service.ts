@@ -17,6 +17,7 @@ import {
 import { ensurePaymentCaptured, findCapturedPayment } from './payment.capture';
 import { isExtraPayment, refundExtraPayment } from './extraPayment.service';
 import { logger } from '../../utils/logger';
+import { alertProvider } from '../bookings/bookingAlerts.service';
 import type { VerifyPaymentInput } from './payment.validation';
 
 async function loadPayableOrder(userId: string, orderId: string) {
@@ -354,6 +355,7 @@ export async function markBookingPaidOnce(bookingId: string, txnId: string, paym
   });
 
   const fresh = await prisma.booking.findUnique({ where: { id: bookingId }, include: bookingInclude });
+  if (count === 1) void alertProvider(bookingId, 'new');
   return fresh ? { booking: fresh, changed: count === 1 } : null;
 }
 

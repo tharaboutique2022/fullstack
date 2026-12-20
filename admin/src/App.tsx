@@ -9,6 +9,7 @@ import { OrdersPage } from '@/pages/OrdersPage';
 import { ReturnsPage } from '@/pages/ReturnsPage';
 import { ReviewsPage } from '@/pages/ReviewsPage';
 import { BookingsPage } from '@/pages/BookingsPage';
+import { TodayBookingsPage } from '@/pages/TodayBookingsPage';
 import { CustomersPage } from '@/pages/CustomersPage';
 import { CouponsPage } from '@/pages/CouponsPage';
 import { PaymentIssuesPage } from '@/pages/PaymentIssuesPage';
@@ -29,6 +30,7 @@ export function AppRouter() {
           <Route path="/returns" element={<ReturnsPage />} />
           <Route path="/reviews" element={<ReviewsPage />} />
           <Route path="/bookings" element={<BookingsPage />} />
+          <Route path="/bookings/today" element={<TodayBookingsPage />} />
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="/coupons" element={<CouponsPage />} />
           <Route path="/payment-issues" element={<PaymentIssuesPage />} />

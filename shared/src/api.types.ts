@@ -1,7 +1,7 @@
 export type UserRole = 'user' | 'admin';
 export type StockStatus = 'in_stock' | 'out_of_stock';
 export type OrderStatus = 'pending' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
-export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
+export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
 export type PaymentMethod = 'cod' | 'online';
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
 export type NotificationType = 'order' | 'booking' | 'payment' | 'general' | 'return' | 'review' | 'reminder';
@@ -261,6 +261,9 @@ export interface ServiceProvider {
   weeklyOffDays?: number[];
   leadTimeMinutes?: number;
   maxAdvanceDays?: number;
+  /** Admin-only; never sent to customers. */
+  contactEmail?: string | null;
+  contactPhone?: string | null;
   createdAt: string;
   updatedAt: string;
   category?: ServiceCategory;
@@ -305,6 +308,9 @@ export interface ServiceProviderInput {
   weeklyOffDays?: number[];
   leadTimeMinutes?: number;
   maxAdvanceDays?: number;
+  /** Admin-only; never sent to customers. */
+  contactEmail?: string | null;
+  contactPhone?: string | null;
   packages?: ServicePackageInput[];
 }
 
@@ -383,6 +389,7 @@ export interface Booking {
   /** Whether the customer may cancel / reschedule in the app (active and at least `changeNoticeHours` ahead). */
   canCancel: boolean;
   canReschedule: boolean;
+  rescheduleCount: number;
   changeNoticeHours: number;
   createdAt: string;
   updatedAt: string;

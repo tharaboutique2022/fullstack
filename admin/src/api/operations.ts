@@ -41,6 +41,7 @@ export const ordersApi = {
 export const bookingsApi = {
   list: (params?: { page?: number; limit?: number; status?: BookingStatus }) =>
     request<PaginatedResult<Booking>>(`/api/admin/bookings${buildQuery(params)}`),
+  today: () => request<{ date: string; items: Booking[] }>('/api/admin/bookings/today'),
   get: (id: string) => request<Booking>(`/api/admin/bookings/${id}`),
   updateStatus: (id: string, body: UpdateBookingStatusInput) =>
     request<Booking>(`/api/admin/bookings/${id}/status`, {

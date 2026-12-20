@@ -59,3 +59,7 @@ export async function sendBookingUpdateEmail(to: string, bookingNumber: string, 
     text: message,
   });
 }
+
+export async function sendProviderAlertEmail(to: string, subject: string, text: string) {
+  return sendEmail({ to, subject: `${env.appName} ${subject}`, text });
+}

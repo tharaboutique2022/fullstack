@@ -1,5 +1,5 @@
 import type { Booking, BookingProviderSummary, BookingPackageSummary } from '@ecomm/shared';
-import { toDateOnlyString } from '@ecomm/shared';
+import { BOOKING_MAX_RESCHEDULES, toDateOnlyString } from '@ecomm/shared';
 import { BOOKING_FULL_REFUND_HOURS, hoursUntilAppointment } from './booking.time';
 
 type BookingRow = {
@@ -10,6 +10,7 @@ type BookingRow = {
   packageId: string;
   bookingDate: Date;
   bookingTime: string;
+  rescheduleCount?: number;
   totalAmount: { toString(): string };
   paymentMethod: Booking['paymentMethod'];
   paymentStatus: Booking['paymentStatus'];
@@ -80,7 +81,8 @@ export function serializeBooking(
     hoursUntilAppointment(booking.bookingDate, booking.bookingTime) >= BOOKING_FULL_REFUND_HOURS;
   return {
     canCancel: customerCanChange,
-    canReschedule: customerCanChange,
+    canReschedule: customerCanChange && (booking.rescheduleCount ?? 0) < BOOKING_MAX_RESCHEDULES,
+    rescheduleCount: booking.rescheduleCount ?? 0,
     changeNoticeHours: BOOKING_FULL_REFUND_HOURS,
     id: booking.id,
     userId: booking.userId,

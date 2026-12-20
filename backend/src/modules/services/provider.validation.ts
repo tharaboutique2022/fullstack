@@ -43,6 +43,8 @@ export const serviceProviderSchema = z.object({
   weeklyOffDays: z.array(z.coerce.number().int().min(0).max(6)).max(7).optional(),
   leadTimeMinutes: z.coerce.number().int().min(0).max(10080).optional(),
   maxAdvanceDays: z.coerce.number().int().min(1).max(365).optional(),
+  contactEmail: z.string().trim().email().optional().nullable().or(z.literal('').transform(() => null)),
+  contactPhone: z.string().trim().max(20).optional().nullable(),
   packages: z.array(servicePackageSchema).optional(),
 });
 

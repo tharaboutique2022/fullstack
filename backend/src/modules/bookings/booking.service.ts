@@ -12,7 +12,8 @@ import { serializeBooking } from './booking.serializer';
 import { generateBookingNumber } from '../../utils/bookingNumber';
 import { notifyBookingUpdate } from '../../services/notification.service';
 import { refundPayment } from '../payments/razorpay.service';
-import { BOOKING_FULL_REFUND_HOURS, hoursUntilAppointment } from './booking.time';
+import { BOOKING_FULL_REFUND_HOURS, appointmentStartsAt, hoursUntilAppointment } from './booking.time';
+import { reserveSlotInTx } from './availability.service';
 
 type BookingRefundTarget = {
   id: string;
@@ -87,21 +88,6 @@ export async function createBooking(userId: string, input: CreateBookingInput) {
 
   const bookingDate = dateOnlyToUtcDate(input.bookingDate);
 
-  const provider = await prisma.serviceProvider.findFirst({
-    where: { id: input.providerId, isActive: true },
-    include: {
-      timeSlots: { where: { isActive: true, slotTime: input.bookingTime } },
-    },
-  });
-
-  if (!provider) {
-    throw AppError.notFound('Service provider not found');
-  }
-
-  if (!provider.timeSlots.length) {
-    throw AppError.badRequest('Selected time slot is not available');
-  }
-
   const pkg = await prisma.servicePackage.findFirst({
     where: {
       id: input.packageId,
@@ -114,20 +100,8 @@ export async function createBooking(userId: string, input: CreateBookingInput) {
     throw AppError.notFound('Service package not found');
   }
 
-  const conflict = await prisma.booking.findFirst({
-    where: {
-      providerId: input.providerId,
-      bookingDate,
-      bookingTime: input.bookingTime,
-      status: { not: 'cancelled' },
-    },
-  });
-
-  if (conflict) {
-    throw AppError.conflict('This time slot is already booked');
-  }
-
   const booking = await prisma.$transaction(async (tx) => {
+    await reserveSlotInTx(tx, input.providerId, input.bookingDate, input.bookingTime);
     const created = await tx.booking.create({
       data: {
         userId,
@@ -136,6 +110,7 @@ export async function createBooking(userId: string, input: CreateBookingInput) {
         packageId: input.packageId,
         bookingDate,
         bookingTime: input.bookingTime,
+        startsAt: appointmentStartsAt(bookingDate, input.bookingTime),
         totalAmount: pkg.priceMin,
         contactPhone: input.contactPhone,
         alternatePhone: input.alternatePhone ?? null,
@@ -385,27 +360,17 @@ export async function rescheduleBookingByUser(
 
   const bookingDate = dateOnlyToUtcDate(input.bookingDate);
 
-  const conflict = await prisma.booking.findFirst({
-    where: {
-      providerId: booking.providerId,
-      bookingDate,
-      bookingTime: input.bookingTime,
-      status: { not: 'cancelled' },
-      NOT: { id: bookingId },
-    },
-  });
-
-  if (conflict) {
-    throw AppError.conflict('This time slot is already booked');
-  }
-
-  const updated = await prisma.booking.update({
-    where: { id: bookingId },
-    data: {
-      bookingDate,
-      bookingTime: input.bookingTime,
-    },
-    include: bookingInclude,
+  const updated = await prisma.$transaction(async (tx) => {
+    await reserveSlotInTx(tx, booking.providerId, input.bookingDate, input.bookingTime, bookingId);
+    return tx.booking.update({
+      where: { id: bookingId },
+      data: {
+        bookingDate,
+        bookingTime: input.bookingTime,
+        startsAt: appointmentStartsAt(bookingDate, input.bookingTime),
+      },
+      include: bookingInclude,
+    });
   });
 
   void notifyBookingUpdate(

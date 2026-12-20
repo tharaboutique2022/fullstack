@@ -98,6 +98,10 @@ export function serializeServiceProvider(
     priceFrom: provider.priceFrom.toString(),
     isActive: provider.isActive,
     sortOrder: provider.sortOrder,
+    slotCapacity: provider.slotCapacity,
+    weeklyOffDays: provider.weeklyOffDays,
+    leadTimeMinutes: provider.leadTimeMinutes,
+    maxAdvanceDays: provider.maxAdvanceDays,
     createdAt: provider.createdAt.toISOString(),
     updatedAt: provider.updatedAt.toISOString(),
     ...(includeRelations && provider.category

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -12,7 +12,7 @@ import { DateSelector, TimeSlotGrid } from '@/components/services/BookingSelecto
 import { QueryState } from '@/components/QueryState';
 import { CancelReasonModal } from '@/components/ui/CancelReasonModal';
 import { useBooking, useCancelBooking, useRescheduleBooking } from '@/hooks/useBookings';
-import { useServiceProvider } from '@/hooks/useCatalog';
+import { useSlotPicker } from '@/hooks/useSlotPicker';
 import { useInitiateBookingPayment } from '@/hooks/usePayments';
 import {
   canCancelBooking,
@@ -42,7 +42,6 @@ export function BookingDetailScreen() {
   const rescheduleBooking = useRescheduleBooking();
   const initiatePayment = useInitiateBookingPayment();
   const booking = bookingQuery.data;
-  const providerQuery = useServiceProvider(booking?.providerId ?? '');
 
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
@@ -52,10 +51,8 @@ export function BookingDetailScreen() {
   const [rescheduleTime, setRescheduleTime] = useState<string | null>(null);
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
 
-  const timeSlots = useMemo(
-    () => (providerQuery.data?.timeSlots ?? []).map((slot) => slot.slotTime),
-    [providerQuery.data?.timeSlots]
-  );
+  const picker = useSlotPicker(booking?.providerId ?? '', rescheduleDate);
+  const timeSlots = picker.slots;
 
   useEffect(() => {
     const result = route.params.paymentResult;
@@ -115,7 +112,9 @@ export function BookingDetailScreen() {
       setShowReschedule(false);
       Alert.alert('Rescheduled', 'Your appointment has been updated.');
     } catch (error) {
-      setRescheduleError(getErrorMessage(error));
+      void picker.refresh();
+      setRescheduleTime(null);
+      setRescheduleError(`${getErrorMessage(error)}. We refreshed the available times - please pick another.`);
     }
   }
 
@@ -215,11 +214,19 @@ export function BookingDetailScreen() {
 
               {showReschedule ? (
                 <View style={styles.rescheduleBox}>
-                  <DateSelector selectedDate={rescheduleDate} onSelect={setRescheduleDate} />
+                  <DateSelector
+                    selectedDate={rescheduleDate}
+                    onSelect={(date) => {
+                      setRescheduleDate(date);
+                      setRescheduleTime(null);
+                    }}
+                    availableDates={picker.availableDates}
+                  />
                   <TimeSlotGrid
                     slots={timeSlots}
                     selectedTime={rescheduleTime}
                     onSelect={setRescheduleTime}
+                    emptyMessage="No times available on this date."
                   />
                   {rescheduleError ? <Text style={styles.cancelReason}>{rescheduleError}</Text> : null}
                   <Pressable

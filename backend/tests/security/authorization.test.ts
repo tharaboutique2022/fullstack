@@ -57,6 +57,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'GET /api/service-providers': 'public catalog',
   'GET /api/service-providers/:id': 'public catalog',
   'GET /api/service-providers/:id/time-slots': 'public catalog',
+  'GET /api/service-providers/:id/availability': 'public catalog',
+  'GET /api/service-providers/:id/availability/month': 'public catalog',
   'GET /api/services': 'public catalog',
   'GET /api/services/:id': 'public catalog',
 };

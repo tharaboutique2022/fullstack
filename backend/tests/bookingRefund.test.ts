@@ -151,6 +151,7 @@ describe('user reschedule window (task 1.13)', () => {
   it('allows a reschedule 25h ahead', async () => {
     const { user, auth } = await createUser();
     const booking = await createBooking(user.id, { ...paid, ...inHours(25) });
+    await prisma.serviceProviderTimeSlot.create({ data: { providerId: booking.providerId, slotTime: newSlot.bookingTime } });
     const res = await reschedule(auth, booking.id);
     expect(res.status).toBe(200);
     expect(res.body.data.bookingDate).toBe(newSlot.bookingDate);

@@ -257,6 +257,10 @@ export interface ServiceProvider {
   priceFrom: string;
   isActive: boolean;
   sortOrder: number;
+  slotCapacity?: number;
+  weeklyOffDays?: number[];
+  leadTimeMinutes?: number;
+  maxAdvanceDays?: number;
   createdAt: string;
   updatedAt: string;
   category?: ServiceCategory;
@@ -297,7 +301,34 @@ export interface ServiceProviderInput {
   sortOrder?: number;
   gallery?: string[];
   timeSlots?: string[];
+  slotCapacity?: number;
+  weeklyOffDays?: number[];
+  leadTimeMinutes?: number;
+  maxAdvanceDays?: number;
   packages?: ServicePackageInput[];
+}
+
+export interface SlotAvailability {
+  time: string;
+  available: boolean;
+  remaining: number;
+}
+
+export interface DayAvailability {
+  date: string;
+  closedReason: string | null;
+  slots: SlotAvailability[];
+}
+
+export interface MonthAvailability {
+  month: string;
+  days: { date: string; available: number }[];
+}
+
+export interface BlockedDate {
+  id: string;
+  date: string;
+  reason: string | null;
 }
 
 export interface CreateBookingInput {

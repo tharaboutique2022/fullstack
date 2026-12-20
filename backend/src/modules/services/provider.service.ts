@@ -159,6 +159,10 @@ export async function createServiceProvider(data: ServiceProviderInput) {
         priceFrom: data.priceFrom,
         isActive: data.isActive ?? true,
         sortOrder: data.sortOrder ?? 0,
+        ...(data.slotCapacity !== undefined ? { slotCapacity: data.slotCapacity } : {}),
+        ...(data.weeklyOffDays !== undefined ? { weeklyOffDays: [...new Set(data.weeklyOffDays)] } : {}),
+        ...(data.leadTimeMinutes !== undefined ? { leadTimeMinutes: data.leadTimeMinutes } : {}),
+        ...(data.maxAdvanceDays !== undefined ? { maxAdvanceDays: data.maxAdvanceDays } : {}),
         gallery: data.gallery?.length
           ? {
               create: data.gallery.map((imageUrl, index) => ({
@@ -240,6 +244,10 @@ export async function updateServiceProvider(id: string, data: Partial<ServicePro
       priceFrom: data.priceFrom,
       isActive: data.isActive,
       sortOrder: data.sortOrder,
+      slotCapacity: data.slotCapacity,
+      weeklyOffDays: data.weeklyOffDays ? [...new Set(data.weeklyOffDays)] : undefined,
+      leadTimeMinutes: data.leadTimeMinutes,
+      maxAdvanceDays: data.maxAdvanceDays,
     },
     include: providerAdminInclude,
     });

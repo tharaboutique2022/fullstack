@@ -39,6 +39,10 @@ export const serviceProviderSchema = z.object({
   sortOrder: z.coerce.number().int().optional(),
   gallery: z.array(z.string().url()).optional(),
   timeSlots: z.array(z.string().trim().min(3)).optional(),
+  slotCapacity: z.coerce.number().int().min(1).max(50).optional(),
+  weeklyOffDays: z.array(z.coerce.number().int().min(0).max(6)).max(7).optional(),
+  leadTimeMinutes: z.coerce.number().int().min(0).max(10080).optional(),
+  maxAdvanceDays: z.coerce.number().int().min(1).max(365).optional(),
   packages: z.array(servicePackageSchema).optional(),
 });
 

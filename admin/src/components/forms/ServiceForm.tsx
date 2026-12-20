@@ -1,5 +1,6 @@
 import type { ServiceCategory, ServiceProviderInput } from '@ecomm/shared/api.types';
 import { getErrorMessage } from '@/lib/apiClient';
+import { ProviderAvailability } from './ProviderAvailability';
 import { GalleryUploader, ImageUploader, type GalleryItem } from '@/components/ImageUploader';
 
 export interface ServiceFormValues {
@@ -13,6 +14,10 @@ export interface ServiceFormValues {
   isActive: boolean;
   imageUrl: string;
   gallery: GalleryItem[];
+  slotCapacity: string;
+  weeklyOffDays: number[];
+  leadTimeMinutes: string;
+  maxAdvanceDays: string;
 }
 
 export const emptyServiceForm: ServiceFormValues = {
@@ -26,6 +31,10 @@ export const emptyServiceForm: ServiceFormValues = {
   isActive: true,
   imageUrl: '',
   gallery: [],
+  slotCapacity: '1',
+  weeklyOffDays: [],
+  leadTimeMinutes: '120',
+  maxAdvanceDays: '60',
 };
 
 export function serviceToFormValues(service: {
@@ -39,6 +48,10 @@ export function serviceToFormValues(service: {
   isActive: boolean;
   imageUrl: string | null;
   gallery?: { imageUrl: string }[];
+  slotCapacity?: number;
+  weeklyOffDays?: number[];
+  leadTimeMinutes?: number;
+  maxAdvanceDays?: number;
 }): ServiceFormValues {
   return {
     categoryId: service.categoryId,
@@ -51,6 +64,10 @@ export function serviceToFormValues(service: {
     isActive: service.isActive,
     imageUrl: service.imageUrl ?? '',
     gallery: (service.gallery ?? []).map((image) => ({ url: image.imageUrl })),
+    slotCapacity: String(service.slotCapacity ?? 1),
+    weeklyOffDays: service.weeklyOffDays ?? [],
+    leadTimeMinutes: String(service.leadTimeMinutes ?? 120),
+    maxAdvanceDays: String(service.maxAdvanceDays ?? 60),
   };
 }
 
@@ -66,6 +83,10 @@ export function formValuesToServiceInput(values: ServiceFormValues): ServiceProv
     isActive: values.isActive,
     imageUrl: values.imageUrl.trim() || null,
     gallery: values.gallery.map((image) => image.url),
+    slotCapacity: Number(values.slotCapacity) || 1,
+    weeklyOffDays: values.weeklyOffDays,
+    leadTimeMinutes: Number(values.leadTimeMinutes) || 0,
+    maxAdvanceDays: Number(values.maxAdvanceDays) || 60,
   };
 }
 
@@ -74,9 +95,13 @@ interface ServiceFormProps {
   categories: ServiceCategory[];
   onChange: (values: ServiceFormValues) => void;
   error?: unknown;
+  /** Set when editing a saved provider: enables blocked dates and per-slot bookings. */
+  providerId?: string;
 }
 
-export function ServiceForm({ values, categories, onChange, error }: ServiceFormProps) {
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+export function ServiceForm({ values, categories, onChange, error, providerId }: ServiceFormProps) {
   function update<K extends keyof ServiceFormValues>(key: K, value: ServiceFormValues[K]) {
     onChange({ ...values, [key]: value });
   }
@@ -174,6 +199,44 @@ export function ServiceForm({ values, categories, onChange, error }: ServiceForm
         max={12}
         label="Gallery"
       />
+
+      <label className="form-field">
+        Capacity per slot
+        <input type="number" min="1" max="50" value={values.slotCapacity} onChange={(e) => update('slotCapacity', e.target.value)} />
+      </label>
+
+      <div className="form-field">
+        Weekly days off
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {WEEKDAYS.map((label, index) => (
+            <label key={label} className="form-checkbox">
+              <input
+                type="checkbox"
+                checked={values.weeklyOffDays.includes(index)}
+                onChange={(e) =>
+                  update(
+                    'weeklyOffDays',
+                    e.target.checked ? [...values.weeklyOffDays, index] : values.weeklyOffDays.filter((d) => d !== index)
+                  )
+                }
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <label className="form-field">
+        Lead time (minutes)
+        <input type="number" min="0" value={values.leadTimeMinutes} onChange={(e) => update('leadTimeMinutes', e.target.value)} />
+      </label>
+
+      <label className="form-field">
+        Book up to (days ahead)
+        <input type="number" min="1" max="365" value={values.maxAdvanceDays} onChange={(e) => update('maxAdvanceDays', e.target.value)} />
+      </label>
+
+      {providerId ? <ProviderAvailability providerId={providerId} /> : null}
 
       <label className="form-field form-checkbox">
         <input

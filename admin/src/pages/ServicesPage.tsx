@@ -291,6 +291,7 @@ export function ServicesPage() {
           categories={categoriesQuery.data ?? []}
           onChange={setServiceForm}
           error={serviceMutationError}
+          providerId={serviceModal?.mode === 'edit' ? serviceModal.service.id : undefined}
         />
       </Modal>
 

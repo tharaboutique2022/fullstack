@@ -354,6 +354,10 @@ model ServiceProvider {
   priceFrom    Decimal  @map("price_from") @db.Decimal(10, 2)
   isActive     Boolean  @default(true) @map("is_active")
   sortOrder    Int      @default(0) @map("sort_order")
+  slotCapacity    Int   @default(1) @map("slot_capacity")
+  weeklyOffDays   Int[] @default([]) @map("weekly_off_days")
+  leadTimeMinutes Int   @default(120) @map("lead_time_minutes")
+  maxAdvanceDays  Int   @default(60) @map("max_advance_days")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
@@ -361,6 +365,7 @@ model ServiceProvider {
   packages  ServicePackage[]
   gallery   ServiceProviderImage[]
   timeSlots ServiceProviderTimeSlot[]
+  blockedDates BlockedDate[]
   bookings  Booking[]
   reviews   Review[]
 
@@ -411,6 +416,19 @@ model ServicePackageImage {
 
   @@index([packageId, sortOrder])
   @@map("service_package_images")
+}
+
+model BlockedDate {
+  id         String   @id @default(uuid())
+  providerId String   @map("provider_id")
+  date       DateTime @db.Date
+  reason     String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  provider ServiceProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, date])
+  @@map("blocked_dates")
 }
 
 model ServiceProviderTimeSlot {
@@ -556,6 +574,7 @@ model Booking {
   packageId    String        @map("package_id")
   bookingDate  DateTime      @map("booking_date") @db.Date
   bookingTime  String        @map("booking_time")
+  startsAt     DateTime?     @map("starts_at")
   totalAmount  Decimal       @map("total_amount") @db.Decimal(10, 2)
   paymentMethod PaymentMethod @default(online) @map("payment_method")
   paymentStatus PaymentStatus @default(pending) @map("payment_status")
@@ -584,6 +603,7 @@ model Booking {
   @@index([userId, createdAt])
   @@index([status])
   @@index([providerId, bookingDate, bookingTime])
+  @@index([startsAt])
   @@index([paymentTxnId])
   @@index([paymentRef])
   @@map("bookings")

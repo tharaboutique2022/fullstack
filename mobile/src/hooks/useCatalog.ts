@@ -132,6 +132,25 @@ export function useServiceProvider(id: string) {
   });
 }
 
+export function useDayAvailability(providerId: string, date: string) {
+  return useQuery({
+    queryKey: ['availability', providerId, date] as const,
+    queryFn: () => catalogApi.dayAvailability(providerId, date),
+    enabled: !!providerId && !!date,
+    staleTime: 15_000,
+  });
+}
+
+/** Dates (YYYY-MM-DD) with at least one free slot, for the months covering `dates`. */
+export function useMonthAvailability(providerId: string, month: string) {
+  return useQuery({
+    queryKey: ['availabilityMonth', providerId, month] as const,
+    queryFn: () => catalogApi.monthAvailability(providerId, month),
+    enabled: !!providerId && !!month,
+    staleTime: 15_000,
+  });
+}
+
 export function useDepartmentProducts(departmentId?: string) {
   return useQuery({
     queryKey: ['departmentProducts', departmentId],

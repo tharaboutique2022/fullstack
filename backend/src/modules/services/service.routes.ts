@@ -10,6 +10,13 @@ const listProvidersQuerySchema = paginationSchema.extend({
   search: z.string().trim().min(1).optional(),
 });
 
+const availabilityQuerySchema = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
+const monthQuerySchema = z.object({ month: z.string().regex(/^\d{4}-\d{2}$/) });
+const blockedDateSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  reason: z.string().trim().max(200).optional().nullable(),
+});
+
 export const publicRouter = Router();
 export const adminRouter = Router();
 
@@ -25,6 +32,8 @@ publicRouter.get(
 );
 publicRouter.get('/service-providers/:id', serviceController.getProvider);
 publicRouter.get('/service-providers/:id/time-slots', serviceController.listProviderTimeSlots);
+publicRouter.get('/service-providers/:id/availability', validateQuery(availabilityQuerySchema), serviceController.getAvailability);
+publicRouter.get('/service-providers/:id/availability/month', validateQuery(monthQuerySchema), serviceController.getMonthAvailability);
 
 // Backward-compatible aliases
 publicRouter.get('/services', validateQuery(listProvidersQuerySchema), serviceController.listProviders);
@@ -52,6 +61,10 @@ adminRouter.put(
 );
 adminRouter.delete('/service-providers/:id', serviceController.deleteProvider);
 adminRouter.get('/service-providers/:id/time-slots', serviceController.listProviderTimeSlots);
+adminRouter.get('/service-providers/:id/blocked-dates', serviceController.listBlockedDates);
+adminRouter.post('/service-providers/:id/blocked-dates', validate(blockedDateSchema), serviceController.addBlockedDate);
+adminRouter.delete('/service-providers/:id/blocked-dates/:blockedId', serviceController.removeBlockedDate);
+adminRouter.get('/service-providers/:id/slot-bookings', validateQuery(availabilityQuerySchema), serviceController.getSlotBookings);
 
 // Backward-compatible aliases
 adminRouter.get('/services', validateQuery(listProvidersQuerySchema), serviceController.listProviders);

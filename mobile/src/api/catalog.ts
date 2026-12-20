@@ -1,4 +1,6 @@
 import type {
+  DayAvailability,
+  MonthAvailability,
   PaginatedResult,
   Product,
   ProductCategory,
@@ -54,6 +56,10 @@ export const catalogApi = {
     return request<PaginatedResult<ServiceProvider>>(`/api/service-providers?${query}`);
   },
   serviceProvider: (id: string) => request<ServiceProvider>(`/api/service-providers/${id}`),
+  dayAvailability: (id: string, date: string) =>
+    request<DayAvailability>(`/api/service-providers/${id}/availability?date=${date}`),
+  monthAvailability: (id: string, month: string) =>
+    request<MonthAvailability>(`/api/service-providers/${id}/availability/month?month=${month}`),
   /** @deprecated Use serviceProviders */
   services: () => request<PaginatedResult<ServiceProvider>>('/api/services?limit=20'),
 };

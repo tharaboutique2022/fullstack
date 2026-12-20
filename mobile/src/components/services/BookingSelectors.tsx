@@ -8,10 +8,16 @@ interface DateSelectorProps {
   selectedDate: string;
   onSelect: (isoDate: string) => void;
   days?: number;
+  /** When given, only these dates are offered (dates with a free slot). */
+  availableDates?: Set<string>;
 }
 
-export function DateSelector({ selectedDate, onSelect, days = 14 }: DateSelectorProps) {
-  const options = useMemo(() => buildDateOnlyOptions(days), [days]);
+export function DateSelector({ selectedDate, onSelect, days = 14, availableDates }: DateSelectorProps) {
+  const allOptions = useMemo(() => buildDateOnlyOptions(days), [days]);
+  const options = useMemo(
+    () => (availableDates ? allOptions.filter((o) => availableDates.has(o.key) || o.key === selectedDate) : allOptions),
+    [allOptions, availableDates, selectedDate]
+  );
 
   return (
     <View style={styles.wrap}>
@@ -48,14 +54,16 @@ interface TimeSlotGridProps {
   slots: string[];
   selectedTime: string | null;
   onSelect: (time: string) => void;
+  emptyMessage?: string;
 }
 
-export function TimeSlotGrid({ slots, selectedTime, onSelect }: TimeSlotGridProps) {
+export function TimeSlotGrid({ slots, selectedTime, onSelect, emptyMessage }: TimeSlotGridProps) {
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>
         Time <Text style={styles.required}>*</Text>
       </Text>
+      {slots.length === 0 && emptyMessage ? <Text style={styles.label}>{emptyMessage}</Text> : null}
       <View style={styles.grid}>
         {slots.map((slot) => {
           const active = slot === selectedTime;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -13,6 +13,7 @@ import { TextField } from '@/components/ui/TextField';
 import { useCreateBooking } from '@/hooks/useBookings';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { useServiceProvider } from '@/hooks/useCatalog';
+import { useSlotPicker } from '@/hooks/useSlotPicker';
 import { getErrorMessage } from '@/lib/apiClient';
 import { formatInr, parsePrice } from '@/lib/catalog';
 import { getPhoneValidationError, normalizeIndianMobile } from '@/lib/phone';
@@ -47,10 +48,12 @@ export function BookingCheckoutScreen() {
     }
   }, [user?.phone]);
 
-  const timeSlots = useMemo(
-    () => (providerQuery.data?.timeSlots ?? []).map((slot) => slot.slotTime),
-    [providerQuery.data?.timeSlots]
-  );
+  const picker = useSlotPicker(route.params.providerId, selectedDate);
+  const timeSlots = picker.slots;
+
+  useEffect(() => {
+    if (selectedTime && !picker.isLoadingSlots && !timeSlots.includes(selectedTime)) setSelectedTime(null);
+  }, [selectedTime, timeSlots, picker.isLoadingSlots]);
 
   const priceLabel = formatInr(parsePrice(route.params.price));
   const canConfirm = Boolean(selectedDate && selectedTime && !createBooking.isPending);
@@ -102,7 +105,12 @@ export function BookingCheckoutScreen() {
         ]
       );
     } catch (error) {
-      Alert.alert('Booking failed', getErrorMessage(error));
+      void picker.refresh();
+      setSelectedTime(null);
+      Alert.alert(
+        'Slot no longer available',
+        `${getErrorMessage(error)}. We refreshed the available times - please pick another.`
+      );
     }
   }
 
@@ -170,11 +178,19 @@ export function BookingCheckoutScreen() {
                 {alternatePhoneError ? <Text style={styles.phoneError}>{alternatePhoneError}</Text> : null}
               </View>
 
-              <DateSelector selectedDate={selectedDate} onSelect={setSelectedDate} />
+              <DateSelector
+                selectedDate={selectedDate}
+                onSelect={(date) => {
+                  setSelectedDate(date);
+                  setSelectedTime(null);
+                }}
+                availableDates={picker.availableDates}
+              />
               <TimeSlotGrid
                 slots={timeSlots}
                 selectedTime={selectedTime}
                 onSelect={setSelectedTime}
+                emptyMessage="No times available on this date."
               />
             </ScrollView>
           </QueryState>

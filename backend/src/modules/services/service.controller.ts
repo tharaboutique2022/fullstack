@@ -6,6 +6,7 @@ import { getRouteParam } from '../../utils/routeParams';
 import { getValidatedBody, getValidatedQuery } from '../../utils/validatedRequest';
 import type { CategoryInput, ListCatalogQuery } from '../catalog/catalog.validation';
 import type { ServiceProviderInput } from './provider.validation';
+import * as availability from '../bookings/availability.service';
 
 function isPublicRoute(req: Request): boolean {
   return (
@@ -103,3 +104,32 @@ export const updateService = updateProvider;
 
 /** @deprecated Use deleteProvider */
 export const deleteService = deleteProvider;
+
+export const getAvailability = asyncHandler(async (req: Request, res: Response) => {
+  const { date } = getValidatedQuery<{ date: string }>(req);
+  sendSuccess(res, await availability.getDayAvailability(getRouteParam(req.params.id), date), 'Availability fetched successfully');
+});
+
+export const getMonthAvailability = asyncHandler(async (req: Request, res: Response) => {
+  const { month } = getValidatedQuery<{ month: string }>(req);
+  sendSuccess(res, await availability.getMonthAvailability(getRouteParam(req.params.id), month), 'Availability fetched successfully');
+});
+
+export const listBlockedDates = asyncHandler(async (req: Request, res: Response) => {
+  sendSuccess(res, await availability.listBlockedDates(getRouteParam(req.params.id)), 'Blocked dates fetched successfully');
+});
+
+export const addBlockedDate = asyncHandler(async (req: Request, res: Response) => {
+  const { date, reason } = getValidatedBody<{ date: string; reason?: string | null }>(req);
+  sendSuccess(res, await availability.addBlockedDate(getRouteParam(req.params.id), date, reason), 'Date blocked successfully', 201);
+});
+
+export const removeBlockedDate = asyncHandler(async (req: Request, res: Response) => {
+  await availability.removeBlockedDate(getRouteParam(req.params.id), getRouteParam(req.params.blockedId));
+  sendSuccess(res, null, 'Blocked date removed successfully');
+});
+
+export const getSlotBookings = asyncHandler(async (req: Request, res: Response) => {
+  const { date } = getValidatedQuery<{ date: string }>(req);
+  sendSuccess(res, await availability.getSlotBookings(getRouteParam(req.params.id), date), 'Slot bookings fetched successfully');
+});

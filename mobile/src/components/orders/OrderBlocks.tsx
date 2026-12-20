@@ -54,13 +54,13 @@ export function OrderCard({ order, onPress }: OrderCardProps) {
     ]);
   }
 
-  async function handleSubmitReview(rating: number, comment: string) {
+  async function handleSubmitReview(rating: number, comment: string, photoUrls: string[]) {
     if (!item) return;
 
     try {
       setReviewError(null);
       if (existing) {
-        await updateReview.mutateAsync({ id: existing.id, rating, comment });
+        await updateReview.mutateAsync({ id: existing.id, rating, comment, photoUrls });
         setShowReview(false);
         return;
       }
@@ -69,6 +69,7 @@ export function OrderCard({ order, onPress }: OrderCardProps) {
         orderId: order.id,
         rating,
         comment: comment || undefined,
+        photoUrls,
       });
       setShowReview(false);
       Alert.alert('Thank you', 'Your review has been submitted.');

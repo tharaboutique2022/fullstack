@@ -35,6 +35,7 @@
     "plugins": [
       "@sentry/react-native",
       "expo-image",
+      ["expo-image-picker", { "photosPermission": "Allow Thara Boutique to access your photos so you can add them to a review." }],
       [
         "expo-notifications",
         {

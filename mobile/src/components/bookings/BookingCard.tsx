@@ -52,11 +52,11 @@ export function BookingCard({ booking, onPress }: BookingCardProps) {
     ]);
   }
 
-  async function handleSubmitReview(rating: number, comment: string) {
+  async function handleSubmitReview(rating: number, comment: string, photoUrls: string[]) {
     try {
       setReviewError(null);
       if (existing) {
-        await updateReview.mutateAsync({ id: existing.id, rating, comment });
+        await updateReview.mutateAsync({ id: existing.id, rating, comment, photoUrls });
         setShowReview(false);
         return;
       }
@@ -65,6 +65,7 @@ export function BookingCard({ booking, onPress }: BookingCardProps) {
         bookingId: booking.id,
         rating,
         comment: comment || undefined,
+        photoUrls,
       });
       setShowReview(false);
       Alert.alert('Thank you', 'Your review has been submitted.');

@@ -38,6 +38,10 @@ const concrete = (path: string, value = UUID) => path.replace(/:[A-Za-z]+/g, val
 const PUBLIC_ROUTES: Record<string, string> = {
   'GET /health': 'liveness probe',
   'GET /ready': 'readiness probe',
+  'GET /.well-known/apple-app-site-association': 'universal link association file (public by design)',
+  'GET /.well-known/assetlinks.json': 'Android app link association file (public by design)',
+  'GET /p/:id': 'share landing page, no data read',
+  'GET /s/:id': 'share landing page, no data read',
   'POST /api/payments/razorpay/webhook': 'Razorpay server call, authenticated by HMAC signature',
   'POST /api/payments/razorpay/callback': 'browser redirect from Razorpay checkout, verified by signature',
   'GET /api/payments/razorpay/callback': 'browser redirect from Razorpay checkout, verified by signature',

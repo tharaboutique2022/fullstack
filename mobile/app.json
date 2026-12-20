@@ -8,7 +8,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.tharaboutique.app"
+      "bundleIdentifier": "com.tharaboutique.app",
+      "associatedDomains": [
+        "applinks:links.tharaboutique.com"
+      ]
     },
     "android": {
       "package": "com.tharaboutique.app",
@@ -18,7 +21,29 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "links.tharaboutique.com",
+              "pathPrefix": "/p/"
+            },
+            {
+              "scheme": "https",
+              "host": "links.tharaboutique.com",
+              "pathPrefix": "/s/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -35,7 +60,12 @@
     "plugins": [
       "@sentry/react-native",
       "expo-image",
-      ["expo-image-picker", { "photosPermission": "Allow Thara Boutique to access your photos so you can add them to a review." }],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Thara Boutique to access your photos so you can add them to a review."
+        }
+      ],
       [
         "expo-notifications",
         {
@@ -45,6 +75,7 @@
       ],
       "expo-secure-store",
       "expo-status-bar"
-    ]
+    ],
+    "scheme": "tharaboutique"
   }
 }

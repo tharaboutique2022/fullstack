@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
+import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
+import { buildAppUrl } from '@/lib/deepLinks';
 import { useQueryClient } from '@tanstack/react-query';
 import { createNavigationContainerRef } from '@react-navigation/native';
 import { useAuthSession } from '@/hooks/useAuthSession';
@@ -16,13 +18,8 @@ export const navigationRef = createNavigationContainerRef<Record<string, object 
 configureForegroundNotifications();
 
 function open(target: PushTarget) {
-  const screen = target.entityType === 'order' ? 'OrderDetail' : 'BookingDetail';
-  const params =
-    target.entityType === 'order' ? { orderId: target.entityId } : { bookingId: target.entityId };
-  navigationRef.navigate('MainTabs', {
-    screen: 'Account',
-    params: { screen, params },
-  });
+  // Push taps use the same deep links as shared links.
+  void Linking.openURL(buildAppUrl(target.entityType, target.entityId));
 }
 
 /**

@@ -56,6 +56,10 @@ const rawSchema = z.object({
   SMS_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['msg91', 'console']).optional()),
   MSG91_AUTH_KEY: optionalString,
   MSG91_TEMPLATE_ID: optionalString,
+  // Deep links (task 3.12). Empty = association files are served empty (links open the web page only).
+  IOS_APP_ID: optionalString,
+  ANDROID_SHA256_FINGERPRINTS: optionalString,
+  ANDROID_PACKAGE: z.preprocess(emptyToUndefined, z.string().trim().default('com.tharaboutique.app')),
   SENTRY_TRACES_SAMPLE_RATE: z.preprocess(emptyToUndefined, z.coerce.number().min(0).max(1).default(0)),
 });
 
@@ -220,6 +224,11 @@ export function loadEnv(source: Record<string, string | undefined>) {
       provider: smsProvider as 'msg91' | 'console',
       msg91AuthKey: v.MSG91_AUTH_KEY ?? '',
       msg91TemplateId: v.MSG91_TEMPLATE_ID ?? '',
+    },
+    links: {
+      iosAppId: v.IOS_APP_ID ?? '',
+      androidPackage: v.ANDROID_PACKAGE,
+      androidSha256Fingerprints: (v.ANDROID_SHA256_FINGERPRINTS ?? '').split(',').map((x) => x.trim()).filter(Boolean),
     },
     logFormat: (v.LOG_FORMAT ?? (isProduction ? 'json' : 'pretty')) as 'json' | 'pretty',
     sentry: {

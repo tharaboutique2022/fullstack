@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { buildShareUrl } from '@/lib/deepLinks';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
@@ -102,7 +103,16 @@ export function ServiceProviderDetailScreen() {
                         <Ionicons name="call-outline" size={18} color={colors.primary} />
                         <Text style={styles.actionText}>Call</Text>
                       </Pressable>
-                      <Pressable style={styles.actionBtn}>
+                      <Pressable
+                        style={styles.actionBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Share this provider"
+                        onPress={() =>
+                          void Share.share({
+                            message: `${provider.name} on Thara Boutique: ${buildShareUrl('provider', route.params.providerId)}`,
+                          })
+                        }
+                      >
                         <Ionicons name="share-social-outline" size={18} color={colors.primary} />
                         <Text style={styles.actionText}>Share</Text>
                       </Pressable>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { buildShareUrl } from '@/lib/deepLinks';
+import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -196,6 +197,18 @@ export function ProductDetailScreen() {
                     <Text style={type.h2}>{getProductBrand(product)}</Text>
                     <Text style={type.caption}>{product.name}</Text>
                   </View>
+                  <Pressable
+                    onPress={() =>
+                      void Share.share({
+                        message: `${product.name} on Thara Boutique: ${buildShareUrl('product', route.params.productId)}`,
+                      })
+                    }
+                    style={styles.wishlistBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Share this product"
+                  >
+                    <Ionicons name="share-social-outline" size={24} color={colors.secondary} />
+                  </Pressable>
                   <Pressable
                     onPress={() => void handleToggleWishlist()}
                     style={styles.wishlistBtn}

@@ -25,6 +25,7 @@ import { adminMediaRouter, customerMediaRouter } from './modules/media/media.rou
 import { localUploadDir } from './services/storage/local.storage';
 import { razorpayWebhook } from './modules/payments/webhook.controller';
 import { globalLimiter } from './middleware/rateLimit';
+import * as linksController from './modules/links/links.controller';
 import { env } from './config/env';
 import { sendError, sendSuccess } from './utils/apiResponse';
 import { prisma } from './config/prisma';
@@ -69,6 +70,11 @@ app.get('/ready', async (_req, res) => {
 app.get('/health', (_req, res) => {
   sendSuccess(res, { status: 'ok' as const }, 'API is healthy');
 });
+
+app.get('/.well-known/apple-app-site-association', linksController.appleAppSiteAssociation);
+app.get('/.well-known/assetlinks.json', linksController.assetLinks);
+app.get('/p/:id', linksController.sharePage('product'));
+app.get('/s/:id', linksController.sharePage('provider'));
 
 // Health checks (load balancer, uptime monitors) must never be rate limited.
 app.use(globalLimiter);

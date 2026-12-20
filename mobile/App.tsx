@@ -7,6 +7,7 @@ import { navigationRef, PushController } from '@/components/notifications/PushCo
 import { queryClient } from '@/lib/queryClient';
 import { OfflineBanner } from '@/components/layout/OfflineBanner';
 import { RootNavigator } from '@/navigation/RootNavigator';
+import { linking } from '@/lib/deepLinks';
 import { initSentry, Sentry } from '@/lib/sentry';
 
 initSentry();
@@ -16,7 +17,7 @@ function App() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthBootstrap>
-          <NavigationContainer ref={navigationRef}>
+          <NavigationContainer ref={navigationRef} linking={linking}>
             <StatusBar style="dark" />
             <PushController />
             <RootNavigator />

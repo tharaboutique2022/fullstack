@@ -1,4 +1,4 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getErrorMessage } from '@/lib/apiClient';
 import { colors } from '@/theme/styles';
 
@@ -9,6 +9,7 @@ interface QueryStateProps {
   children: React.ReactNode;
   emptyMessage?: string;
   isEmpty?: boolean;
+  onRetry?: () => void;
 }
 
 export function QueryState({
@@ -18,6 +19,7 @@ export function QueryState({
   children,
   emptyMessage = 'No data found',
   isEmpty = false,
+  onRetry,
 }: QueryStateProps) {
   if (isLoading) {
     return (
@@ -32,6 +34,11 @@ export function QueryState({
     return (
       <View style={styles.errorBox}>
         <Text style={styles.errorText}>{getErrorMessage(error)}</Text>
+        {onRetry ? (
+          <Pressable onPress={onRetry} accessibilityRole="button" accessibilityLabel="Retry">
+            <Text style={styles.errorText}>Tap to retry</Text>
+          </Pressable>
+        ) : null}
       </View>
     );
   }

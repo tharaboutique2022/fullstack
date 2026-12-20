@@ -36,6 +36,10 @@ export function SearchScreen() {
   const discoverQuery = useDiscoverProducts();
   const productsQuery = useSearchProducts(debouncedQuery);
   const providersQuery = useSearchProviders(debouncedQuery);
+  const searchItems = useMemo(
+    () => productsQuery.data?.pages.flatMap((p) => p.items) ?? [],
+    [productsQuery.data]
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query.trim()), 300);
@@ -82,7 +86,7 @@ export function SearchScreen() {
     <Screen edges={['top', 'left', 'right']}>
       <ScreenContent style={styles.content}>
         <View style={styles.searchRow}>
-          <Pressable onPress={() => navigation.goBack()} style={styles.iconBtn}>
+          <Pressable onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Go back">
             <Ionicons name="arrow-back" size={22} color={colors.secondary} />
           </Pressable>
           <View style={styles.searchInputWrap}>
@@ -91,24 +95,36 @@ export function SearchScreen() {
               value={query}
               onChangeText={setQuery}
               placeholder="Search..."
+              accessibilityLabel="Search products and services"
               placeholderTextColor={colors.mutedLight}
               style={styles.searchInput}
               returnKeyType="search"
               onSubmitEditing={() => handleSubmitSearch(query)}
             />
             {query.length > 0 ? (
-              <Pressable onPress={() => setQuery('')} style={styles.clearBtn}>
+              <Pressable onPress={() => setQuery('')} style={styles.clearBtn} accessibilityRole="button" accessibilityLabel="Clear search">
                 <Ionicons name="close" size={18} color={colors.muted} />
               </Pressable>
             ) : null}
           </View>
         </View>
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scroll}
+          scrollEventThrottle={200}
+          onScroll={({ nativeEvent }) => {
+            const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
+            const nearEnd = layoutMeasurement.height + contentOffset.y >= contentSize.height - 400;
+            if (nearEnd && showResults && productsQuery.hasNextPage && !productsQuery.isFetchingNextPage) {
+              void productsQuery.fetchNextPage();
+            }
+          }}
+        >
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Search history</Text>
             {history.length > 0 ? (
-              <Pressable onPress={() => void clearAll()} style={styles.trashBtn}>
+              <Pressable onPress={() => void clearAll()} style={styles.trashBtn} accessibilityRole="button" accessibilityLabel="Clear search history">
                 <Ionicons name="trash-outline" size={18} color={colors.danger} />
               </Pressable>
             ) : null}
@@ -116,7 +132,7 @@ export function SearchScreen() {
 
           <View style={styles.chipsWrap}>
             {historyChips.map((term) => (
-              <Pressable key={term} style={styles.chip} onPress={() => handleChipPress(term)}>
+              <Pressable key={term} style={styles.chip} onPress={() => handleChipPress(term)} accessibilityRole="button" accessibilityLabel={`Search for ${term}`}>
                 <Text style={styles.chipText}>{term}</Text>
               </Pressable>
             ))}
@@ -125,21 +141,28 @@ export function SearchScreen() {
           {showResults ? (
             <>
               <Text style={[styles.sectionTitle, styles.sectionGap]}>Results</Text>
-              {productsQuery.isLoading || providersQuery.isLoading ? (
+              {productsQuery.isError ? (
+                <Pressable onPress={() => void productsQuery.refetch()} accessibilityRole="button" accessibilityLabel="Retry search">
+                  <Text style={type.caption}>Could not search. Tap to retry.</Text>
+                </Pressable>
+              ) : productsQuery.isLoading || providersQuery.isLoading ? (
                 <ActivityIndicator color={colors.primary} style={styles.loader} />
               ) : (
                 <>
-                  {!productsQuery.data?.items.length && !providersQuery.data?.items.length ? (
+                  {!searchItems.length && !providersQuery.data?.items.length ? (
                     <Text style={type.caption}>No results for “{debouncedQuery}”</Text>
                   ) : null}
-                  {productsQuery.data?.items.length ? (
+                  {searchItems.length ? (
                     <SearchDiscoverGrid
-                      products={productsQuery.data.items}
+                      products={searchItems}
                       onPressProduct={(product) => {
                         void saveTerm(debouncedQuery);
                         openProduct(product);
                       }}
                     />
+                  ) : null}
+                  {productsQuery.isFetchingNextPage ? (
+                    <ActivityIndicator color={colors.primary} style={styles.loader} />
                   ) : null}
                   {providersQuery.data?.items.length ? (
                     <View style={styles.providersBlock}>
@@ -148,6 +171,8 @@ export function SearchScreen() {
                         <Pressable
                           key={provider.id}
                           style={styles.providerRow}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Service ${provider.name}`}
                           onPress={() => {
                             void saveTerm(debouncedQuery);
                             navigation.navigate('MainTabs', {

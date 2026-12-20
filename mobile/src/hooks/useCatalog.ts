@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { ProductCategoryKind } from '@ecomm/shared/api.types';
 import { catalogApi } from '@/api/catalog';
 
@@ -167,9 +167,12 @@ export function useDiscoverProducts() {
 }
 
 export function useSearchProducts(query: string, enabled = true) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: catalogKeys.searchProducts(query),
-    queryFn: () => catalogApi.products({ search: query, limit: 30 }),
+    queryFn: ({ pageParam }) => catalogApi.products({ search: query, limit: 20, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: (last) =>
+      last.pagination.page < last.pagination.totalPages ? last.pagination.page + 1 : undefined,
     enabled: enabled && query.trim().length >= 2,
   });
 }

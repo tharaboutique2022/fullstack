@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthBootstrap } from '@/components/auth/AuthBootstrap';
 import { navigationRef, PushController } from '@/components/notifications/PushController';
 import { queryClient } from '@/lib/queryClient';
+import { OfflineBanner } from '@/components/layout/OfflineBanner';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { initSentry, Sentry } from '@/lib/sentry';
 
@@ -19,6 +20,7 @@ function App() {
             <StatusBar style="dark" />
             <PushController />
             <RootNavigator />
+            <OfflineBanner />
           </NavigationContainer>
         </AuthBootstrap>
       </QueryClientProvider>

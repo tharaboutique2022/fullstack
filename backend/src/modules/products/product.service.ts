@@ -18,6 +18,7 @@ import type { ProductOptionInput, ProductVariantInput } from './variant.utils';
 import { deriveStockStatus } from '../stock/stock.service';
 import { getOptionValueText } from './variant.utils';
 import { markAssetsAttached } from '../media/media.service';
+import { rankProductIds } from './product.search';
 import { resolveGallery, syncCoverToGallery, writeGallery } from './product.images';
 
 function productImageUrls(data: Partial<ProductInput>): string[] {
@@ -38,17 +39,6 @@ interface ListOptions extends Partial<PaginationQuery> {
   minPrice?: number;
   maxPrice?: number;
   activeOnly?: boolean;
-}
-
-function buildProductSearchFilter(search?: string) {
-  if (!search) return {};
-  return {
-    OR: [
-      { name: { contains: search, mode: 'insensitive' as const } },
-      { description: { contains: search, mode: 'insensitive' as const } },
-      { slug: { contains: search, mode: 'insensitive' as const } },
-    ],
-  };
 }
 
 async function syncProductVariants(
@@ -290,6 +280,8 @@ export async function listProducts({
   page = 1,
   limit = 10,
 }: ListOptions = {}) {
+  // Ranked search: candidates come from SQL (exact, prefix, then similarity), other filters apply on top.
+  const rankedIds = search?.trim() ? await rankProductIds(search) : null;
   const categoryFilter = categoryId
     ? await buildCategoryProductFilter(categoryId, departmentId)
     : {};
@@ -307,7 +299,7 @@ export async function listProducts({
           },
         }
       : {}),
-    ...buildProductSearchFilter(search),
+    ...(rankedIds ? { id: { in: rankedIds } } : {}),
   };
 
   const orderBy =
@@ -316,6 +308,18 @@ export async function listProducts({
       : sort === 'price_desc'
         ? { price: 'desc' as const }
         : { createdAt: 'desc' as const };
+
+  if (rankedIds && sort === 'newest') {
+    // Relevance order: fetch matches, order by rank, then slice the requested page.
+    const matches = await prisma.product.findMany({ where, include: productWithVariantsInclude });
+    const rank = new Map(rankedIds.map((id, i) => [id, i]));
+    matches.sort((x, y) => (rank.get(x.id) ?? 0) - (rank.get(y.id) ?? 0));
+    const pageItems = matches.slice((page - 1) * limit, page * limit);
+    return {
+      items: pageItems.map((product) => serializeProduct(product as ProductWithVariants)),
+      pagination: { page, limit, total: matches.length, totalPages: Math.ceil(matches.length / limit) || 1 },
+    };
+  }
 
   const [rawItems, total] = await Promise.all([
     prisma.product.findMany({

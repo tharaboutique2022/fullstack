@@ -17,7 +17,7 @@ function getTransport() {
   });
 }
 
-export async function sendEmail(input: { to: string; subject: string; text: string }) {
+export async function sendEmail(input: { to: string; subject: string; text: string; attachments?: Array<{ filename: string; content: Buffer }> }) {
   const transport = getTransport();
   if (!transport) {
     if (env.nodeEnv !== 'production') {
@@ -31,6 +31,7 @@ export async function sendEmail(input: { to: string; subject: string; text: stri
     to: input.to,
     subject: input.subject,
     text: input.text,
+    ...(input.attachments ? { attachments: input.attachments } : {}),
   });
 
   return { sent: true as const, devLogged: false as const };
@@ -62,4 +63,8 @@ export async function sendBookingUpdateEmail(to: string, bookingNumber: string, 
 
 export async function sendProviderAlertEmail(to: string, subject: string, text: string) {
   return sendEmail({ to, subject: `${env.appName} ${subject}`, text });
+}
+
+export async function sendInvoiceEmail(to: string, subject: string, text: string, attachment: { filename: string; content: Buffer }) {
+  return sendEmail({ to, subject, text, attachments: [attachment] });
 }

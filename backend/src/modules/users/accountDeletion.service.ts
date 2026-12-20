@@ -7,6 +7,7 @@ import { verifyOtpForUser, requestOtp } from '../auth/otp.service';
 import { sendEmail } from '../../services/email.service';
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
+import { scrubBuyerForUser } from '../invoices/invoice.service';
 
 /** What stops an account from being deleted right now (empty list = it can be deleted). */
 export async function getDeletionBlockers(userId: string): Promise<string[]> {
@@ -75,6 +76,7 @@ export async function deleteAccount(userId: string, proof: { password?: string; 
     await tx.order.updateMany({ where: { userId }, data: { shippingAddress: null, contactPhone: null, notes: null } });
     await tx.booking.updateMany({ where: { userId }, data: { contactPhone: null, alternatePhone: null, notes: null } });
     await tx.returnRequestPhoto.deleteMany({ where: { returnRequest: { userId } } });
+    await scrubBuyerForUser(tx, userId);
     await tx.user.update({
       where: { id: userId },
       data: {

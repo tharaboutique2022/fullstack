@@ -921,3 +921,14 @@ export interface AdminSettingsResponse {
   settings: Record<string, string>;
   defaults: Record<string, string>;
 }
+
+export interface InvoiceSummary {
+  id: string;
+  number: string;
+  kind: 'invoice' | 'credit_note';
+  /** False means a plain receipt (no GSTIN configured when it was issued). */
+  taxInvoice: boolean;
+  orderId: string;
+  issuedAt: string;
+  amount: string;
+}

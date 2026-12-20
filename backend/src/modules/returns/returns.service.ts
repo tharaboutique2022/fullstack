@@ -24,6 +24,8 @@ import type {
   RefundReturnInput,
   RejectReturnInput,
 } from './returns.validation';
+import { emailInvoice } from '../invoices/invoice.email';
+import { safeIssueCreditNote } from '../invoices/invoice.service';
 import { orderFees, returnInclude, serializeReturn, sumItems, type ReturnRow } from './returns.serializer';
 
 const WINDOW_MS = RETURN_WINDOW_DAYS * 24 * 3600_000;
@@ -395,6 +397,8 @@ export async function refundReturn(id: string, input: RefundReturnInput, adminId
       data: { status: 'refunded', refundedAt: new Date(), refundAmount: refundedAmount, shippingRefund: shippingPart },
     });
     if (finalized.count === 1) {
+      const creditNote = await safeIssueCreditNote(id);
+      if (creditNote) void emailInvoice(creditNote, row.user.email, row.order.orderNumber);
       void notifyCustomer(
         row,
         'Refund issued',

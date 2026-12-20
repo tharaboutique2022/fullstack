@@ -10,6 +10,7 @@ import { UNPAID_ORDER_EXPIRY_MINUTES } from '@ecomm/shared';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen, ScreenContent } from '@/components/layout/Screen';
 import { CheckoutSectionCard } from '@/components/orders/OrderBlocks';
+import { InvoiceList } from '@/components/orders/InvoiceList';
 import { OrderEventTimeline, StatusTimeline } from '@/components/orders/StatusTimeline';
 import { QueryState } from '@/components/QueryState';
 import { CancelReasonModal } from '@/components/ui/CancelReasonModal';
@@ -210,6 +211,8 @@ export function OrderDetailScreen() {
                   Payment: {getPaymentMethodLabel(order.paymentMethod)} · {getPaymentStatusLabel(order.paymentStatus)}
                 </Text>
               </View>
+
+              {order.paymentStatus === 'paid' || order.paymentStatus === 'refunded' ? <InvoiceList orderId={order.id} /> : null}
 
               {canRetryPayment(order) ? (
                 <Pressable

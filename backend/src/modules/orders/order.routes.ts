@@ -3,6 +3,7 @@ import { authenticate } from '../../middleware/auth';
 import { userActionLimiter } from '../../middleware/rateLimit';
 import { validate, validateQuery } from '../../middleware/errorHandler';
 import * as orderController from './order.controller';
+import { listAdminOrderInvoices, listMyOrderInvoices } from '../invoices/invoice.controller';
 import {
   addOrderNoteSchema,
   createOrderSchema,
@@ -18,6 +19,7 @@ router.use(authenticate);
 router.get('/checkout-quote', orderController.getCheckoutQuote);
 router.get('/', orderController.listOrders);
 router.get('/:id', orderController.getOrder);
+router.get('/:id/invoices', listMyOrderInvoices);
 router.post('/:id/cancel', validate(cancelOrderSchema), orderController.cancelOrder);
 router.post('/', userActionLimiter, validate(createOrderSchema), orderController.createOrder);
 
@@ -34,6 +36,7 @@ adminRouter.patch(
   validate(updateOrderStatusSchema),
   orderController.updateOrderStatus
 );
+adminRouter.get('/:id/invoices', listAdminOrderInvoices);
 adminRouter.post('/:id/retry-refund', orderController.retryOrderRefund);
 adminRouter.post('/:id/notes', validate(addOrderNoteSchema), orderController.addOrderNote);
 

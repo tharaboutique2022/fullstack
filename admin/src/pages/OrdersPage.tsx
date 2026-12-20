@@ -5,6 +5,7 @@ import { formatInstantInTimeZone, formatIndianMobileDisplay } from '@ecomm/share
 import { useAdminOrders, useOrderNoteMutation, useOrderStatusMutation, useRetryOrderRefundMutation } from '@/hooks/useOperations';
 import { QueryState } from '@/components/QueryState';
 import { Modal } from '@/components/Modal';
+import { OrderInvoices } from '@/components/OrderInvoices';
 import { getErrorMessage } from '@/lib/apiClient';
 
 const ORDER_STATUSES: OrderStatus[] = [
@@ -443,6 +444,8 @@ export function OrdersPage() {
                 <span>₹{selectedOrder.totalAmount}</span>
               </div>
             </div>
+
+            {selectedOrder.paymentStatus === 'paid' || selectedOrder.paymentStatus === 'refunded' ? <OrderInvoices orderId={selectedOrder.id} /> : null}
 
             {selectedOrder.notes ? (
               <>

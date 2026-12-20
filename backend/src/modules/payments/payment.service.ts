@@ -18,6 +18,8 @@ import { ensurePaymentCaptured, findCapturedPayment } from './payment.capture';
 import { isExtraPayment, refundExtraPayment } from './extraPayment.service';
 import { logger } from '../../utils/logger';
 import { alertProvider } from '../bookings/bookingAlerts.service';
+import { emailInvoice } from '../invoices/invoice.email';
+import { safeIssueInvoice } from '../invoices/invoice.service';
 import type { VerifyPaymentInput } from './payment.validation';
 
 async function loadPayableOrder(userId: string, orderId: string) {
@@ -122,6 +124,11 @@ export async function markOrderPaidOnce(orderId: string, txnId: string, paymentR
     where: { id: orderId },
     include: { ...orderInclude, user: { select: { id: true, email: true } } },
   });
+  if (changed && fresh) {
+    // Invoice or receipt for the paid order; a problem here is logged and retried on the next download, never fails the payment.
+    const invoice = await safeIssueInvoice(orderId);
+    if (invoice) void emailInvoice(invoice, fresh.user.email, fresh.orderNumber);
+  }
   return fresh ? { order: fresh, changed } : null;
 }
 

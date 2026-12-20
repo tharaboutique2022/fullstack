@@ -43,6 +43,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'GET /delete-account': 'public page explaining how to delete an account',
   'POST /delete-account': 'public request form for people who lost the app; only emails the owner, rate limited',
   'GET /api/app-config': 'minimum and latest app version and maintenance flag; the app reads it before sign-in',
+  'GET /api/invoices/:id/download': 'invoice PDF; authorised by a signed 5 minute link made for the owner (tests/invoices.test.ts)',
   'GET /legal/:slug': 'public policy pages (store listings need a public URL)',
   'GET /api/settings/public': 'support contact, fees and FAQ, shown to everyone',
   'GET /api/content/:slug': 'public policy text',
@@ -86,6 +87,8 @@ const OWNERSHIP: Record<string, 'idor-tested' | 'scoped-to-session'> = {
   'POST /api/orders/:id/cancel': 'idor-tested',
   'GET /api/returns/eligibility/:orderId': 'idor-tested', // tests/returns.test.ts
   'GET /api/returns/:id': 'idor-tested', // tests/returns.test.ts
+  'GET /api/orders/:id/invoices': 'idor-tested', // tests/invoices.test.ts
+  'POST /api/invoices/:id/link': 'idor-tested', // tests/invoices.test.ts
   'PATCH /api/reviews/:id': 'idor-tested', // tests/reviews.test.ts
   'DELETE /api/reviews/:id': 'idor-tested', // tests/reviews.test.ts
   'POST /api/reviews/:id/report': 'idor-tested', // tests/reviews.test.ts

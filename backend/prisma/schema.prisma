@@ -542,6 +542,7 @@ model Order {
   events OrderEvent[]
   returnRequests ReturnRequest[]
   refunds Refund[]
+  invoices Invoice[]
   couponRedemption CouponRedemption?
 
   @@unique([userId, idempotencyKey])
@@ -1019,4 +1020,51 @@ model ContentPage {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("content_pages")
+}
+
+enum InvoiceKind {
+  invoice
+  credit_note
+}
+
+/// A tax invoice / receipt (kind invoice) or a credit note, with seller and buyer copied at issue time.
+/// Numbers come from invoice_counters inside the issuing transaction, so there are no gaps or duplicates.
+/// Partial unique indexes (in the migration SQL): one invoice per order, one credit note per return request.
+model Invoice {
+  id              String      @id @default(uuid())
+  /// TB/2026-27/000001 (credit notes: TB/CN/2026-27/000001)
+  number          String      @unique
+  kind            InvoiceKind
+  /// True only when issued with a GSTIN; false means a plain receipt.
+  taxInvoice      Boolean     @map("tax_invoice")
+  orderId         String      @map("order_id")
+  returnRequestId String?     @map("return_request_id")
+  financialYear   String      @map("financial_year")
+  sequence        Int
+  issuedAt        DateTime    @default(now()) @map("issued_at")
+  amount          Decimal     @db.Decimal(10, 2)
+  /// { legalName, gstin, address, state }
+  seller          Json
+  /// { name, email, phone, address, state }. Blanked when the customer deletes their account.
+  buyer           Json
+  /// Line items with taxable value and tax split.
+  lines           Json
+  /// { subtotal, discount, shipping, platformFee, taxable, cgst, sgst, igst, total, gstRatePercent, intraState }
+  totals          Json
+  createdAt       DateTime    @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@unique([kind, financialYear, sequence])
+  @@index([orderId])
+  @@map("invoices")
+}
+
+model InvoiceCounter {
+  kind          InvoiceKind
+  financialYear String      @map("financial_year")
+  lastSeq       Int         @default(0) @map("last_seq")
+
+  @@id([kind, financialYear])
+  @@map("invoice_counters")
 }

@@ -29,6 +29,7 @@ import { localUploadDir } from './services/storage/local.storage';
 import { razorpayWebhook } from './modules/payments/webhook.controller';
 import { authLimiter, globalLimiter } from './middleware/rateLimit';
 import * as linksController from './modules/links/links.controller';
+import invoiceRoutes, { invoiceAdminRouter } from './modules/invoices/invoice.routes';
 import { settingsRouter, contentRouter, settingsAdminRouter, contentAdminRouter } from './modules/settings/settings.routes';
 import { getAppConfig } from './modules/settings/appConfig';
 import { legalPage } from './modules/settings/settings.controller';
@@ -103,6 +104,7 @@ app.use('/api/cart', cartRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/returns', returnRoutes);
+app.use('/api/invoices', invoiceRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/coupons', couponRouter);
 app.use('/api/wishlist', wishlistRoutes);
@@ -123,6 +125,7 @@ app.use('/api/admin/reconciliation', authenticate, authorize('admin'), reconcili
 app.use('/api/admin/bookings', authenticate, authorize('admin'), bookingAdminRouter);
 app.use('/api/admin/settings', authenticate, authorize('admin'), settingsAdminRouter);
 app.use('/api/admin/content', authenticate, authorize('admin'), contentAdminRouter);
+app.use('/api/admin/invoices', authenticate, authorize('admin'), invoiceAdminRouter);
 app.use('/api/admin/media', authenticate, authorize('admin'), adminMediaRouter);
 
 app.use(notFoundHandler);

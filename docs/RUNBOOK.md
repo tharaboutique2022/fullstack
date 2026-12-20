@@ -148,3 +148,15 @@ Owner action (any monitor works; UptimeRobot and Better Stack have free tiers):
 ## 10. Incident log
 
 Keep a dated list (date, what broke, how long, cause, what changed). A few lines each. Review it quarterly.
+
+## 11. Phase 4 operations
+
+**Maintenance mode / blocking an old app version.** Admin > Content & Settings > "App versions and maintenance": tick *Maintenance mode* and save to show every app user a "Back soon" screen with your message (apps re-check when they come to the foreground); untick to reopen. To force an update, raise the platform's *minimum version*; the app then shows a blocking Update screen with the store link. The apps fail open: if `GET /api/app-config` itself is down the app still opens.
+
+**Fees look wrong.** New orders use the fee settings at the moment of ordering; old orders keep what they were charged. Check admin > Content & Settings > Order fees.
+
+**Invoice or receipt missing.** Issuing never blocks a payment. If it failed, the error is in the logs ("invoice issue failed"); the invoice is created the next time the customer or an admin opens the order's invoices. Numbers are gap-free per financial year; never edit the `invoices` or `invoice_counters` tables by hand. To switch from receipts to GST invoices, fill GSTIN, legal name, address and state in admin; only invoices issued afterwards change, old ones keep their snapshot.
+
+**Account deletion requests by email.** People who lost the app use the form at `/delete-account`; it emails `OWNER_EMAIL`. Confirm the requester owns that email (reply and wait for an answer), then ask them to sign in and delete in the app, or, if they cannot, anonymize the user in a database shell by the same rules as `accountDeletion.service.ts` (do not delete the row: orders and invoices point to it). An account with an undelivered order or upcoming booking cannot be deleted until it is finished or cancelled.
+
+**Policy page changes.** Edit in admin; the public page and the app update at once. Keep a copy of what the text said when a customer accepted it if your lawyer asks.

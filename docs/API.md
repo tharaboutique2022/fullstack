@@ -435,3 +435,207 @@ Admin site: **Payment issues**. Needs live Razorpay credentials in the environme
 - every body route gets malformed JSON (400), an oversized body (413 outside admin) and six hostile payloads (never 5xx); every GET gets hostile path/query values (never 5xx).
 
 When this suite fails after adding a route, protect the route (or add it to `PUBLIC_ROUTES` on purpose); when an `OWNERSHIP` entry is missing, write the IDOR test for it. The suite found one real bug while it was written (`GET /api/admin/users?page=-1` returned 500); it is fixed.
+
+---
+
+## Phase 4 endpoints (launch and compliance)
+
+### App settings, policy pages and app config (task 4.1, 4.3)
+| Method | Endpoint | Auth | Notes |
+|---|---|---|---|
+| GET | `/api/settings/public` | No | `{ supportEmail, supportPhone, supportWhatsapp, supportHours, flatShippingFee, platformFee, freeShippingAbove, faq[], pages[] }`. Nothing private (no GSTIN, no invoice details) |
+| GET | `/api/content/:slug` | No | `{ slug, title, body (markdown), updatedAt, isDraftDefault }` for `privacy`, `terms`, `refund`, `shipping`, `about`; unknown slug is 404 |
+| GET | `/legal/:slug` | No | Same page as simple HTML (the public URL for the app stores) |
+| GET | `/api/app-config` | No | `{ ios: { minVersion, latestVersion, storeUrl }, android: {...}, maintenance: { enabled, message } }`, `Cache-Control: no-store`. The app compares its own version (numeric, 1.10 > 1.9): below `minVersion` = blocking Update screen, below `latestVersion` = dismissible banner; `maintenance.enabled` blocks the app. The app opens normally if this call fails |
+| GET / PUT | `/api/admin/settings` | Admin | GET returns `{ settings, defaults }`. PUT takes any subset of the setting keys (fees, support, versions, maintenance, GSTIN and invoice details, `faq` as `[{ q, a }]`); invalid values are 400 |
+| GET | `/api/admin/content` | Admin | All five pages (saved text, or the built-in draft) |
+| PUT | `/api/admin/content/:slug` | Admin | `{ title, body }` |
+
+Fees: `flatShippingFee`, `platformFee` and the optional `freeShippingAbove` (shipping is 0 when the discounted subtotal reaches it) decide new order totals on the server. The fees charged are stored on each order (`platformFee`, `shippingCharge` in the order JSON), so changing a setting never changes old orders.
+
+### Account deletion (task 4.2)
+| Method | Endpoint | Auth | Notes |
+|---|---|---|---|
+| GET | `/api/users/me/deletion-status` | User | `{ canDelete, blockers[] }`. Blocked by an order that is not delivered or cancelled, an open return, a pending refund, or an upcoming booking |
+| POST | `/api/users/me/deletion-code` | User | Sends a 6-digit SMS code to the user's verified phone (for people without a usable password) |
+| POST | `/api/users/me/delete` | User | `{ password }` **or** `{ code }`. 409 with the reasons when blocked. On success personal data is erased, sessions are revoked and the account cannot sign in again. Orders, bookings and invoices stay without name, phone, email and address |
+| GET / POST | `/delete-account` | No | Public web page (Google Play requirement) explaining the process, with an email form for people who lost the app. The POST only emails the owner and answers the same for every address |
+
+### Invoices (task 4.4)
+| Method | Endpoint | Auth | Notes |
+|---|---|---|---|
+| GET | `/api/orders/:id/invoices` | User (owner) | `[{ id, number, kind: invoice\|credit_note, taxInvoice, issuedAt, amount }]`. A paid order with no invoice yet gets one |
+| POST | `/api/invoices/:id/link` | User (owner) | `{ url, expiresInSeconds: 300 }`: a signed link for one invoice |
+| GET | `/api/invoices/:id/download?t=<token>` | Signed link | The PDF. Needs the token from the line above; a login token does not work |
+| GET | `/api/admin/orders/:id/invoices` | Admin | Same list for any order |
+| GET | `/api/admin/invoices/:id/pdf` | Admin | The PDF |
+
+Without a GSTIN (and legal name, address and state) in admin settings the document is a plain **Receipt** numbered `TB/2026-27/000001`; with them it is a **Tax invoice** (prices GST-inclusive, CGST+SGST when the delivery address is in the seller's state, otherwise IGST, rate from setting `gstRatePercent`). A refunded return gets a **credit note** `TB/CN/2026-27/000001`. Numbers restart each financial year (April to March, IST) and never have gaps or duplicates.
+
+## Complete route index
+
+Generated from the running app (same list the security test checks). "user" = any signed-in customer (owner-scoped where the path has an id), "admin" = admin role.
+
+| Method | Path | Auth |
+|---|---|---|
+| GET | `/.well-known/apple-app-site-association` | public |
+| GET | `/.well-known/assetlinks.json` | public |
+| DELETE | `/api/addresses/:id` | user |
+| PUT | `/api/addresses/:id` | user |
+| GET | `/api/addresses/default` | user |
+| GET | `/api/addresses` | user |
+| POST | `/api/addresses` | user |
+| PATCH | `/api/admin/bookings/:id/payment` | admin |
+| POST | `/api/admin/bookings/:id/retry-refund` | admin |
+| PATCH | `/api/admin/bookings/:id/status` | admin |
+| GET | `/api/admin/bookings/:id` | admin |
+| GET | `/api/admin/bookings/today` | admin |
+| GET | `/api/admin/bookings` | admin |
+| PUT | `/api/admin/content/:slug` | admin |
+| GET | `/api/admin/content` | admin |
+| PATCH | `/api/admin/coupons/:id` | admin |
+| GET | `/api/admin/coupons` | admin |
+| POST | `/api/admin/coupons` | admin |
+| GET | `/api/admin/invoices/:id/pdf` | admin |
+| POST | `/api/admin/media` | admin |
+| GET | `/api/admin/orders/:id/invoices` | admin |
+| POST | `/api/admin/orders/:id/notes` | admin |
+| POST | `/api/admin/orders/:id/retry-refund` | admin |
+| PATCH | `/api/admin/orders/:id/status` | admin |
+| GET | `/api/admin/orders/:id` | admin |
+| GET | `/api/admin/orders` | admin |
+| DELETE | `/api/admin/product-categories/:id` | admin |
+| PUT | `/api/admin/product-categories/:id` | admin |
+| GET | `/api/admin/product-categories` | admin |
+| POST | `/api/admin/product-categories` | admin |
+| DELETE | `/api/admin/products/:id` | admin |
+| PUT | `/api/admin/products/:id` | admin |
+| GET | `/api/admin/products` | admin |
+| POST | `/api/admin/products` | admin |
+| GET | `/api/admin/reconciliation/issues` | admin |
+| GET | `/api/admin/reconciliation/latest` | admin |
+| POST | `/api/admin/reconciliation/run` | admin |
+| POST | `/api/admin/returns/:id/approve` | admin |
+| POST | `/api/admin/returns/:id/close` | admin |
+| POST | `/api/admin/returns/:id/receive` | admin |
+| POST | `/api/admin/returns/:id/refund` | admin |
+| POST | `/api/admin/returns/:id/reject` | admin |
+| GET | `/api/admin/returns/:id` | admin |
+| GET | `/api/admin/returns` | admin |
+| POST | `/api/admin/reviews/:id/hide` | admin |
+| POST | `/api/admin/reviews/:id/restore` | admin |
+| GET | `/api/admin/reviews` | admin |
+| DELETE | `/api/admin/service-categories/:id` | admin |
+| PUT | `/api/admin/service-categories/:id` | admin |
+| GET | `/api/admin/service-categories` | admin |
+| POST | `/api/admin/service-categories` | admin |
+| DELETE | `/api/admin/service-providers/:id/blocked-dates/:blockedId` | admin |
+| GET | `/api/admin/service-providers/:id/blocked-dates` | admin |
+| POST | `/api/admin/service-providers/:id/blocked-dates` | admin |
+| GET | `/api/admin/service-providers/:id/slot-bookings` | admin |
+| GET | `/api/admin/service-providers/:id/time-slots` | admin |
+| DELETE | `/api/admin/service-providers/:id` | admin |
+| PUT | `/api/admin/service-providers/:id` | admin |
+| GET | `/api/admin/service-providers` | admin |
+| POST | `/api/admin/service-providers` | admin |
+| DELETE | `/api/admin/services/:id` | admin |
+| PUT | `/api/admin/services/:id` | admin |
+| GET | `/api/admin/services` | admin |
+| POST | `/api/admin/services` | admin |
+| GET | `/api/admin/settings` | admin |
+| PUT | `/api/admin/settings` | admin |
+| GET | `/api/admin/users` | admin |
+| GET | `/api/app-config` | public |
+| POST | `/api/auth/forgot-password` | public |
+| POST | `/api/auth/login` | public |
+| POST | `/api/auth/logout` | public |
+| PATCH | `/api/auth/me/password` | user |
+| POST | `/api/auth/me/phone/request` | user |
+| POST | `/api/auth/me/phone/verify` | user |
+| GET | `/api/auth/me` | user |
+| PATCH | `/api/auth/me` | user |
+| POST | `/api/auth/otp/request` | public |
+| POST | `/api/auth/otp/verify` | public |
+| POST | `/api/auth/refresh` | public |
+| POST | `/api/auth/register` | public |
+| POST | `/api/auth/reset-password` | public |
+| POST | `/api/bookings/:id/cancel` | user |
+| POST | `/api/bookings/:id/reschedule` | user |
+| GET | `/api/bookings/:id` | user |
+| GET | `/api/bookings` | user |
+| POST | `/api/bookings` | user |
+| DELETE | `/api/cart/items/:id` | user |
+| PATCH | `/api/cart/items/:id` | user |
+| POST | `/api/cart/items` | user |
+| POST | `/api/cart/merge` | user |
+| DELETE | `/api/cart` | user |
+| GET | `/api/cart` | user |
+| GET | `/api/categories/products` | public |
+| GET | `/api/categories/services` | public |
+| GET | `/api/content/:slug` | public |
+| POST | `/api/coupons/validate` | user |
+| GET | `/api/invoices/:id/download` | public |
+| POST | `/api/invoices/:id/link` | user |
+| POST | `/api/media` | user |
+| POST | `/api/notifications/:id/read` | user |
+| POST | `/api/notifications/devices/unregister` | user |
+| POST | `/api/notifications/devices` | user |
+| GET | `/api/notifications/preferences` | user |
+| PUT | `/api/notifications/preferences` | user |
+| POST | `/api/notifications/read-all` | user |
+| GET | `/api/notifications/unread-count` | user |
+| GET | `/api/notifications` | user |
+| POST | `/api/orders/:id/cancel` | user |
+| GET | `/api/orders/:id/invoices` | user |
+| GET | `/api/orders/:id` | user |
+| GET | `/api/orders/checkout-quote` | user |
+| GET | `/api/orders` | user |
+| POST | `/api/orders` | user |
+| POST | `/api/payments/bookings/:id/initiate` | user |
+| POST | `/api/payments/bookings/:id/sync` | user |
+| POST | `/api/payments/orders/:id/initiate` | user |
+| GET | `/api/payments/orders/:id/status` | user |
+| POST | `/api/payments/orders/:id/sync` | user |
+| GET | `/api/payments/razorpay/callback` | public |
+| POST | `/api/payments/razorpay/callback` | public |
+| GET | `/api/payments/razorpay/complete` | public |
+| POST | `/api/payments/razorpay/verify` | user |
+| POST | `/api/payments/razorpay/webhook` | public |
+| GET | `/api/products/:id` | public |
+| GET | `/api/products` | public |
+| GET | `/api/returns/:id` | user |
+| GET | `/api/returns/eligibility/:orderId` | user |
+| GET | `/api/returns` | user |
+| POST | `/api/returns` | user |
+| POST | `/api/reviews/:id/report` | user |
+| DELETE | `/api/reviews/:id` | user |
+| PATCH | `/api/reviews/:id` | user |
+| GET | `/api/reviews/mine` | user |
+| GET | `/api/reviews/products/:productId` | public |
+| POST | `/api/reviews/products` | user |
+| GET | `/api/reviews/providers/:providerId` | public |
+| POST | `/api/reviews/services` | user |
+| GET | `/api/service-providers/:id/availability/month` | public |
+| GET | `/api/service-providers/:id/availability` | public |
+| GET | `/api/service-providers/:id/time-slots` | public |
+| GET | `/api/service-providers/:id` | public |
+| GET | `/api/service-providers` | public |
+| GET | `/api/services/:id` | public |
+| GET | `/api/services` | public |
+| GET | `/api/settings/public` | public |
+| POST | `/api/users/me/delete` | user |
+| POST | `/api/users/me/deletion-code` | user |
+| GET | `/api/users/me/deletion-status` | user |
+| GET | `/api/wishlist/:productId/status` | user |
+| DELETE | `/api/wishlist/:productId` | user |
+| GET | `/api/wishlist` | user |
+| POST | `/api/wishlist` | user |
+| GET | `/delete-account` | public |
+| POST | `/delete-account` | public |
+| GET | `/health` | public |
+| GET | `/legal/:slug` | public |
+| GET | `/p/:id` | public |
+| GET | `/ready` | public |
+| GET | `/s/:id` | public |
+
+Notes on routes not described above: `POST /api/payments/razorpay/callback` and `GET /api/payments/razorpay/complete` are the browser redirect pages of Razorpay checkout; `GET /.well-known/*`, `/p/:id` and `/s/:id` serve app links and share pages; `GET /ready` is the readiness probe (503 while the database is down or the server is shutting down); `POST /api/media` and `POST /api/admin/media` upload images (customer review photos, admin catalogue images); `POST /api/notifications/devices` registers a push token. Order status `shipped` is set with `PATCH /api/admin/orders/:id/status` together with courier name, tracking id and tracking URL.

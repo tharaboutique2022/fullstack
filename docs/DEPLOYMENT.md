@@ -181,3 +181,16 @@ Owner actions (needs a Sentry account):
 
 ### Logs
 Production writes one JSON object per line to stdout (Render shows and searches them): `time`, `level`, `type`, `msg`, and for requests `requestId`, `method`, `route` (pattern such as `/api/orders/:id`), `status`, `durationMs`, `userId` (id only). Search by `requestId` (also returned to clients in `X-Request-Id`). Passwords, tokens, OTPs, emails, phones and addresses are filtered both by field name and by pattern; auth request bodies are never logged. Set `LOG_FORMAT=pretty` locally for coloured output.
+
+
+## 10. Public pages, settings and store builds (Phase 4)
+
+**Public pages served by the API** (same domain as the API, no login): `/legal/privacy`, `/legal/terms`, `/legal/refund`, `/legal/shipping`, `/legal/about`, `/delete-account`. Use these URLs in the App Store Connect and Play Console listings (see `docs/STORE_LISTING.md`). Their text is edited in admin > Content & Settings; the starting text is a **draft, review before launch**. Their CSP is slightly wider than the JSON API's (inline style; the deletion page posts a form to itself).
+
+**Settings live in the database, not in environment variables**: support contact, fees, app versions, maintenance mode and invoice details are edited in admin and need no redeploy. A fresh database works with built-in defaults (flat shipping 44, platform fee 7, no free shipping, no GSTIN so receipts only).
+
+**Migrations in this phase** (all additive): `app_settings` and `content_pages` (orders also get `platform_fee` and `shipping_fee`, back-filled with the old fixed 7 and 44), `user_deleted_at`, `invoices` (with partial unique indexes). Run `npx prisma migrate deploy` before starting the new version.
+
+**Mobile versions** are now numbered by EAS (`appVersionSource: remote`, `autoIncrement` on staging and production). Staging and development builds install next to the store app (`.staging` / `.dev` app ids, `mobile/app.config.js`). Production uses `mobile/app.json` as is. To block old app versions or switch the whole app to a maintenance screen, use admin > Content & Settings (see RUNBOOK section 11).
+
+**Invoices** need no extra service: PDFs are drawn in the API process (`pdfkit`) and emailed through the same SMTP settings as other mail.

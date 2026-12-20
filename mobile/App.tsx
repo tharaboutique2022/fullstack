@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthBootstrap } from '@/components/auth/AuthBootstrap';
 import { navigationRef, PushController } from '@/components/notifications/PushController';
 import { queryClient } from '@/lib/queryClient';
+import { AppGate } from '@/components/layout/AppGate';
 import { OfflineBanner } from '@/components/layout/OfflineBanner';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { linking } from '@/lib/deepLinks';
@@ -16,14 +17,16 @@ function App() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <AuthBootstrap>
-          <NavigationContainer ref={navigationRef} linking={linking}>
-            <StatusBar style="dark" />
-            <PushController />
-            <RootNavigator />
-            <OfflineBanner />
-          </NavigationContainer>
-        </AuthBootstrap>
+        <AppGate>
+          <AuthBootstrap>
+            <NavigationContainer ref={navigationRef} linking={linking}>
+              <StatusBar style="dark" />
+              <PushController />
+              <RootNavigator />
+              <OfflineBanner />
+            </NavigationContainer>
+          </AuthBootstrap>
+        </AppGate>
       </QueryClientProvider>
     </SafeAreaProvider>
   );

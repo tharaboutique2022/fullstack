@@ -11,3 +11,4 @@ export type { ApiClientOptions } from './apiClient';
 export * from './scrub';
 export * from './images';
 export * from './returns';
+export * from './appVersion';

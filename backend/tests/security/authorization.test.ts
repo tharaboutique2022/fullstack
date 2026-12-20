@@ -42,6 +42,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'GET /.well-known/assetlinks.json': 'Android app link association file (public by design)',
   'GET /delete-account': 'public page explaining how to delete an account',
   'POST /delete-account': 'public request form for people who lost the app; only emails the owner, rate limited',
+  'GET /api/app-config': 'minimum and latest app version and maintenance flag; the app reads it before sign-in',
   'GET /legal/:slug': 'public policy pages (store listings need a public URL)',
   'GET /api/settings/public': 'support contact, fees and FAQ, shown to everyone',
   'GET /api/content/:slug': 'public policy text',

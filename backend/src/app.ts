@@ -30,6 +30,7 @@ import { razorpayWebhook } from './modules/payments/webhook.controller';
 import { authLimiter, globalLimiter } from './middleware/rateLimit';
 import * as linksController from './modules/links/links.controller';
 import { settingsRouter, contentRouter, settingsAdminRouter, contentAdminRouter } from './modules/settings/settings.routes';
+import { getAppConfig } from './modules/settings/appConfig';
 import { legalPage } from './modules/settings/settings.controller';
 import { env } from './config/env';
 import { sendError, sendSuccess } from './utils/apiResponse';
@@ -94,6 +95,7 @@ if (!env.isProduction && env.storage.provider === 'local') {
 app.use('/api/auth', authRoutes);
 app.post('/delete-account', authLimiter, validate(deletionRequestSchema), submitDeletionRequest);
 app.use('/api/users', accountRoutes);
+app.get('/api/app-config', getAppConfig);
 app.use('/api/settings', settingsRouter);
 app.use('/api/content', contentRouter);
 app.use('/api/media', customerMediaRouter);

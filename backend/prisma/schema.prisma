@@ -134,6 +134,8 @@ model User {
   resetOtpExpiresAt DateTime? @map("reset_otp_expires_at")
   resetOtpAttempts  Int      @default(0) @map("reset_otp_attempts")
   tokenVersion      Int      @default(0) @map("token_version")
+  /// Set when the customer deletes their account: personal data is erased, the row stays so orders and invoices keep their link.
+  deletedAt         DateTime? @map("deleted_at")
   role         UserRole @default(user)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")

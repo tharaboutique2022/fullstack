@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { corsOptions } from './config/cors';
-import { notFoundHandler, errorHandler } from './middleware/errorHandler';
+import { notFoundHandler, errorHandler, validate } from './middleware/errorHandler';
 import { requestLogger } from './middleware/requestLogger';
 import { requestId } from './middleware/requestId';
 import { securityHeaders } from './middleware/security';
@@ -19,12 +19,15 @@ import reviewRoutes, { adminRouter as reviewAdminRouter } from './modules/review
 import wishlistRoutes from './modules/wishlist/wishlist.routes';
 import { couponRouter, couponAdminRouter } from './modules/coupons/coupon.routes';
 import userAdminRoutes from './modules/users/user.routes';
+import accountRoutes from './modules/users/account.routes';
+import { deleteAccountPage, submitDeletionRequest } from './modules/users/account.controller';
+import { deletionRequestSchema } from './modules/users/account.validation';
 import paymentRoutes from './modules/payments/payment.routes';
 import reconciliationRoutes from './modules/reconciliation/reconciliation.routes';
 import { adminMediaRouter, customerMediaRouter } from './modules/media/media.routes';
 import { localUploadDir } from './services/storage/local.storage';
 import { razorpayWebhook } from './modules/payments/webhook.controller';
-import { globalLimiter } from './middleware/rateLimit';
+import { authLimiter, globalLimiter } from './middleware/rateLimit';
 import * as linksController from './modules/links/links.controller';
 import { settingsRouter, contentRouter, settingsAdminRouter, contentAdminRouter } from './modules/settings/settings.routes';
 import { legalPage } from './modules/settings/settings.controller';
@@ -78,6 +81,7 @@ app.get('/.well-known/assetlinks.json', linksController.assetLinks);
 app.get('/p/:id', linksController.sharePage('product'));
 app.get('/s/:id', linksController.sharePage('provider'));
 app.get('/legal/:slug', legalPage);
+app.get('/delete-account', deleteAccountPage);
 
 // Health checks (load balancer, uptime monitors) must never be rate limited.
 app.use(globalLimiter);
@@ -88,6 +92,8 @@ if (!env.isProduction && env.storage.provider === 'local') {
 }
 
 app.use('/api/auth', authRoutes);
+app.post('/delete-account', authLimiter, validate(deletionRequestSchema), submitDeletionRequest);
+app.use('/api/users', accountRoutes);
 app.use('/api/settings', settingsRouter);
 app.use('/api/content', contentRouter);
 app.use('/api/media', customerMediaRouter);

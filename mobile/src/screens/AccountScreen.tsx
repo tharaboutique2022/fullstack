@@ -25,6 +25,7 @@ const menuItems: {
   { label: 'Change Password', route: 'ChangePassword', requiresAuth: true },
   { label: 'Privacy & Terms', route: 'Policy' },
   { label: 'Help & Support', route: 'HelpSupport' },
+  { label: 'Delete account', route: 'DeleteAccount', requiresAuth: true },
 ];
 
 type Nav = NativeStackNavigationProp<AccountStackParamList, 'AccountHome'>;
@@ -66,6 +67,9 @@ export function AccountScreen() {
         break;
       case 'HelpSupport':
         navigation.navigate('HelpSupport');
+        break;
+      case 'DeleteAccount':
+        navigation.navigate('DeleteAccount');
         break;
       default:
         break;

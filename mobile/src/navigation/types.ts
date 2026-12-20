@@ -57,6 +57,7 @@ export type AccountStackParamList = {
   NotificationSettings: undefined;
   Policy: { slug?: string } | undefined;
   ChangePassword: undefined;
+  DeleteAccount: undefined;
 };
 
 export type RootStackParamList = {

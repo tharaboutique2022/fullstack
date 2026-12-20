@@ -17,6 +17,7 @@ import { WishlistScreen } from '@/screens/WishlistScreen';
 import { NotificationsScreen } from '@/screens/NotificationsScreen';
 import { NotificationSettingsScreen } from '@/screens/NotificationSettingsScreen';
 import { PolicyScreen } from '@/screens/PolicyScreen';
+import { DeleteAccountScreen } from '@/screens/DeleteAccountScreen';
 import { ChangePasswordScreen } from '@/screens/ChangePasswordScreen';
 import type { AccountStackParamList } from '@/navigation/types';
 
@@ -44,6 +45,7 @@ export function AccountStack() {
       <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
       <Stack.Screen name="Policy" component={PolicyScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
+      <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
     </Stack.Navigator>
   );
 }

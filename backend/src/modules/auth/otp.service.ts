@@ -180,3 +180,9 @@ export async function verifyOtpLink(userId: string, input: { phone: string; code
     throw error;
   }
 }
+
+/** Checks a code the signed-in user asked for on their own verified number (used to confirm account deletion). */
+export async function verifyOtpForUser(userId: string, phone: string, code: string): Promise<void> {
+  const checked = await checkCode(phone, code, userId);
+  await prisma.$transaction((tx) => consume(tx, checked.otp.id));
+}

@@ -8,13 +8,14 @@ export async function listCustomers(query: { page?: number; limit?: number; sear
   const where = search
     ? {
         role: 'user' as const,
+        deletedAt: null,
         OR: [
           { name: { contains: search, mode: 'insensitive' as const } },
           { email: { contains: search, mode: 'insensitive' as const } },
           { phone: { contains: search, mode: 'insensitive' as const } },
         ],
       }
-    : { role: 'user' as const };
+    : { role: 'user' as const, deletedAt: null };
 
   const [items, total] = await Promise.all([
     prisma.user.findMany({

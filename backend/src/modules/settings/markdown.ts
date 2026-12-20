@@ -76,3 +76,16 @@ export function htmlPage(title: string, bodyHtml: string, appName: string): stri
     `</head><body><h1>${escapeHtml(title)}</h1>${bodyHtml}</body></html>`
   );
 }
+
+import type { Response } from 'express';
+
+/** Sends a public HTML page with a CSP that allows its inline style (and, for forms, posting back to the same site). */
+export function sendHtml(res: Response, status: number, html: string, options: { form?: boolean } = {}): void {
+  res
+    .status(status)
+    .setHeader(
+      'Content-Security-Policy',
+      `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action ${options.form ? "'self'" : "'none'"}`
+    );
+  res.type('text/html').send(html);
+}

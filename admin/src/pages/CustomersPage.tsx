@@ -31,7 +31,7 @@ export function CustomersPage() {
       <div className="topbar">
         <div>
           <h2>Customers</h2>
-          <p className="muted">Browse registered customers and their activity.</p>
+          <p className="muted">Browse registered customers and their activity. Customers who delete their account disappear from this list; their orders and invoices stay, without name, phone, email or address.</p>
         </div>
         <input
           className="filter-select"

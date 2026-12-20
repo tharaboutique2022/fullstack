@@ -40,6 +40,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'GET /ready': 'readiness probe',
   'GET /.well-known/apple-app-site-association': 'universal link association file (public by design)',
   'GET /.well-known/assetlinks.json': 'Android app link association file (public by design)',
+  'GET /delete-account': 'public page explaining how to delete an account',
+  'POST /delete-account': 'public request form for people who lost the app; only emails the owner, rate limited',
   'GET /legal/:slug': 'public policy pages (store listings need a public URL)',
   'GET /api/settings/public': 'support contact, fees and FAQ, shown to everyone',
   'GET /api/content/:slug': 'public policy text',

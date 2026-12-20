@@ -579,6 +579,8 @@ model Booking {
   bookingTime  String        @map("booking_time")
   startsAt     DateTime?     @map("starts_at")
   rescheduleCount Int        @default(0) @map("reschedule_count")
+  reminder24SentAt DateTime? @map("reminder_24_sent_at")
+  reminder2SentAt  DateTime? @map("reminder_2_sent_at")
   totalAmount  Decimal       @map("total_amount") @db.Decimal(10, 2)
   paymentMethod PaymentMethod @default(online) @map("payment_method")
   paymentStatus PaymentStatus @default(pending) @map("payment_status")

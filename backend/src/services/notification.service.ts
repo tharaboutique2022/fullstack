@@ -113,6 +113,25 @@ export async function notifyBookingUpdate(
   });
 }
 
+export async function notifyBookingReminder(
+  userId: string,
+  email: string,
+  bookingNumber: string,
+  title: string,
+  body: string,
+  bookingId: string
+) {
+  await dispatchNotification({
+    userId,
+    type: 'reminder',
+    title,
+    body,
+    entityType: 'booking',
+    entityId: bookingId,
+    email: () => sendBookingUpdateEmail(email, bookingNumber, body),
+  });
+}
+
 export async function notifyPaymentSuccess(
   userId: string,
   title: string,

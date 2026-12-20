@@ -442,6 +442,8 @@ export async function rescheduleBookingByUser(
         bookingTime: input.bookingTime,
         startsAt: appointmentStartsAt(bookingDate, input.bookingTime),
         rescheduleCount: { increment: 1 },
+        reminder24SentAt: null,
+        reminder2SentAt: null,
       },
     });
     if (count !== 1) throw AppError.badRequest('This booking can no longer be rescheduled');

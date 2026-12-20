@@ -10,7 +10,7 @@ import type {
   ResetPasswordInput,
 } from './auth.validation';
 
-function sanitizeUser(user: User) {
+export function sanitizeUser(user: User) {
   const {
     passwordHash: _passwordHash,
     resetOtpHash: _resetOtpHash,
@@ -108,11 +108,15 @@ export async function getCurrentUser(userId: string) {
 }
 
 export async function updateProfile(userId: string, data: { name?: string; phone?: string | null }) {
+  // A different number is unverified until it is confirmed with a code.
+  const current = data.phone !== undefined ? await prisma.user.findUnique({ where: { id: userId }, select: { phone: true } }) : null;
+  const phoneChanged = data.phone !== undefined && current?.phone !== data.phone;
   const user = await prisma.user.update({
     where: { id: userId },
     data: {
       name: data.name,
       phone: data.phone,
+      ...(phoneChanged ? { phoneVerifiedAt: null } : {}),
     },
   });
 

@@ -45,3 +45,21 @@ export const changePasswordSchema = z.object({
 });
 
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+export const otpRequestSchema = z.object({ phone: indianMobileSchema });
+
+export const otpVerifySchema = z.object({
+  phone: indianMobileSchema,
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').optional(),
+  email: z.string().trim().email('Invalid email address').optional(),
+});
+
+export const linkPhoneVerifySchema = z.object({
+  phone: indianMobileSchema,
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
+});
+
+export type OtpRequestInput = z.infer<typeof otpRequestSchema>;
+export type OtpVerifyInput = z.infer<typeof otpVerifySchema>;
+export type LinkPhoneVerifyInput = z.infer<typeof linkPhoneVerifySchema>;

@@ -2,6 +2,9 @@ import type {
   AuthPayload,
   ChangePasswordInput,
   LoginInput,
+  OtpRequestResponse,
+  OtpVerifyInput,
+  OtpVerifyResult,
   RegisterInput,
   UpdateProfileInput,
   User,
@@ -16,6 +19,14 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+  requestOtp: (phone: string) =>
+    request<OtpRequestResponse>('/api/auth/otp/request', { method: 'POST', body: JSON.stringify({ phone }) }),
+  verifyOtp: (input: OtpVerifyInput) =>
+    request<OtpVerifyResult>('/api/auth/otp/verify', { method: 'POST', body: JSON.stringify(input) }),
+  requestPhoneLink: (phone: string) =>
+    request<OtpRequestResponse>('/api/auth/me/phone/request', { method: 'POST', body: JSON.stringify({ phone }) }),
+  verifyPhoneLink: (body: { phone: string; code: string }) =>
+    request<User>('/api/auth/me/phone/verify', { method: 'POST', body: JSON.stringify(body) }),
   me: () => request<User>('/api/auth/me'),
   updateProfile: (body: UpdateProfileInput) =>
     request<User>('/api/auth/me', { method: 'PATCH', body: JSON.stringify(body) }),

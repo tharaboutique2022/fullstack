@@ -47,6 +47,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'POST /api/auth/refresh': 'authenticated by the refresh token itself',
   'POST /api/auth/logout': 'authenticated by the refresh token itself',
   'POST /api/auth/forgot-password': 'password reset, rate limited',
+  'POST /api/auth/otp/request': 'phone login code, rate limited per IP and per number',
+  'POST /api/auth/otp/verify': 'phone login with one-time code, rate limited and locked after 5 wrong tries',
   'POST /api/auth/reset-password': 'password reset with one-time code, rate limited',
   'GET /api/reviews/products/:productId': 'public reviews',
   'GET /api/reviews/providers/:providerId': 'public reviews',

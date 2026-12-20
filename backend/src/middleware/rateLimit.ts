@@ -100,3 +100,15 @@ export const pushTokenLimiter = build({
   keyGenerator: (req) => `push-token:${req.user?.id ?? 'anonymous'}`,
   message: 'Too many requests. Please try again later.',
 });
+
+/** Phone-code requests: 10 per 15 min per IP (per-number limits live in the OTP service). */
+export const otpRequestLimiter = build({
+  limit: 10,
+  message: 'Too many code requests. Please try again later.',
+});
+
+/** Phone-code checks: 30 per 15 min per IP (each code also locks after 5 wrong tries). */
+export const otpVerifyLimiter = build({
+  limit: 30,
+  message: 'Too many attempts. Please try again later.',
+});

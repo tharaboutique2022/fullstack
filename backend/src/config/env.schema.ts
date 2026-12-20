@@ -53,6 +53,9 @@ const rawSchema = z.object({
   CLOUDINARY_FOLDER: z.preprocess(emptyToUndefined, z.string().trim().regex(/^[A-Za-z0-9_\-/]+$/, 'letters, digits, - _ / only').default('thara')),
   PUSH_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['expo', 'log']).optional()),
   EXPO_ACCESS_TOKEN: optionalString,
+  SMS_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['msg91', 'console']).optional()),
+  MSG91_AUTH_KEY: optionalString,
+  MSG91_TEMPLATE_ID: optionalString,
   SENTRY_TRACES_SAMPLE_RATE: z.preprocess(emptyToUndefined, z.coerce.number().min(0).max(1).default(0)),
 });
 
@@ -155,6 +158,16 @@ export function loadEnv(source: Record<string, string | undefined>) {
     if (!v.CLOUDINARY_API_SECRET) problems.push('CLOUDINARY_API_SECRET is required when STORAGE_PROVIDER=cloudinary');
   }
 
+  // Phone login: the console SMS provider only prints codes, so production must never use it.
+  const smsProvider = v.SMS_PROVIDER ?? (isProduction ? 'msg91' : 'console');
+  if (isProduction && smsProvider === 'console') {
+    problems.push('SMS_PROVIDER=console is for development only; use msg91 in production');
+  }
+  if (smsProvider === 'msg91') {
+    if (!v.MSG91_AUTH_KEY) problems.push('MSG91_AUTH_KEY is required when SMS_PROVIDER=msg91');
+    if (!v.MSG91_TEMPLATE_ID) problems.push('MSG91_TEMPLATE_ID is required when SMS_PROVIDER=msg91');
+  }
+
   if (v.SENTRY_DSN && !/^https:\/\/[^/\s]+\/\S+$/.test(v.SENTRY_DSN)) {
     problems.push('SENTRY_DSN must be a https DSN URL copied from the Sentry project settings');
   }
@@ -203,6 +216,11 @@ export function loadEnv(source: Record<string, string | undefined>) {
       provider: (v.PUSH_PROVIDER ?? (v.NODE_ENV === 'production' ? 'expo' : 'log')) as 'expo' | 'log',
       expoAccessToken: v.EXPO_ACCESS_TOKEN ?? '',
     },
+    sms: {
+      provider: smsProvider as 'msg91' | 'console',
+      msg91AuthKey: v.MSG91_AUTH_KEY ?? '',
+      msg91TemplateId: v.MSG91_TEMPLATE_ID ?? '',
+    },
     logFormat: (v.LOG_FORMAT ?? (isProduction ? 'json' : 'pretty')) as 'json' | 'pretty',
     sentry: {
       dsn: v.SENTRY_DSN ?? '',
@@ -241,6 +259,7 @@ export function describeEnv(env: Env) {
     smtpConfigured: Boolean(env.smtp.host),
     storageProvider: env.storage.provider,
     pushProvider: env.push.provider,
+    smsProvider: env.sms.provider,
     jwtExpiresIn: env.jwtExpiresIn,
     logFormat: env.logFormat,
     ownerEmailConfigured: Boolean(env.ownerEmail),

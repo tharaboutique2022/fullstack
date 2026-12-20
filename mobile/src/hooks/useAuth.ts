@@ -1,5 +1,5 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { LoginInput, RegisterInput, UpdateProfileInput, ChangePasswordInput } from '@ecomm/shared/api.types';
+import type { OtpVerifyInput, LoginInput, RegisterInput, UpdateProfileInput, ChangePasswordInput } from '@ecomm/shared/api.types';
 import { authApi } from '@/api/auth';
 import { cartApi } from '@/api/cart';
 import { authKeys, cartKeys } from '@/lib/queryKeys';
@@ -54,6 +54,31 @@ export function useRegister() {
       await setSession(data);
       queryClient.setQueryData(authKeys.me, data.user);
       await mergeGuestCartOnLogin(queryClient);
+    },
+  });
+}
+
+export function useVerifyOtpLogin() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: OtpVerifyInput) => authApi.verifyOtp(input),
+    onSuccess: async (data) => {
+      if (data.status !== 'ok') return;
+      await setSession(data);
+      queryClient.setQueryData(authKeys.me, data.user);
+      await mergeGuestCartOnLogin(queryClient);
+    },
+  });
+}
+
+export function useVerifyPhoneLink() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: { phone: string; code: string }) => authApi.verifyPhoneLink(body),
+    onSuccess: (user) => {
+      queryClient.setQueryData(authKeys.me, user);
     },
   });
 }

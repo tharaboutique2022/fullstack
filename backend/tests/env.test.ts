@@ -19,6 +19,8 @@ const prod = (over: Record<string, string | undefined> = {}) => ({
   CLOUDINARY_CLOUD_NAME: 'demo-cloud',
   CLOUDINARY_API_KEY: '123456789012345',
   CLOUDINARY_API_SECRET: 'cloudinary-secret-value',
+  MSG91_AUTH_KEY: 'msg91-auth-key-value',
+  MSG91_TEMPLATE_ID: 'template-123',
   ...over,
 });
 const problemsOf = (source: Record<string, string | undefined>) => {

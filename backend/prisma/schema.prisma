@@ -128,6 +128,7 @@ model User {
   name         String
   email        String   @unique
   phone        String?
+  phoneVerifiedAt DateTime? @map("phone_verified_at")
   passwordHash String   @map("password_hash")
   resetOtpHash String?  @map("reset_otp_hash")
   resetOtpExpiresAt DateTime? @map("reset_otp_expires_at")
@@ -151,8 +152,29 @@ model User {
   mediaAssets MediaAsset[]
   pushTokens PushToken[]
   notificationPreference NotificationPreference?
+  phoneOtps PhoneOtp[]
 
   @@map("users")
+}
+
+/// SMS one-time codes for phone login / linking. Only a keyed hash of the code is stored.
+/// The partial unique index on users(phone) WHERE phone_verified_at IS NOT NULL lives in the migration SQL.
+model PhoneOtp {
+  id         String    @id @default(uuid())
+  /// 10-digit Indian mobile (same format as User.phone).
+  phone      String
+  /// Set when a signed-in user is linking the number (login codes have no user).
+  userId     String?   @map("user_id")
+  codeHash   String    @map("code_hash")
+  expiresAt  DateTime  @map("expires_at")
+  attempts   Int       @default(0)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  consumedAt DateTime? @map("consumed_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([phone, createdAt])
+  @@map("phone_otps")
 }
 
 /// Rotating, single-use refresh tokens. Only the SHA-256 of the token is stored.

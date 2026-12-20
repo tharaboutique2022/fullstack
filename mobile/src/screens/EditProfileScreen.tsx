@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen, ScreenContent } from '@/components/layout/Screen';
+import { VerifyPhoneCard } from '@/components/auth/VerifyPhoneCard';
 import { TextField } from '@/components/ui/TextField';
 import { getErrorMessage } from '@/lib/apiClient';
 import { getPhoneValidationError, normalizeIndianMobile } from '@/lib/phone';
@@ -73,6 +74,12 @@ export function EditProfileScreen() {
           <Text style={type.caption}>
             Used for delivery and booking calls. Keep this number active.
           </Text>
+
+          {user?.phone && normalizeIndianMobile(phone) === user.phone ? (
+            <VerifyPhoneCard phone={user.phone} verified={Boolean(user.phoneVerifiedAt)} />
+          ) : phone.trim() ? (
+            <Text style={type.caption}>Save your changes, then verify the new number.</Text>
+          ) : null}
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
 

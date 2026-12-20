@@ -12,6 +12,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Screen, ScreenContent } from '@/components/layout/Screen';
+import { PhoneLoginForm } from '@/components/auth/PhoneLoginForm';
 import { TextField } from '@/components/ui/TextField';
 import { getErrorMessage } from '@/lib/apiClient';
 import { useLogin, useRegister } from '@/hooks/useAuth';
@@ -24,7 +25,7 @@ export function LoginScreen() {
   const navigation = useNavigation<Nav>();
   const login = useLogin();
   const register = useRegister();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'phone'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -60,13 +61,17 @@ export function LoginScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <Text style={type.h2}>{mode === 'login' ? 'Sign in' : 'Create account'}</Text>
+            <Text style={type.h2}>{mode === 'register' ? 'Create account' : 'Sign in'}</Text>
             <Text style={styles.subtitle}>
-              {mode === 'login'
-                ? 'Sign in to save your cart and checkout'
-                : 'Register to start shopping with Thara Boutique'}
+              {mode === 'register'
+                ? 'Register to start shopping with Thara Boutique'
+                : 'Sign in to save your cart and checkout'}
             </Text>
 
+            {mode === 'phone' ? <PhoneLoginForm /> : null}
+
+            {mode === 'phone' ? null : (
+              <>
             {mode === 'register' ? (
               <TextField label="Name" value={name} onChangeText={setName} autoComplete="name" />
             ) : null}
@@ -118,6 +123,18 @@ export function LoginScreen() {
                 </Text>
               )}
             </Pressable>
+              </>
+            )}
+
+            {mode === 'phone' ? (
+              <Pressable onPress={() => { setError(null); setMode('login'); }}>
+                <Text style={styles.switch}>Use email instead</Text>
+              </Pressable>
+            ) : (
+              <Pressable onPress={() => { setError(null); setMode('phone'); }}>
+                <Text style={styles.switch}>Continue with phone</Text>
+              </Pressable>
+            )}
 
             <Pressable
               onPress={() => {

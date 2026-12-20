@@ -71,6 +71,7 @@ export interface User {
   name: string;
   email: string;
   phone: string | null;
+  phoneVerifiedAt?: string | null;
   role: UserRole;
   createdAt: string;
   updatedAt?: string;
@@ -422,6 +423,23 @@ export interface ForgotPasswordResponse {
   message: string;
   devOtp?: string;
 }
+
+export interface OtpRequestResponse {
+  message: string;
+  resendAfterSeconds: number;
+  /** Development console SMS provider only. */
+  devOtp?: string;
+}
+
+export interface OtpVerifyInput {
+  phone: string;
+  code: string;
+  /** Required only when the number has no account yet. */
+  name?: string;
+  email?: string;
+}
+
+export type OtpVerifyResult = ({ status: 'ok' } & AuthPayload) | { status: 'profile_required' };
 
 export interface RegisterInput {
   name: string;

@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import * as authService from './auth.service';
+import * as otpService from './otp.service';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { getValidatedBody } from '../../utils/validatedRequest';
@@ -9,6 +10,9 @@ import type {
   RegisterInput,
   ResetPasswordInput,
   UpdateProfileInput,
+  OtpRequestInput,
+  OtpVerifyInput,
+  LinkPhoneVerifyInput,
 } from './auth.validation';
 
 export const register = asyncHandler(async (req: Request, res: Response) => {
@@ -59,4 +63,24 @@ export const changePassword = asyncHandler(async (req: Request, res: Response) =
 export const resetPassword = asyncHandler(async (req: Request, res: Response) => {
   await authService.resetPasswordWithOtp(getValidatedBody<ResetPasswordInput>(req));
   sendSuccess(res, null, 'Password reset successfully');
+});
+
+export const requestOtp = asyncHandler(async (req: Request, res: Response) => {
+  const result = await otpService.requestOtp(getValidatedBody<OtpRequestInput>(req).phone);
+  sendSuccess(res, result, result.message);
+});
+
+export const verifyOtp = asyncHandler(async (req: Request, res: Response) => {
+  const result = await otpService.verifyOtpLogin(getValidatedBody<OtpVerifyInput>(req));
+  sendSuccess(res, result, result.status === 'ok' ? 'Login successful' : 'Name and email are needed to create your account');
+});
+
+export const requestPhoneLinkOtp = asyncHandler(async (req: Request, res: Response) => {
+  const result = await otpService.requestOtp(getValidatedBody<OtpRequestInput>(req).phone, req.user!.id);
+  sendSuccess(res, result, result.message);
+});
+
+export const verifyPhoneLinkOtp = asyncHandler(async (req: Request, res: Response) => {
+  const user = await otpService.verifyOtpLink(req.user!.id, getValidatedBody<LinkPhoneVerifyInput>(req));
+  sendSuccess(res, user, 'Phone number verified');
 });

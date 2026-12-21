@@ -8,6 +8,7 @@ import { securityHeaders } from './middleware/security';
 import { authenticate } from './middleware/auth';
 import { staffOnly } from './middleware/roles';
 import { auditAdminWrites } from './modules/audit/audit.middleware';
+import analyticsRoutes from './modules/analytics/analytics.routes';
 import auditRoutes from './modules/audit/audit.routes';
 import staffRoutes from './modules/staff/staff.routes';
 import authRoutes from './modules/auth/auth.routes';
@@ -121,6 +122,7 @@ app.use('/api', serviceRoutes.publicRouter);
 // Every admin route also declares its own role rule; successful writes are recorded in the audit log.
 const adminGuard = [authenticate, staffOnly, auditAdminWrites];
 app.use('/api/admin/staff', ...adminGuard, staffRoutes);
+app.use('/api/admin/analytics', ...adminGuard, analyticsRoutes);
 app.use('/api/admin/audit-log', ...adminGuard, auditRoutes);
 app.use('/api/admin', ...adminGuard, productRoutes.adminRouter);
 app.use('/api/admin', ...adminGuard, serviceRoutes.adminRouter);

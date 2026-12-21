@@ -1,4 +1,6 @@
-import { Navigate, NavLink, Outlet } from 'react-router-dom';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
+import type { StaffRole } from '@ecomm/shared';
+import { NAV } from '@/lib/nav';
 import { useMe, useLogout } from '@/hooks/useAuth';
 import { QueryState } from '@/components/QueryState';
 import { hasSession } from '@/lib/authStorage';
@@ -9,6 +11,10 @@ export function ProtectedLayout() {
   const signedIn = hasSession();
   const meQuery = useMe(signedIn);
   const logout = useLogout();
+  const { pathname } = useLocation();
+  const role = meQuery.data?.role;
+  const page = NAV.find((item) => item.to === pathname);
+  const blocked = Boolean(role && role !== 'user' && page && !page.roles.includes(role));
 
   if (!signedIn) {
     return <Navigate to="/login" replace />;
@@ -19,45 +25,11 @@ export function ProtectedLayout() {
       <aside className="sidebar">
         <h1>Beauty Admin</h1>
         <nav>
-          <NavLink to="/" end className={navLinkClass}>
-            Dashboard
-          </NavLink>
-          <NavLink to="/product-categories" className={navLinkClass}>
-            Product categories
-          </NavLink>
-          <NavLink to="/products" className={navLinkClass}>
-            Products
-          </NavLink>
-          <NavLink to="/services" className={navLinkClass}>
-            Services
-          </NavLink>
-          <NavLink to="/orders" className={navLinkClass}>
-            Orders
-          </NavLink>
-          <NavLink to="/reviews" className={navLinkClass}>
-            Reviews
-          </NavLink>
-          <NavLink to="/returns" className={navLinkClass}>
-            Returns
-          </NavLink>
-          <NavLink to="/bookings" className={navLinkClass}>
-            Bookings
-          </NavLink>
-          <NavLink to="/bookings/today" className={navLinkClass}>
-            Today&apos;s bookings
-          </NavLink>
-          <NavLink to="/customers" className={navLinkClass}>
-            Customers
-          </NavLink>
-          <NavLink to="/coupons" className={navLinkClass}>
-            Coupons
-          </NavLink>
-          <NavLink to="/payment-issues" className={navLinkClass}>
-            Payment issues
-          </NavLink>
-          <NavLink to="/content-settings" className={navLinkClass}>
-            Content &amp; Settings
-          </NavLink>
+          {NAV.filter((item) => role && item.roles.includes(role as StaffRole)).map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.to === '/' || item.to === '/bookings'} className={navLinkClass}>
+              {item.label}
+            </NavLink>
+          ))}
         </nav>
         <button className="btn btn-secondary" style={{ marginTop: 24 }} onClick={logout}>
           Logout
@@ -69,7 +41,13 @@ export function ProtectedLayout() {
           isError={meQuery.isError}
           error={meQuery.error}
         >
-          <Outlet />
+          {role === 'user' ? (
+            <div className="error-box">This account has no access to the admin panel.</div>
+          ) : blocked ? (
+            <Navigate to={role === 'staff' ? '/orders' : '/'} replace />
+          ) : (
+            <Outlet />
+          )}
         </QueryState>
       </main>
     </div>

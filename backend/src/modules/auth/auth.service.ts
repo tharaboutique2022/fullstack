@@ -1,4 +1,5 @@
 import type { User } from '@prisma/client';
+import { isStaffRole, staffPasswordProblem } from '@ecomm/shared';
 import { AppError } from '../../errors/AppError';
 import { prisma } from '../../config/prisma';
 import { hashPassword, comparePassword } from '../../utils/password';
@@ -25,6 +26,12 @@ export function sanitizeUser(user: User) {
 import { sendPasswordResetEmail } from '../../services/email.service';
 
 const MAX_OTP_ATTEMPTS = 5;
+
+/** Staff accounts keep strong passwords however they are changed. */
+function assertPasswordFor(role: User['role'], password: string) {
+  const problem = isStaffRole(role) ? staffPasswordProblem(password) : null;
+  if (problem) throw AppError.badRequest(problem);
+}
 
 function generateOtp(): string {
   return String(Math.floor(100000 + Math.random() * 900000));
@@ -176,6 +183,7 @@ export async function resetPasswordWithOtp(data: ResetPasswordInput) {
     throw AppError.badRequest('Invalid reset code');
   }
 
+  assertPasswordFor(user.role, data.password);
   const passwordHash = await hashPassword(data.password);
 
   const updated = await prisma.user.update({
@@ -207,6 +215,7 @@ export async function changePassword(
     throw AppError.unauthorized('Current password is incorrect');
   }
 
+  assertPasswordFor(user.role, data.newPassword);
   const passwordHash = await hashPassword(data.newPassword);
   const updated = await prisma.user.update({
     where: { id: userId },

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { managers } from '../../middleware/roles';
 import * as productController from './product.controller';
 import {
   categorySchema,
@@ -22,19 +23,19 @@ publicRouter.get('/products', validateQuery(listProductsQuerySchema), productCon
 publicRouter.get('/products/:id', productController.getProduct);
 
 adminRouter.get(
-  '/product-categories',
+  '/product-categories', managers,
   validateQuery(listCategoriesQuerySchema),
   productController.listCategories
 );
-adminRouter.post('/product-categories', validate(categorySchema), productController.createCategory);
+adminRouter.post('/product-categories', managers, validate(categorySchema), productController.createCategory);
 adminRouter.put(
-  '/product-categories/:id',
+  '/product-categories/:id', managers,
   validate(categorySchema.partial()),
   productController.updateCategory
 );
-adminRouter.delete('/product-categories/:id', productController.deleteCategory);
+adminRouter.delete('/product-categories/:id', managers, productController.deleteCategory);
 
-adminRouter.get('/products', validateQuery(listProductsQuerySchema), productController.listProducts);
-adminRouter.post('/products', validate(productSchema), productController.createProduct);
-adminRouter.put('/products/:id', validate(productSchema.partial()), productController.updateProduct);
-adminRouter.delete('/products/:id', productController.deleteProduct);
+adminRouter.get('/products', managers, validateQuery(listProductsQuerySchema), productController.listProducts);
+adminRouter.post('/products', managers, validate(productSchema), productController.createProduct);
+adminRouter.put('/products/:id', managers, validate(productSchema.partial()), productController.updateProduct);
+adminRouter.delete('/products/:id', managers, productController.deleteProduct);

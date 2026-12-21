@@ -9,7 +9,9 @@ datasource db {
 
 enum UserRole {
   user
-  admin
+  owner
+  manager
+  staff
 }
 
 enum StockStatus {
@@ -137,6 +139,8 @@ model User {
   /// Set when the customer deletes their account: personal data is erased, the row stays so orders and invoices keep their link.
   deletedAt         DateTime? @map("deleted_at")
   role         UserRole @default(user)
+  /// Set when the owner switches off a staff account; it can no longer sign in.
+  deactivatedAt DateTime? @map("deactivated_at")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
@@ -1010,6 +1014,26 @@ model AppSetting {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("app_settings")
+}
+
+/// One row per admin write action (who, what, when). Read-only in the app; pruned after a year. No foreign key on purpose.
+model AuditLog {
+  id          String   @id @default(uuid())
+  actorId     String?  @map("actor_id")
+  actorName   String   @map("actor_name")
+  actorRole   String   @map("actor_role")
+  action      String
+  entity      String
+  entityId    String?  @map("entity_id")
+  summary     Json
+  moneyAction Boolean  @default(false) @map("money_action")
+  ip          String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@map("audit_logs")
 }
 
 /// Public policy pages (privacy, terms, refund, shipping, about). Markdown body. Missing row = built-in draft text.

@@ -41,7 +41,7 @@ export async function requestDeletionOtp(userId: string) {
 export async function deleteAccount(userId: string, proof: { password?: string; code?: string }) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || user.deletedAt) throw AppError.notFound('User not found');
-  if (user.role === 'admin') throw AppError.forbidden('Admin accounts cannot be deleted here.');
+  if (user.role !== 'user') throw AppError.forbidden('Staff accounts cannot be deleted here.');
 
   // Re-authenticate before anything else, so the blocker list is not shown to someone holding only a stolen token.
   if (proof.password !== undefined) {

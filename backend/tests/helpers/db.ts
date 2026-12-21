@@ -14,7 +14,9 @@ export async function resetDb() {
 let seq = 0;
 const uid = () => `${Date.now()}${++seq}`;
 
-export async function createUser(role: 'user' | 'admin' = 'user') {
+/** 'admin' is the old name for the owner account, still used by earlier tests. */
+export async function createUser(as: 'user' | 'admin' | 'owner' | 'manager' | 'staff' = 'user') {
+  const role = as === 'admin' ? 'owner' : as;
   const n = uid();
   const user = await prisma.user.create({
     data: { name: `Test ${n}`, email: `u${n}@test.local`, phone: '9876543210', passwordHash: 'x', role },

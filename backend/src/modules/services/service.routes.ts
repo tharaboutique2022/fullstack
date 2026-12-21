@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { managers } from '../../middleware/roles';
 import { z } from 'zod';
 import * as serviceController from './service.controller';
 import { paginationSchema, categorySchema } from '../catalog/catalog.validation';
@@ -39,35 +40,35 @@ publicRouter.get('/service-providers/:id/availability/month', validateQuery(mont
 publicRouter.get('/services', validateQuery(listProvidersQuerySchema), serviceController.listProviders);
 publicRouter.get('/services/:id', serviceController.getProvider);
 
-adminRouter.get('/service-categories', serviceController.listCategories);
-adminRouter.post('/service-categories', validate(categorySchema), serviceController.createCategory);
+adminRouter.get('/service-categories', managers, serviceController.listCategories);
+adminRouter.post('/service-categories', managers, validate(categorySchema), serviceController.createCategory);
 adminRouter.put(
-  '/service-categories/:id',
+  '/service-categories/:id', managers,
   validate(categorySchema.partial()),
   serviceController.updateCategory
 );
-adminRouter.delete('/service-categories/:id', serviceController.deleteCategory);
+adminRouter.delete('/service-categories/:id', managers, serviceController.deleteCategory);
 
 adminRouter.get(
-  '/service-providers',
+  '/service-providers', managers,
   validateQuery(listProvidersQuerySchema),
   serviceController.listProviders
 );
-adminRouter.post('/service-providers', validate(serviceProviderSchema), serviceController.createProvider);
+adminRouter.post('/service-providers', managers, validate(serviceProviderSchema), serviceController.createProvider);
 adminRouter.put(
-  '/service-providers/:id',
+  '/service-providers/:id', managers,
   validate(serviceProviderSchema.partial()),
   serviceController.updateProvider
 );
-adminRouter.delete('/service-providers/:id', serviceController.deleteProvider);
-adminRouter.get('/service-providers/:id/time-slots', serviceController.listProviderTimeSlots);
-adminRouter.get('/service-providers/:id/blocked-dates', serviceController.listBlockedDates);
-adminRouter.post('/service-providers/:id/blocked-dates', validate(blockedDateSchema), serviceController.addBlockedDate);
-adminRouter.delete('/service-providers/:id/blocked-dates/:blockedId', serviceController.removeBlockedDate);
-adminRouter.get('/service-providers/:id/slot-bookings', validateQuery(availabilityQuerySchema), serviceController.getSlotBookings);
+adminRouter.delete('/service-providers/:id', managers, serviceController.deleteProvider);
+adminRouter.get('/service-providers/:id/time-slots', managers, serviceController.listProviderTimeSlots);
+adminRouter.get('/service-providers/:id/blocked-dates', managers, serviceController.listBlockedDates);
+adminRouter.post('/service-providers/:id/blocked-dates', managers, validate(blockedDateSchema), serviceController.addBlockedDate);
+adminRouter.delete('/service-providers/:id/blocked-dates/:blockedId', managers, serviceController.removeBlockedDate);
+adminRouter.get('/service-providers/:id/slot-bookings', managers, validateQuery(availabilityQuerySchema), serviceController.getSlotBookings);
 
 // Backward-compatible aliases
-adminRouter.get('/services', validateQuery(listProvidersQuerySchema), serviceController.listProviders);
-adminRouter.post('/services', validate(serviceProviderSchema), serviceController.createProvider);
-adminRouter.put('/services/:id', validate(serviceProviderSchema.partial()), serviceController.updateProvider);
-adminRouter.delete('/services/:id', serviceController.deleteProvider);
+adminRouter.get('/services', managers, validateQuery(listProvidersQuerySchema), serviceController.listProviders);
+adminRouter.post('/services', managers, validate(serviceProviderSchema), serviceController.createProvider);
+adminRouter.put('/services/:id', managers, validate(serviceProviderSchema.partial()), serviceController.updateProvider);
+adminRouter.delete('/services/:id', managers, serviceController.deleteProvider);

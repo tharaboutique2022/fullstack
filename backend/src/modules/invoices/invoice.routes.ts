@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { anyStaff } from '../../middleware/roles';
 import { authenticate } from '../../middleware/auth';
 import { userActionLimiter } from '../../middleware/rateLimit';
 import * as controller from './invoice.controller';
@@ -11,6 +12,6 @@ router.get('/:id/download', controller.downloadWithLink);
 
 /** Mounted at /api/admin/invoices behind authenticate + authorize('admin'). */
 export const invoiceAdminRouter = Router();
-invoiceAdminRouter.get('/:id/pdf', controller.adminInvoicePdf);
+invoiceAdminRouter.get('/:id/pdf', anyStaff, controller.adminInvoicePdf);
 
 export default router;

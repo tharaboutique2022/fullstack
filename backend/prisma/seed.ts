@@ -415,13 +415,13 @@ async function main(): Promise<void> {
     update: {
       name: adminName,
       passwordHash,
-      role: 'admin',
+      role: 'owner',
     },
     create: {
       name: adminName,
       email: adminEmail,
       passwordHash,
-      role: 'admin',
+      role: 'owner',
     },
   });
 

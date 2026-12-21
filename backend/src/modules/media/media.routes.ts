@@ -3,6 +3,7 @@ import multer from 'multer';
 import { z } from 'zod';
 import { AppError } from '../../errors/AppError';
 import { authenticate } from '../../middleware/auth';
+import { managers } from '../../middleware/roles';
 import { adminMediaLimiter, customerMediaLimiter } from '../../middleware/rateLimit';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { sendSuccess } from '../../utils/apiResponse';
@@ -50,4 +51,4 @@ customerMediaRouter.post(
 
 /** POST /api/admin/media: mounted behind authenticate + authorize('admin') in app.ts (5 MB). */
 export const adminMediaRouter = Router();
-adminMediaRouter.post('/', adminMediaLimiter, uploader(ADMIN_MAX_BYTES), handle(null));
+adminMediaRouter.post('/', managers, adminMediaLimiter, uploader(ADMIN_MAX_BYTES), handle(null));

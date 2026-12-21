@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { managers } from '../../middleware/roles';
 import { authenticate } from '../../middleware/auth';
 import { userActionLimiter } from '../../middleware/rateLimit';
 import { validate, validateQuery } from '../../middleware/errorHandler';
@@ -25,6 +26,7 @@ router.delete('/:id', reviewController.deleteReview);
 router.post('/:id/report', userActionLimiter, validate(reportReviewSchema), reviewController.reportReview);
 
 export const adminRouter = Router();
+adminRouter.use(managers);
 adminRouter.get('/', validateQuery(listAdminReviewsQuerySchema), reviewController.listAdminReviews);
 adminRouter.post('/:id/hide', reviewController.hideReview);
 adminRouter.post('/:id/restore', reviewController.restoreReview);

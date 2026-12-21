@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Order, OrderEvent, OrderStatus } from '@ecomm/shared/api.types';
 import { ORDER_STATUS_TRANSITIONS } from '@ecomm/shared';
 import { formatInstantInTimeZone, formatIndianMobileDisplay } from '@ecomm/shared';
+import { useRole } from '@/hooks/useRole';
 import { useAdminOrders, useOrderNoteMutation, useOrderStatusMutation, useRetryOrderRefundMutation } from '@/hooks/useOperations';
 import { QueryState } from '@/components/QueryState';
 import { Modal } from '@/components/Modal';
@@ -57,6 +58,7 @@ function statusLabel(status: OrderStatus) {
 }
 
 export function OrdersPage() {
+  const { canManage } = useRole();
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<OrderStatus | ''>('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -306,7 +308,8 @@ export function OrdersPage() {
                     Refund failed: {selectedOrder.refundError}. Retry, or refund manually in the Razorpay dashboard.
                   </div>
                 ) : null}
-                {selectedOrder.refundError &&
+                {canManage &&
+                selectedOrder.refundError &&
                 selectedOrder.status === 'cancelled' &&
                 selectedOrder.paymentStatus === 'paid' &&
                 !selectedOrder.refundId ? (

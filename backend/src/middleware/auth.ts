@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import type { UserRole } from '@ecomm/shared';
 import { AppError } from '../errors/AppError';
 import { prisma } from '../config/prisma';
 import { verifyToken } from '../utils/jwt';
@@ -24,6 +25,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
         role: true,
         createdAt: true,
         tokenVersion: true,
+        deactivatedAt: true,
       },
     });
 
@@ -31,11 +33,15 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       throw AppError.unauthorized('User not found');
     }
 
+    if (user.deactivatedAt) {
+      throw AppError.unauthorized('This account has been deactivated');
+    }
+
     if (user.tokenVersion !== (decoded.tokenVersion ?? 0)) {
       throw AppError.unauthorized('Session expired. Please sign in again.');
     }
 
-    const { tokenVersion: _tokenVersion, ...safeUser } = user;
+    const { tokenVersion: _tokenVersion, deactivatedAt: _deactivatedAt, ...safeUser } = user;
     req.user = safeUser;
     next();
   } catch (error) {
@@ -47,7 +53,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   }
 }
 
-export function authorize(...roles: Array<'user' | 'admin'>) {
+export function authorize(...roles: UserRole[]) {
   const guard = (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {
       next(AppError.unauthorized());

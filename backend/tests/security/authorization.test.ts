@@ -129,15 +129,15 @@ describe('route list', () => {
     }
   });
 
-  it('every /api/admin route requires the admin role', () => {
+  it('every /api/admin route has its own role rule, limited to staff roles', () => {
     const admin = routes.filter((r) => r.path.startsWith('/api/admin'));
     expect(admin.length).toBeGreaterThan(30);
-    const weak = admin.filter((r) => !r.authenticated || !r.roles?.length || r.roles.some((role) => role !== 'admin')).map(key);
+    const weak = admin.filter((r) => !r.authenticated || !r.roles?.length || r.roles.some((role) => !['owner', 'manager', 'staff'].includes(role))).map(key);
     expect(weak).toEqual([]);
   });
 
   it('no non-admin route is restricted to admin by accident, and no admin-only route sits outside /api/admin', () => {
-    const odd = routes.filter((r) => !r.path.startsWith('/api/admin') && r.roles?.includes('admin')).map(key);
+    const odd = routes.filter((r) => !r.path.startsWith('/api/admin') && r.roles?.length).map(key);
     expect(odd).toEqual([]);
   });
 
@@ -165,11 +165,11 @@ describe('authentication on every protected route', () => {
     const call = (token: string) =>
       request(app)[route.method.toLowerCase() as 'get'](concrete(route.path)).set('Authorization', `Bearer ${token}`).send({});
     expect((await call('not-a-jwt')).status).toBe(401);
-    const forged = jwt.sign({ userId: UUID, role: 'admin', tv: 0 }, 'some-other-secret');
+    const forged = jwt.sign({ userId: UUID, role: 'owner', tv: 0 }, 'some-other-secret');
     expect((await call(forged)).status).toBe(401);
-    const expired = jwt.sign({ userId: UUID, role: 'admin', tv: 0 }, process.env.JWT_SECRET!, { expiresIn: -10 });
+    const expired = jwt.sign({ userId: UUID, role: 'owner', tv: 0 }, process.env.JWT_SECRET!, { expiresIn: -10 });
     expect((await call(expired)).status).toBe(401);
-    const noneAlg = `${Buffer.from('{"alg":"none","typ":"JWT"}').toString('base64url')}.${Buffer.from(`{"userId":"${UUID}","role":"admin"}`).toString('base64url')}.`;
+    const noneAlg = `${Buffer.from('{"alg":"none","typ":"JWT"}').toString('base64url')}.${Buffer.from(`{"userId":"${UUID}","role":"owner"}`).toString('base64url')}.`;
     expect((await call(noneAlg)).status).toBe(401);
   });
 });
@@ -186,7 +186,7 @@ describe('authorization on admin routes', () => {
 
   it('a token that CLAIMS admin but belongs to a customer is still a customer (role comes from the database)', async () => {
     const user = await createUser('user');
-    const claimsAdmin = signToken({ userId: user.user.id, role: 'admin' });
+    const claimsAdmin = signToken({ userId: user.user.id, role: 'owner' });
     const res = await request(app).get('/api/admin/users').set('Authorization', `Bearer ${claimsAdmin}`);
     expect(res.status).toBe(403);
   });
@@ -324,7 +324,7 @@ describe('IDOR: one customer cannot touch another customer\'s data', () => {
 
   it('profile and password: only ever act on the signed-in user', async () => {
     const w = await world();
-    const res = await request(app).patch('/api/auth/me').set(w.attacker.auth).send({ name: 'Mallory', id: w.victim.user.id, role: 'admin', email: 'x@y.co' });
+    const res = await request(app).patch('/api/auth/me').set(w.attacker.auth).send({ name: 'Mallory', id: w.victim.user.id, role: 'owner', email: 'x@y.co' });
     expect(res.status).toBeLessThan(500);
     const victim = await prisma.user.findUniqueOrThrow({ where: { id: w.victim.user.id } });
     expect(victim.name).not.toBe('Mallory');

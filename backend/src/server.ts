@@ -12,6 +12,7 @@ import { createShutdown, registerProcessHandlers } from './lifecycle';
 import { startReconciliationJob } from './services/reconciliation.service';
 import { startMediaCleanupJob } from './services/mediaCleanup.service';
 import { startPushReceiptsJob } from './services/push.service';
+import { startAuditPruneJob } from './modules/audit/audit.service';
 import { startReminderJob } from './services/reminder.service';
 import { startDailyDigestJob } from './modules/bookings/bookingAlerts.service';
 
@@ -41,6 +42,7 @@ async function startServer(): Promise<void> {
     const stopPushReceipts = startPushReceiptsJob();
     const stopDigest = startDailyDigestJob();
     const stopReminders = startReminderJob();
+    const stopAuditPrune = startAuditPruneJob();
 
     const server = app.listen(env.port, '0.0.0.0', () => {
       const lanAddresses = getLanAddresses();
@@ -72,6 +74,7 @@ async function startServer(): Promise<void> {
           stopPushReceipts();
           stopDigest();
           stopReminders();
+          stopAuditPrune();
         },
         disconnect: () => prisma.$disconnect(),
         exit: (code) => process.exit(code),

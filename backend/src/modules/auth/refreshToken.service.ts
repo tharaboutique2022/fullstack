@@ -6,7 +6,7 @@ import { logger } from '../../utils/logger';
 import { signToken } from '../../utils/jwt';
 
 /** Refresh-token lifetime by role: admins re-authenticate weekly, customers monthly. */
-export const REFRESH_TTL_DAYS = { admin: 7, user: 30 } as const;
+export const REFRESH_TTL_DAYS = { admin: 7, user: 30 } as const; // admin = any staff role
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function hashRefreshToken(raw: string): string {
@@ -25,7 +25,7 @@ export interface IssuedSession {
 
 async function createRefreshToken(user: Pick<User, 'id' | 'role'>, familyId: string): Promise<string> {
   const raw = newRawToken();
-  const ttlDays = user.role === 'admin' ? REFRESH_TTL_DAYS.admin : REFRESH_TTL_DAYS.user;
+  const ttlDays = user.role !== 'user' ? REFRESH_TTL_DAYS.admin : REFRESH_TTL_DAYS.user;
   await prisma.refreshToken.create({
     data: {
       userId: user.id,
@@ -38,7 +38,11 @@ async function createRefreshToken(user: Pick<User, 'id' | 'role'>, familyId: str
 }
 
 /** New login: a new token family plus a fresh access token. */
-export async function issueSession(user: Pick<User, 'id' | 'role' | 'tokenVersion'>): Promise<IssuedSession> {
+export async function issueSession(
+  user: Pick<User, 'id' | 'role' | 'tokenVersion'> & { deactivatedAt?: Date | null }
+): Promise<IssuedSession> {
+  // Every sign-in path (password, phone code) ends here.
+  if (user.deactivatedAt) throw AppError.unauthorized('This account has been deactivated');
   // Housekeeping: drop this user's long-dead tokens so the table does not grow forever.
   await prisma.refreshToken.deleteMany({
     where: { userId: user.id, expiresAt: { lt: new Date(Date.now() - DAY_MS) } },

@@ -1,10 +1,12 @@
 import { Router } from 'express';
+import { managers } from '../../middleware/roles';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { sendSuccess } from '../../utils/apiResponse';
 import { prisma } from '../../config/prisma';
 import { ISSUE_LABELS, runReconciliation, type IssueKind } from '../../services/reconciliation.service';
 
 const router = Router();
+router.use(managers);
 
 /** GET /api/admin/reconciliation/issues?status=open|resolved|all&page=1&limit=50 */
 router.get(

@@ -1068,3 +1068,18 @@ th {
 .gallery-actions button:disabled { opacity: 0.3; cursor: default; }
 .gallery-manual { display: flex; gap: 8px; }
 .gallery-manual input { flex: 1; }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+  align-items: center;
+}
+
+.audit-summary {
+  max-width: 420px;
+  max-height: 240px;
+  overflow: auto;
+  font-size: var(--font-size-sm);
+  white-space: pre-wrap;
+}

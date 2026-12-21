@@ -7,6 +7,7 @@ import {
   useBookingStatusMutation,
   useRetryBookingRefundMutation,
 } from '@/hooks/useOperations';
+import { useRole } from '@/hooks/useRole';
 import { QueryState } from '@/components/QueryState';
 import { Modal } from '@/components/Modal';
 import { getErrorMessage } from '@/lib/apiClient';
@@ -41,6 +42,7 @@ function paymentLabel(status: PaymentStatus) {
 }
 
 export function BookingsPage() {
+  const { canManage } = useRole();
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<BookingStatus | ''>('');
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
@@ -244,14 +246,16 @@ export function BookingsPage() {
             >
               {statusMutation.isPending ? 'Saving…' : 'Update status'}
             </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={paymentMutation.isPending || !paymentDirty}
-              onClick={handlePaymentUpdate}
-            >
-              {paymentMutation.isPending ? 'Saving…' : 'Save payment'}
-            </button>
+            {canManage ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={paymentMutation.isPending || !paymentDirty}
+                onClick={handlePaymentUpdate}
+              >
+                {paymentMutation.isPending ? 'Saving…' : 'Save payment'}
+              </button>
+            ) : null}
           </>
         }
       >
@@ -320,6 +324,7 @@ export function BookingsPage() {
                 <div className="muted">Payment status</div>
                 <select
                   className="filter-select"
+                  disabled={!canManage}
                   value={nextPaymentStatus}
                   onChange={(event) => setNextPaymentStatus(event.target.value as PaymentStatus)}
                 >
@@ -339,7 +344,8 @@ export function BookingsPage() {
                     Refund failed: {selectedBooking.refundError}. Retry, or refund manually in the Razorpay dashboard.
                   </div>
                 ) : null}
-                {selectedBooking.refundError &&
+                {canManage &&
+                selectedBooking.refundError &&
                 selectedBooking.status === 'cancelled' &&
                 selectedBooking.paymentStatus === 'paid' &&
                 !selectedBooking.refundId ? (

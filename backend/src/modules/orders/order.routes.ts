@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { anyStaff, cancelRefundGuard, managers, retryRefundGuard } from '../../middleware/roles';
 import { authenticate } from '../../middleware/auth';
 import { userActionLimiter } from '../../middleware/rateLimit';
 import { validate, validateQuery } from '../../middleware/errorHandler';
@@ -27,17 +28,20 @@ export const adminRouter = Router();
 
 adminRouter.get(
   '/',
+  anyStaff,
   validateQuery(listAdminOrdersQuerySchema),
   orderController.listAdminOrders
 );
-adminRouter.get('/:id', orderController.getAdminOrder);
+adminRouter.get('/:id', anyStaff, orderController.getAdminOrder);
 adminRouter.patch(
   '/:id/status',
+  anyStaff,
+  cancelRefundGuard('order'),
   validate(updateOrderStatusSchema),
   orderController.updateOrderStatus
 );
-adminRouter.get('/:id/invoices', listAdminOrderInvoices);
-adminRouter.post('/:id/retry-refund', orderController.retryOrderRefund);
-adminRouter.post('/:id/notes', validate(addOrderNoteSchema), orderController.addOrderNote);
+adminRouter.get('/:id/invoices', anyStaff, listAdminOrderInvoices);
+adminRouter.post('/:id/retry-refund', managers, retryRefundGuard('order'), orderController.retryOrderRefund);
+adminRouter.post('/:id/notes', anyStaff, validate(addOrderNoteSchema), orderController.addOrderNote);
 
 export default router;

@@ -263,7 +263,8 @@ export async function createOrderFromCart(
           variantId: item.variantId,
           quantity: item.quantity,
           name: item.product.name,
-        }))
+        })),
+        { reason: 'order', orderId: created.id }
       );
 
       const user = await tx.user.findUnique({ where: { id: userId }, select: { phone: true } });

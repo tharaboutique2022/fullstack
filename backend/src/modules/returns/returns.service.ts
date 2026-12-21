@@ -332,7 +332,8 @@ export async function receiveReturn(id: string, input: ReceiveReturnInput, admin
       const items = await tx.returnRequestItem.findMany({ where: { returnRequestId: id }, include: { orderItem: true } });
       await incrementStock(
         tx,
-        items.map((item) => ({ productId: item.orderItem.productId, variantId: item.orderItem.variantId, quantity: item.quantity }))
+        items.map((item) => ({ productId: item.orderItem.productId, variantId: item.orderItem.variantId, quantity: item.quantity })),
+        { reason: 'return', orderId: row.orderId, actorId: adminId }
       );
     }
     await logOnOrder(tx, row.orderId, adminId, input.restock ? 'Return received and put back in stock' : 'Return received');

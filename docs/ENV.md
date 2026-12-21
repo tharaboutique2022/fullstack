@@ -27,7 +27,7 @@ One table for every variable in the project. "App" says where it is set: `backen
 | `RAZORPAY_WEBHOOK_SECRET` | backend | Yes (payments) | `whsec_...` | Secret entered when creating the webhook in Razorpay Dashboard → Settings → Webhooks. Used to verify `X-Razorpay-Signature`; without it the webhook endpoint rejects every call |
 | `RAZORPAY_MERCHANT_NAME` | backend | No | `Thara Boutique` | Name shown on Razorpay checkout |
 | `LOG_FORMAT` | backend | No | `json` | `json` (default in production) or `pretty` (default otherwise). JSON logs carry `requestId`, `userId` (never the email), `route`, `status`, `durationMs`; PII and secrets are filtered |
-| `OWNER_EMAIL` | backend | No | `owner@yourshop.in` | Receives the daily payment-reconciliation e-mail when something is flagged; empty = no e-mail |
+| `OWNER_EMAIL` | backend | No | `owner@yourshop.in` | Receives the daily payment-reconciliation e-mail when something is flagged, and the daily low-stock list (08:00 IST); empty = no e-mail |
 | `SENTRY_DSN` | backend | No | `https://<key>@o0.ingest.sentry.io/<id>` | Backend Sentry project DSN; empty disables Sentry. Must be https |
 | `SENTRY_RELEASE` | backend | No | `v1.4.0` | Release tag; defaults to Render's `RENDER_GIT_COMMIT` |
 | `SENTRY_TRACES_SAMPLE_RATE` | backend | No | `0` | 0 to 1; share of requests sent as performance traces (0 = off) |

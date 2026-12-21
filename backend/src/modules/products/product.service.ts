@@ -15,7 +15,7 @@ import {
   type ProductWithVariants,
 } from './product.serializer';
 import type { ProductOptionInput, ProductVariantInput } from './variant.utils';
-import { deriveStockStatus } from '../stock/stock.service';
+import { deriveStockStatus, recordStockChange } from '../stock/stock.service';
 import { getOptionValueText } from './variant.utils';
 import { markAssetsAttached } from '../media/media.service';
 import { rankProductIds } from './product.search';
@@ -403,6 +403,16 @@ export async function updateProduct(id: string, data: Partial<ProductInput>) {
   }
 
   if (data.images !== undefined) await resolveGallery(prisma, data.images);
+
+  if (!hasVariants && data.stockQuantity !== undefined && data.stockQuantity !== existing.stockQuantity) {
+    await recordStockChange(prisma, {
+      productId: id,
+      variantId: null,
+      change: data.stockQuantity - existing.stockQuantity,
+      quantityAfter: data.stockQuantity,
+      reason: 'edit',
+    });
+  }
 
   await prisma.product.update({
     where: { id },

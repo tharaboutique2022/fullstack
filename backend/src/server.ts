@@ -13,6 +13,7 @@ import { startReconciliationJob } from './services/reconciliation.service';
 import { startMediaCleanupJob } from './services/mediaCleanup.service';
 import { startPushReceiptsJob } from './services/push.service';
 import { startAuditPruneJob } from './modules/audit/audit.service';
+import { startLowStockJob } from './modules/inventory/inventory.service';
 import { startReminderJob } from './services/reminder.service';
 import { startDailyDigestJob } from './modules/bookings/bookingAlerts.service';
 
@@ -42,6 +43,7 @@ async function startServer(): Promise<void> {
     const stopPushReceipts = startPushReceiptsJob();
     const stopDigest = startDailyDigestJob();
     const stopReminders = startReminderJob();
+    const stopLowStock = startLowStockJob();
     const stopAuditPrune = startAuditPruneJob();
 
     const server = app.listen(env.port, '0.0.0.0', () => {
@@ -74,6 +76,7 @@ async function startServer(): Promise<void> {
           stopPushReceipts();
           stopDigest();
           stopReminders();
+          stopLowStock();
           stopAuditPrune();
         },
         disconnect: () => prisma.$disconnect(),

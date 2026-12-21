@@ -276,6 +276,7 @@ model Product {
   wishlistItems WishlistItem[]
   reviews    Review[]
   images     ProductImage[]
+  stockAdjustments StockAdjustment[]
 
   @@index([categoryId, isActive])
   // Customer catalog: active products sorted by newest or by price.
@@ -1034,6 +1035,25 @@ model AuditLog {
   @@index([entity, entityId])
   @@index([actorId])
   @@map("audit_logs")
+}
+
+/// One row per change of a product or variant quantity (order, cancel, return, manual adjustment, product edit).
+model StockAdjustment {
+  id            String   @id @default(uuid())
+  productId     String   @map("product_id")
+  variantId     String?  @map("variant_id")
+  change        Int
+  quantityAfter Int      @map("quantity_after")
+  reason        String
+  note          String?
+  actorId       String?  @map("actor_id")
+  orderId       String?  @map("order_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
+  @@map("stock_adjustments")
 }
 
 /// Public policy pages (privacy, terms, refund, shipping, about). Markdown body. Missing row = built-in draft text.

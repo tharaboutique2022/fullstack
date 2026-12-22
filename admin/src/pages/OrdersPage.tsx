@@ -61,6 +61,7 @@ function statusLabel(status: OrderStatus) {
 export function OrdersPage() {
   const { canManage } = useRole();
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<OrderStatus | ''>('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [nextStatus, setNextStatus] = useState<OrderStatus>('pending');
@@ -74,6 +75,7 @@ export function OrdersPage() {
   const ordersQuery = useAdminOrders({
     page,
     status: statusFilter || undefined,
+    search: search.trim() || undefined,
   });
   const statusMutation = useOrderStatusMutation();
   const retryRefund = useRetryOrderRefundMutation();
@@ -151,6 +153,16 @@ export function OrdersPage() {
           <p className="muted">View and update customer product orders.</p>
         </div>
         <ExportButton kind="orders" status={statusFilter || undefined} />
+        <input
+          className="filter-select"
+          type="search"
+          placeholder="Search number or customer…"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+          }}
+        />
         <select
           className="filter-select"
           value={statusFilter}

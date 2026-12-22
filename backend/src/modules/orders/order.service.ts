@@ -292,8 +292,13 @@ export async function createOrderFromCart(
 }
 
 export async function listAdminOrders(query: ListAdminOrdersQuery) {
-  const { page, limit, status } = query;
-  const where = status ? { status } : {};
+  const { page, limit, status, search } = query;
+  const where: Prisma.OrderWhereInput = {
+    ...(status ? { status } : {}),
+    ...(search
+      ? { OR: [{ orderNumber: { contains: search, mode: 'insensitive' } }, { user: { name: { contains: search, mode: 'insensitive' } } }] }
+      : {}),
+  };
 
   const [rows, total] = await Promise.all([
     prisma.order.findMany({

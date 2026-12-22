@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { AppError } from '../../errors/AppError';
 import {
   BOOKING_AFTER_START_STATUSES,
@@ -154,8 +155,13 @@ export async function createBooking(userId: string, input: CreateBookingInput) {
 }
 
 export async function listAdminBookings(query: ListAdminBookingsQuery) {
-  const { page, limit, status } = query;
-  const where = status ? { status } : {};
+  const { page, limit, status, search } = query;
+  const where: Prisma.BookingWhereInput = {
+    ...(status ? { status } : {}),
+    ...(search
+      ? { OR: [{ bookingNumber: { contains: search, mode: 'insensitive' } }, { user: { name: { contains: search, mode: 'insensitive' } } }] }
+      : {}),
+  };
 
   const [rows, total] = await Promise.all([
     prisma.booking.findMany({

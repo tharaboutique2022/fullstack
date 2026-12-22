@@ -10,7 +10,7 @@ export const operationsKeys = {
   booking: (id: string) => ['adminBooking', id] as const,
 };
 
-export function useAdminOrders(params?: { page?: number; status?: OrderStatus }) {
+export function useAdminOrders(params?: { page?: number; status?: OrderStatus; search?: string }) {
   return useQuery({
     queryKey: operationsKeys.orders(params),
     queryFn: () => ordersApi.list({ ...params, limit: 20 }),
@@ -49,7 +49,7 @@ export function useOrderNoteMutation() {
   });
 }
 
-export function useAdminBookings(params?: { page?: number; status?: BookingStatus }) {
+export function useAdminBookings(params?: { page?: number; status?: BookingStatus; search?: string }) {
   return useQuery({
     queryKey: operationsKeys.bookings(params),
     queryFn: () => bookingsApi.list({ ...params, limit: 20 }),

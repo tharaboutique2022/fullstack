@@ -91,7 +91,7 @@ Authorization: Bearer <token>
 
 ## Cart
 
-All routes require a valid JWT (`user` or `admin` role).
+All routes require a valid JWT.
 
 | Method | Endpoint | Auth | Body |
 |--------|----------|------|------|
@@ -268,7 +268,7 @@ Handled events: `payment.captured` (marks the order/booking paid and confirmed, 
 
 ## Admin catalog
 
-All routes require admin JWT under `/api/admin/*`.
+All routes require a staff JWT (owner, manager or staff) under `/api/admin/*`; each route's own role rule is in the Phase 5 table at the end.
 
 Products (`POST/PUT /api/admin/products`) take `stockQuantity` and `lowStockThreshold` (default 5), and the same two fields on each variant. `stockQuantity` is the source of truth: `stockStatus` is derived from it (`in_stock` when quantity > 0) and any `stockStatus` sent by a client is ignored. Product and variant responses return `stockQuantity`, `lowStockThreshold` and `stockStatus`. Existing items were migrated with a placeholder quantity of 10 (in stock) or 0 (out of stock): enter real counts before launch.
 
@@ -639,3 +639,36 @@ Generated from the running app (same list the security test checks). "user" = an
 | GET | `/s/:id` | public |
 
 Notes on routes not described above: `POST /api/payments/razorpay/callback` and `GET /api/payments/razorpay/complete` are the browser redirect pages of Razorpay checkout; `GET /.well-known/*`, `/p/:id` and `/s/:id` serve app links and share pages; `GET /ready` is the readiness probe (503 while the database is down or the server is shutting down); `POST /api/media` and `POST /api/admin/media` upload images (customer review photos, admin catalogue images); `POST /api/notifications/devices` registers a push token. Order status `shipped` is set with `PATCH /api/admin/orders/:id/status` together with courier name, tracking id and tracking URL.
+
+## Phase 5: staff roles, analytics, inventory, banners, broadcasts, exports
+
+Roles are `user`, `owner`, `manager` and `staff`. Every `/api/admin/*` route needs a staff role (anything but `user`) **and** declares its own role rule (the security suite fails a route without one). Sign-in for a deactivated account is refused, and its tokens stop working at once.
+
+| Area | owner | manager | staff |
+|---|---|---|---|
+| Orders, bookings (list, view, status, notes, invoices), inventory | yes | yes | yes |
+| Booking payment edits, retry refund, returns, reviews, coupons, catalog, media, customers, analytics, banners, broadcasts, payment issues, content pages | yes | yes | no |
+| Staff accounts, settings, activity log, CSV exports | yes | no | no |
+| Refunds (cancelling a paid order or booking, retry refund, return refund) | any amount | up to Rs 5,000 per action | never |
+
+A refused refund is `403 FORBIDDEN`. Staff passwords need 12+ characters with upper case, lower case, a digit and a symbol (also when changed through reset or change password).
+
+| Method | Endpoint | Role | Notes |
+|---|---|---|---|
+| GET/POST | `/api/admin/staff` | owner | List (`page`, `limit`, `search`) / create `{ name, email, password, role }` |
+| PATCH | `/api/admin/staff/:id` | owner | `{ role?, active?, name? }`. Never removes the last active owner. Changing role or deactivating signs the person out everywhere |
+| POST | `/api/admin/staff/:id/reset-password` | owner | `{ password }` |
+| GET | `/api/admin/audit-log` | owner | `page`, `limit`, `entity?`, `search?`. Read only; rows older than 1 year are deleted daily |
+| GET | `/api/admin/analytics` | owner, manager | `from`, `to` (India days, default last 30), `group=day\|week\|month`. Revenue = orders paid in the range minus what was refunded on them; also returns the previous period of equal length |
+| GET | `/api/admin/inventory` | all staff | `filter=all\|low\|out`, `search`, `page`, `limit`. One row per product or variant |
+| POST | `/api/admin/inventory/adjust` | all staff | `{ productId, variantId?, change, reason, note? }`; going below zero is `400` |
+| GET | `/api/admin/inventory/:productId/history` | all staff | `variantId?`, `page` |
+| GET | `/api/banners` | public | Active banners inside their dates, in order: `{ id, title, imageUrl, linkType, linkValue, departmentId?, linkTitle? }` |
+| GET/POST/PUT/DELETE | `/api/admin/banners`, `/api/admin/banners/:id`; PUT `/api/admin/banners/order` `{ ids }` | owner, manager | `startDate`/`endDate` are India days, both included |
+| GET | `/api/admin/broadcasts` | owner, manager | History with counts |
+| POST | `/api/admin/broadcasts/preview` | owner, manager | `{ segment }` gives `{ recipients }` |
+| POST | `/api/admin/broadcasts/test` | owner, manager | `{ title, body }`; goes to the sender's own devices only, no daily slot |
+| POST | `/api/admin/broadcasts` | owner, manager | `{ title, body, segment, alsoInApp }`; `202`. Segments: `all`, `ordered_30d`, `no_order`, `booked`. Only customers with "offers" on. Max 3 per India day (`429`) |
+| GET | `/api/admin/exports/{orders,bookings,products,customers,inventory}` | owner | `from`, `to`, `status?`, `filter?`. Streamed CSV; text starting with `= + - @` is prefixed with `'`. Every export writes an audit row |
+
+Money in INR. No new response envelope: all of these use the standard one except the CSV downloads.

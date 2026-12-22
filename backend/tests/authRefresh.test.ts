@@ -28,7 +28,7 @@ beforeEach(async () => {
 const PASSWORD = 'correct-horse';
 async function account(role: 'user' | 'admin' = 'user', email = `${role}@test.local`) {
   return prisma.user.create({
-    data: { name: 'T', email, passwordHash: await hashPassword(PASSWORD), role },
+    data: { name: 'T', email, passwordHash: await hashPassword(PASSWORD), role: role === 'admin' ? 'owner' : role },
   });
 }
 async function login(email: string) {
@@ -124,7 +124,7 @@ describe('POST /api/auth/refresh', () => {
     await login('user@test.local');
     const rows = await prisma.refreshToken.findMany({ include: { user: true } });
     const days = (r: (typeof rows)[number]) => Math.round((r.expiresAt.getTime() - r.createdAt.getTime()) / 86_400_000);
-    expect(days(rows.find((r) => r.user.role === 'admin')!)).toBe(7);
+    expect(days(rows.find((r) => r.user.role === 'owner')!)).toBe(7);
     expect(days(rows.find((r) => r.user.role === 'user')!)).toBe(30);
   });
 });

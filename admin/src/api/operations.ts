@@ -24,7 +24,7 @@ function buildQuery(params?: Record<string, string | number | undefined>) {
 }
 
 export const ordersApi = {
-  list: (params?: { page?: number; limit?: number; status?: OrderStatus }) =>
+  list: (params?: { page?: number; limit?: number; status?: OrderStatus; search?: string }) =>
     request<PaginatedResult<Order>>(`/api/admin/orders${buildQuery(params)}`),
   get: (id: string) => request<Order>(`/api/admin/orders/${id}`),
   updateStatus: (id: string, body: UpdateOrderStatusInput) =>
@@ -39,7 +39,7 @@ export const ordersApi = {
 };
 
 export const bookingsApi = {
-  list: (params?: { page?: number; limit?: number; status?: BookingStatus }) =>
+  list: (params?: { page?: number; limit?: number; status?: BookingStatus; search?: string }) =>
     request<PaginatedResult<Booking>>(`/api/admin/bookings${buildQuery(params)}`),
   today: () => request<{ date: string; items: Booking[] }>('/api/admin/bookings/today'),
   get: (id: string) => request<Booking>(`/api/admin/bookings/${id}`),

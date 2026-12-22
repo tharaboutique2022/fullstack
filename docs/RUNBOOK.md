@@ -160,3 +160,17 @@ Keep a dated list (date, what broke, how long, cause, what changed). A few lines
 **Account deletion requests by email.** People who lost the app use the form at `/delete-account`; it emails `OWNER_EMAIL`. Confirm the requester owns that email (reply and wait for an answer), then ask them to sign in and delete in the app, or, if they cannot, anonymize the user in a database shell by the same rules as `accountDeletion.service.ts` (do not delete the row: orders and invoices point to it). An account with an undelivered order or upcoming booking cannot be deleted until it is finished or cancelled.
 
 **Policy page changes.** Edit in admin; the public page and the app update at once. Keep a copy of what the text said when a customer accepted it if your lawyer asks.
+
+## 12. Phase 5 operations
+
+**Roles.** The first owner is the old admin account. Create the others in admin > Staff (owner only). Deactivating someone signs them out immediately; the last active owner cannot be demoted or deactivated. If every owner is locked out, set one back in a database shell: `UPDATE users SET role = 'owner', deactivated_at = NULL WHERE email = '...'`.
+
+**Activity log.** Admin > Activity log shows every admin write (who, what, before and after, IP). Passwords, emails and phone numbers are removed before saving. Rows are deleted after 365 days by a daily job.
+
+**Low-stock email.** Sent once per India day from 08:00 to `OWNER_EMAIL` (claimed in `digest_runs` with kind `low_stock`, so several instances do not double-send). To resend today, delete that row. No `OWNER_EMAIL` means no email.
+
+**Broadcasts.** Three per India day, only to customers who allowed offers. Always send a test first. A broadcast stuck on "sending" after a restart is marked failed on the next start; the history page shows how many customers were processed.
+
+**Exports.** Owner only, streamed. Each export is in the activity log. Treat the files as customer data: open them from your own device and delete them when done.
+
+**Banners.** Images are checked by the media cleanup job like any other image, so deleting a banner frees its image after a day.

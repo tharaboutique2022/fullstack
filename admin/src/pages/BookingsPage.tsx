@@ -45,6 +45,7 @@ function paymentLabel(status: PaymentStatus) {
 export function BookingsPage() {
   const { canManage } = useRole();
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<BookingStatus | ''>('');
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [nextStatus, setNextStatus] = useState<BookingStatus>('pending');
@@ -55,6 +56,7 @@ export function BookingsPage() {
   const bookingsQuery = useAdminBookings({
     page,
     status: statusFilter || undefined,
+    search: search.trim() || undefined,
   });
   const statusMutation = useBookingStatusMutation();
   const retryRefund = useRetryBookingRefundMutation();
@@ -118,6 +120,16 @@ export function BookingsPage() {
           <p className="muted">View and manage beauty service appointments.</p>
         </div>
         <ExportButton kind="bookings" status={statusFilter || undefined} />
+        <input
+          className="filter-select"
+          type="search"
+          placeholder="Search number or customer…"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+          }}
+        />
         <select
           className="filter-select"
           value={statusFilter}

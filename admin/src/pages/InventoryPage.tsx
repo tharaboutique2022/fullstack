@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { formatInstantInTimeZone } from '@ecomm/shared';
 import { inventoryApi, type AdjustReason, type InventoryRow, type StockFilter } from '@/api/inventory';
 import { getErrorMessage } from '@/lib/apiClient';
+import { ExportButton } from '@/components/ExportButton';
 import { QueryState } from '@/components/QueryState';
 import { Pagination } from '@/components/Pagination';
 import { Modal } from '@/components/Modal';
@@ -85,6 +86,7 @@ export function InventoryPage() {
           <h2>Inventory</h2>
           <p className="muted">Stock of every product and variant on sale.</p>
         </div>
+        <ExportButton kind="inventory" dates={false} />
         <div className="toolbar">
           <input className="filter-select" type="search" placeholder="Search product…" value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }} />

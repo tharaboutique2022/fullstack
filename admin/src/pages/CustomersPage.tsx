@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { formatInstantInTimeZone, formatIndianMobileDisplay } from '@ecomm/shared';
 import { useAdminCustomers } from '@/hooks/useUsers';
+import { ExportButton } from '@/components/ExportButton';
 import { QueryState } from '@/components/QueryState';
 
 function formatJoined(iso: string) {
@@ -33,6 +34,7 @@ export function CustomersPage() {
           <h2>Customers</h2>
           <p className="muted">Browse registered customers and their activity. Customers who delete their account disappear from this list; their orders and invoices stay, without name, phone, email or address.</p>
         </div>
+        <ExportButton kind="customers" />
         <input
           className="filter-select"
           type="search"

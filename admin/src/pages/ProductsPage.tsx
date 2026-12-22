@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ExportButton } from '@/components/ExportButton';
 import { Link } from 'react-router-dom';
 import type { Product } from '@ecomm/shared/api.types';
 import {
@@ -68,6 +69,7 @@ export function ProductsPage() {
           <h2>Products</h2>
           <p className="muted">Add and manage items customers can buy.</p>
         </div>
+        <ExportButton kind="products" />
         <Link to="/product-categories" className="btn btn-secondary">
           Manage categories →
         </Link>

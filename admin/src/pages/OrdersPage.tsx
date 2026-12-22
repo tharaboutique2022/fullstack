@@ -4,6 +4,7 @@ import { ORDER_STATUS_TRANSITIONS } from '@ecomm/shared';
 import { formatInstantInTimeZone, formatIndianMobileDisplay } from '@ecomm/shared';
 import { useRole } from '@/hooks/useRole';
 import { useAdminOrders, useOrderNoteMutation, useOrderStatusMutation, useRetryOrderRefundMutation } from '@/hooks/useOperations';
+import { ExportButton } from '@/components/ExportButton';
 import { QueryState } from '@/components/QueryState';
 import { Modal } from '@/components/Modal';
 import { OrderInvoices } from '@/components/OrderInvoices';
@@ -149,6 +150,7 @@ export function OrdersPage() {
           <h2>Orders</h2>
           <p className="muted">View and update customer product orders.</p>
         </div>
+        <ExportButton kind="orders" status={statusFilter || undefined} />
         <select
           className="filter-select"
           value={statusFilter}

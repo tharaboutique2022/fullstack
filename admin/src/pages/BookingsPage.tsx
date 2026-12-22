@@ -8,6 +8,7 @@ import {
   useRetryBookingRefundMutation,
 } from '@/hooks/useOperations';
 import { useRole } from '@/hooks/useRole';
+import { ExportButton } from '@/components/ExportButton';
 import { QueryState } from '@/components/QueryState';
 import { Modal } from '@/components/Modal';
 import { getErrorMessage } from '@/lib/apiClient';
@@ -116,6 +117,7 @@ export function BookingsPage() {
           <h2>Bookings</h2>
           <p className="muted">View and manage beauty service appointments.</p>
         </div>
+        <ExportButton kind="bookings" status={statusFilter || undefined} />
         <select
           className="filter-select"
           value={statusFilter}

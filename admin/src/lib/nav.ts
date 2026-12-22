@@ -19,6 +19,7 @@ export const NAV: Array<{ to: string; label: string; roles: StaffRole[] }> = [
   { to: '/customers', label: 'Customers', roles: MANAGE },
   { to: '/coupons', label: 'Coupons', roles: MANAGE },
   { to: '/banners', label: 'Banners', roles: MANAGE },
+  { to: '/broadcast', label: 'Broadcast', roles: MANAGE },
   { to: '/payment-issues', label: 'Payment issues', roles: MANAGE },
   { to: '/content-settings', label: 'Content & Settings', roles: MANAGE },
   { to: '/staff', label: 'Staff', roles: OWNER },

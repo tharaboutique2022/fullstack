@@ -14,6 +14,7 @@ import { startMediaCleanupJob } from './services/mediaCleanup.service';
 import { startPushReceiptsJob } from './services/push.service';
 import { startAuditPruneJob } from './modules/audit/audit.service';
 import { startLowStockJob } from './modules/inventory/inventory.service';
+import { failInterruptedBroadcasts } from './modules/broadcasts/broadcast.service';
 import { startReminderJob } from './services/reminder.service';
 import { startDailyDigestJob } from './modules/bookings/bookingAlerts.service';
 
@@ -42,6 +43,7 @@ async function startServer(): Promise<void> {
     const stopMediaCleanup = startMediaCleanupJob();
     const stopPushReceipts = startPushReceiptsJob();
     const stopDigest = startDailyDigestJob();
+    await failInterruptedBroadcasts();
     const stopReminders = startReminderJob();
     const stopLowStock = startLowStockJob();
     const stopAuditPrune = startAuditPruneJob();

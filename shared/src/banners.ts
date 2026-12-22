@@ -12,3 +12,7 @@ export interface PublicBanner {
   departmentId?: string;
   linkTitle?: string;
 }
+
+export const BROADCAST_SEGMENTS = ['all', 'ordered_30d', 'no_order', 'booked'] as const;
+export type BroadcastSegment = (typeof BROADCAST_SEGMENTS)[number];
+export const BROADCAST_DAILY_LIMIT = 3;

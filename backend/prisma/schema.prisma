@@ -1075,6 +1075,27 @@ model Banner {
   @@map("banners")
 }
 
+/// An admin message to customers who opted in to offers. Counts are filled in as the sender works through the list.
+model Broadcast {
+  id             String    @id @default(uuid())
+  title          String
+  body           String
+  segment        String
+  alsoInApp      Boolean   @default(false) @map("also_in_app")
+  status         String    @default("sending")
+  createdBy      String?   @map("created_by")
+  recipientCount Int       @default(0) @map("recipient_count")
+  processedCount Int       @default(0) @map("processed_count")
+  deviceCount    Int       @default(0) @map("device_count")
+  inAppCount     Int       @default(0) @map("in_app_count")
+  error          String?
+  createdAt      DateTime  @default(now()) @map("created_at")
+  completedAt    DateTime? @map("completed_at")
+
+  @@index([createdAt])
+  @@map("broadcasts")
+}
+
 /// Public policy pages (privacy, terms, refund, shipping, about). Markdown body. Missing row = built-in draft text.
 model ContentPage {
   slug      String   @id

@@ -1,13 +1,16 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { Alert, ScrollView, Text } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { Product, ProductCategory } from '@ecomm/shared/api.types';
+import type { PublicBanner } from '@ecomm/shared';
 import { AppHeader, GenderTabs, SectionHeader } from '@/components/layout/AppHeader';
 import { Screen, ScreenContent, screenStyles } from '@/components/layout/Screen';
 import { AnnouncementCard, CategoryRow, PromoBanner } from '@/components/home/HomeBlocks';
+import { BannerCarousel } from '@/components/home/BannerCarousel';
+import { useBanners } from '@/hooks/useContent';
 import { ProductGrid } from '@/components/product/ProductCard';
 import { QueryState } from '@/components/QueryState';
 import { useAuthSession } from '@/hooks/useAuthSession';
@@ -30,13 +33,15 @@ export function HomeScreen() {
   const departmentsQuery = useRootProductCategories();
   const productsQuery = useProducts();
   const [activeTab, setActiveTab] = useState(ALL_TAB);
+  const bannersQuery = useBanners();
+  const banners = bannersQuery.data ?? [];
 
   const activeDepartment = useMemo(
     () => departmentsQuery.data?.find((department) => department.name === activeTab),
     [activeTab, departmentsQuery.data]
   );
   const departmentProductsQuery = useDepartmentProducts(activeDepartment?.id);
-  const { refreshControl } = useRefreshControl(departmentsQuery, productsQuery, departmentProductsQuery);
+  const { refreshControl } = useRefreshControl(departmentsQuery, productsQuery, departmentProductsQuery, bannersQuery);
 
   const tabs = useMemo(() => {
     const names = (departmentsQuery.data ?? []).map((department) => department.name);
@@ -66,6 +71,31 @@ export function HomeScreen() {
         screen: 'ShopByCategory',
         params: { departmentId: category.id },
       });
+    },
+    [navigation]
+  );
+
+  const openBanner = useCallback(
+    (banner: PublicBanner) => {
+      const value = banner.linkValue;
+      if (!value) return;
+      if (banner.linkType === 'product') {
+        navigation.navigate('Categories', { screen: 'ProductDetail', params: { productId: value } });
+      } else if (banner.linkType === 'provider') {
+        navigation.navigate('Services', { screen: 'ServiceProviderDetail', params: { providerId: value } });
+      } else if (banner.linkType === 'category' && banner.departmentId) {
+        navigation.navigate(
+          'Categories',
+          banner.departmentId === value
+            ? { screen: 'ShopByCategory', params: { departmentId: value } }
+            : {
+                screen: 'CategoryProducts',
+                params: { departmentId: banner.departmentId, categoryId: value, title: banner.linkTitle ?? banner.title },
+              }
+        );
+      } else if (banner.linkType === 'coupon') {
+        Alert.alert(banner.title, `Use code ${value} at checkout.`);
+      }
     },
     [navigation]
   );
@@ -106,7 +136,7 @@ export function HomeScreen() {
           </QueryState>
           <Text style={type.italicGreeting}>Hello, {greetingName}...</Text>
           <AnnouncementCard />
-          <PromoBanner />
+          {banners.length ? <BannerCarousel banners={banners} onPress={openBanner} /> : <PromoBanner />}
           <SectionHeader title="Great Deals" />
           <QueryState
             isLoading={isLoading}

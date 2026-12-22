@@ -117,7 +117,7 @@ export interface ProductImage {
   sortOrder: number;
 }
 
-export type MediaPurpose = 'product' | 'category' | 'variant' | 'provider' | 'package' | 'review' | 'return';
+export type MediaPurpose = 'product' | 'category' | 'variant' | 'provider' | 'package' | 'review' | 'return' | 'banner';
 
 /** Response of POST /api/admin/media and POST /api/media. */
 export interface MediaAsset {

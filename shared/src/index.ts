@@ -12,4 +12,5 @@ export * from './scrub';
 export * from './images';
 export * from './returns';
 export * from './roles';
+export * from './banners';
 export * from './appVersion';

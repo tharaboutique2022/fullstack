@@ -18,6 +18,7 @@ import { SentryTestPage } from '@/pages/SentryTestPage';
 import { StaffPage } from '@/pages/StaffPage';
 import { ActivityLogPage } from '@/pages/ActivityLogPage';
 import { InventoryPage } from '@/pages/InventoryPage';
+import { BannersPage } from '@/pages/BannersPage';
 import { appEnv } from '@/lib/sentry';
 
 export function AppRouter() {
@@ -42,6 +43,7 @@ export function AppRouter() {
           <Route path="/staff" element={<StaffPage />} />
           <Route path="/activity-log" element={<ActivityLogPage />} />
           <Route path="/inventory" element={<InventoryPage />} />
+          <Route path="/banners" element={<BannersPage />} />
           {appEnv !== 'production' && <Route path="/sentry-test" element={<SentryTestPage />} />}
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -9,6 +9,7 @@ const LOADERS: Record<string, (id: string) => Promise<unknown>> = {
   returns: (id) => prisma.returnRequest.findUnique({ where: { id }, select: { status: true, refundAmount: true, restock: true } }),
   products: (id) => prisma.product.findUnique({ where: { id }, select: { name: true, price: true, stockQuantity: true, isActive: true } }),
   coupons: (id) => prisma.coupon.findUnique({ where: { id }, select: { code: true, discountType: true, discountValue: true, isActive: true } }),
+  banners: (id) => prisma.banner.findUnique({ where: { id }, select: { title: true, linkType: true, isActive: true, startsAt: true, endsAt: true } }),
   reviews: (id) => prisma.review.findUnique({ where: { id }, select: { status: true, rating: true } }),
   staff: (id) => prisma.user.findUnique({ where: { id }, select: { name: true, role: true, deactivatedAt: true } }),
 };

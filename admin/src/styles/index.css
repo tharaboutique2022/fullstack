@@ -1084,6 +1084,13 @@ th {
   white-space: pre-wrap;
 }
 
+.banner-thumb {
+  width: 96px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+}
+
 .chart {
   width: 100%;
   height: auto;

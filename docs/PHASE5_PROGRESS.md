@@ -3,3 +3,4 @@
 - 5.1 Staff roles and audit log: done (migration 20261221100000; staffRoles + security tests: 615/616, the one miss was a 60s DB hook timeout).
 - 5.2 Analytics dashboard: done (GET /api/admin/analytics; tests/analytics 3/3). Revenue = orders paid in range minus their refunds.
 - 5.3 Inventory and low-stock email: done (migration 20261221110000; tests/inventory + stock 12/12).
+- 5.4 Banners: done (migration 20261221120000; GET /api/banners, admin page, mobile carousel; banners+media tests 31/31).

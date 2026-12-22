@@ -9,7 +9,7 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { sendSuccess } from '../../utils/apiResponse';
 import { ADMIN_MAX_BYTES, CUSTOMER_MAX_BYTES, CUSTOMER_PURPOSES, serializeMedia, uploadImage } from './media.service';
 
-const purposeSchema = z.enum(['product', 'category', 'variant', 'provider', 'package', 'review', 'return']);
+const purposeSchema = z.enum(['product', 'category', 'variant', 'provider', 'package', 'review', 'return', 'banner']);
 
 /** Memory storage with a hard size cap; a single file in the "file" field. Multer's errors become clean 4xx answers. */
 function uploader(maxBytes: number): RequestHandler {

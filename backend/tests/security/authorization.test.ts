@@ -45,6 +45,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'GET /api/app-config': 'minimum and latest app version and maintenance flag; the app reads it before sign-in',
   'GET /api/invoices/:id/download': 'invoice PDF; authorised by a signed 5 minute link made for the owner (tests/invoices.test.ts)',
   'GET /legal/:slug': 'public policy pages (store listings need a public URL)',
+  'GET /api/banners': 'home screen banners, shown before sign-in',
   'GET /api/settings/public': 'support contact, fees and FAQ, shown to everyone',
   'GET /api/content/:slug': 'public policy text',
   'GET /p/:id': 'share landing page, no data read',

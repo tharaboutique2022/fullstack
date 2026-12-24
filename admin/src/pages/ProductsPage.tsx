@@ -9,6 +9,7 @@ import {
 } from '@/hooks/useCatalog';
 import { QueryState } from '@/components/QueryState';
 import { Modal } from '@/components/Modal';
+import { Pagination } from '@/components/Pagination';
 import {
   ProductForm,
   emptyProductForm,
@@ -22,7 +23,9 @@ type ProductModal = { mode: 'create' } | { mode: 'edit'; product: Product };
 
 export function ProductsPage() {
   const categoriesQuery = useProductCategories();
-  const productsQuery = useProducts();
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const productsQuery = useProducts({ page, search: search.trim() || undefined });
   const productMutations = useProductMutations();
 
   const [productModal, setProductModal] = useState<ProductModal | null>(null);
@@ -86,6 +89,16 @@ export function ProductsPage() {
         <div className="card section-card">
           <div className="section-header">
             <h3>All products</h3>
+            <input
+              className="filter-select"
+              type="search"
+              placeholder="Search products…"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
             <button
               type="button"
               className="btn btn-primary"
@@ -108,7 +121,7 @@ export function ProductsPage() {
               isLoading={false}
               isError={false}
               isEmpty={!productsQuery.data?.items.length}
-              emptyMessage="No products yet. Click Add product to create one."
+              emptyMessage={search.trim() ? 'No products match your search.' : 'No products yet. Click Add product to create one.'}
             >
               <table>
                 <thead>
@@ -189,6 +202,11 @@ export function ProductsPage() {
                   ))}
                 </tbody>
               </table>
+              <Pagination
+                page={productsQuery.data?.pagination.page ?? page}
+                totalPages={productsQuery.data?.pagination.totalPages ?? 1}
+                onPage={setPage}
+              />
             </QueryState>
           )}
         </div>

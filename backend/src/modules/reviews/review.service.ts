@@ -248,9 +248,29 @@ export async function listProviderReviews(providerId: string) {
 
 // ---------- Admin ----------
 
-export async function listAdminReviews(filter: 'all' | 'reported' | 'hidden', page: number, pageSize: number) {
-  const where: Prisma.ReviewWhereInput =
+export async function listAdminReviews(
+  filter: 'all' | 'reported' | 'hidden',
+  page: number,
+  pageSize: number,
+  search?: string
+) {
+  const filterWhere: Prisma.ReviewWhereInput =
     filter === 'reported' ? { reports: { some: {} } } : filter === 'hidden' ? { status: 'hidden' } : {};
+  const where: Prisma.ReviewWhereInput = search
+    ? {
+        AND: [
+          filterWhere,
+          {
+            OR: [
+              { comment: { contains: search, mode: 'insensitive' } },
+              { product: { name: { contains: search, mode: 'insensitive' } } },
+              { provider: { name: { contains: search, mode: 'insensitive' } } },
+              { user: { name: { contains: search, mode: 'insensitive' } } },
+            ],
+          },
+        ],
+      }
+    : filterWhere;
   const [rows, total] = await Promise.all([
     prisma.review.findMany({
       where,

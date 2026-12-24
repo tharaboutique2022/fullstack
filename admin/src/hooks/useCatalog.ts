@@ -1,13 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CategoryInput, ProductInput, ServiceProviderInput } from '@ecomm/shared/api.types';
 import { catalogApi } from '@/api/catalog';
 
 export const catalogKeys = {
   productCategories: ['productCategories'] as const,
-  products: (params?: { page?: number; categoryId?: string }) =>
+  products: (params?: { page?: number; categoryId?: string; search?: string }) =>
     ['products', params] as const,
   serviceCategories: ['serviceCategories'] as const,
-  services: (params?: { page?: number; categoryId?: string }) =>
+  services: (params?: { page?: number; categoryId?: string; search?: string }) =>
     ['services', params] as const,
 };
 
@@ -18,10 +18,11 @@ export function useProductCategories() {
   });
 }
 
-export function useProducts(params?: { page?: number; categoryId?: string }) {
+export function useProducts(params?: { page?: number; categoryId?: string; search?: string }) {
   return useQuery({
     queryKey: catalogKeys.products(params),
     queryFn: () => catalogApi.products({ ...params, limit: 20 }),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -32,10 +33,11 @@ export function useServiceCategories() {
   });
 }
 
-export function useServices(params?: { page?: number; categoryId?: string }) {
+export function useServices(params?: { page?: number; categoryId?: string; search?: string }) {
   return useQuery({
     queryKey: catalogKeys.services(params),
     queryFn: () => catalogApi.services({ ...params, limit: 20 }),
+    placeholderData: keepPreviousData,
   });
 }
 

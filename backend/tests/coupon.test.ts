@@ -117,3 +117,30 @@ describe('coupon redemption (task 1.9)', () => {
     expect((await place(c, product.id, inactive.code)).status).toBe(400);
   });
 });
+
+describe('admin coupon list pagination and search', () => {
+  it('pages the list, searches by code or description and keeps the envelope', async () => {
+    const admin = await createUser('admin');
+    await createCoupon({ code: 'DIWALI10', description: 'Festival offer' });
+    await createCoupon({ code: 'WELCOME20', description: 'New customers' });
+    await createCoupon({ code: 'DIWALI50' });
+
+    const first = await request(app).get('/api/admin/coupons?limit=2').set(admin.auth);
+    expect(first.status).toBe(200);
+    expect(first.body.data.items).toHaveLength(2);
+    expect(first.body.data.pagination).toMatchObject({ page: 1, limit: 2, total: 3, totalPages: 2 });
+
+    const second = await request(app).get('/api/admin/coupons?limit=2&page=2').set(admin.auth);
+    expect(second.body.data.items).toHaveLength(1);
+
+    const byCode = await request(app).get('/api/admin/coupons?search=diwali').set(admin.auth);
+    expect(byCode.body.data.items.map((c: { code: string }) => c.code).sort()).toEqual(['DIWALI10', 'DIWALI50']);
+
+    const byDescription = await request(app).get('/api/admin/coupons?search=new%20cust').set(admin.auth);
+    expect(byDescription.body.data.items.map((c: { code: string }) => c.code)).toEqual(['WELCOME20']);
+
+    expect((await request(app).get('/api/admin/coupons?limit=500').set(admin.auth)).status).toBe(400);
+    const customerRes = await request(app).get('/api/admin/coupons').set((await createUser()).auth);
+    expect(customerRes.status).toBe(403);
+  });
+});

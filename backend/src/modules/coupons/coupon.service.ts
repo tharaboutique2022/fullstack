@@ -115,9 +115,23 @@ export async function releaseCouponRedemption(tx: Prisma.TransactionClient, orde
     WHERE "id" = ${redemption.couponId} AND "used_count" > 0`;
 }
 
-export async function listCoupons() {
-  const coupons = await prisma.coupon.findMany({ orderBy: { createdAt: 'desc' } });
-  return coupons.map(serializeCoupon);
+export async function listCoupons({ page, limit, search }: { page: number; limit: number; search?: string }) {
+  const where: Prisma.CouponWhereInput = search
+    ? {
+        OR: [
+          { code: { contains: search, mode: 'insensitive' } },
+          { description: { contains: search, mode: 'insensitive' } },
+        ],
+      }
+    : {};
+  const [total, coupons] = await Promise.all([
+    prisma.coupon.count({ where }),
+    prisma.coupon.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit }),
+  ]);
+  return {
+    items: coupons.map(serializeCoupon),
+    pagination: { page, limit, total, totalPages: Math.max(Math.ceil(total / limit), 1) },
+  };
 }
 
 export async function createCoupon(data: {

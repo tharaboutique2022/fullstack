@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { RETURN_REASON_LABELS, RETURN_STATUS_LABELS, formatInstantInTimeZone, reasonAllowsShippingRefund } from '@ecomm/shared';
 import type { ReturnRequest, ReturnStatus } from '@ecomm/shared';
 import { QueryState } from '@/components/QueryState';
+import { Pagination } from '@/components/Pagination';
 import { getErrorMessage } from '@/lib/apiClient';
 import { useReturnAction, useReturns } from '@/hooks/useReturns';
 
@@ -108,7 +109,9 @@ function ReturnCard({ ret }: { ret: ReturnRequest }) {
 
 export function ReturnsPage() {
   const [status, setStatus] = useState<ReturnStatus | undefined>('requested');
-  const returns = useReturns(status);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const returns = useReturns(status, page, search.trim() || undefined);
 
   return (
     <>
@@ -119,17 +122,32 @@ export function ReturnsPage() {
         </div>
       </div>
       <p>
-        <button className={`btn ${!status ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setStatus(undefined)}>
+        <button className={`btn ${!status ? 'btn-primary' : 'btn-secondary'}`} onClick={() => { setStatus(undefined); setPage(1); }}>
           All
         </button>{' '}
         {STATUSES.map((s) => (
-          <button key={s} className={`btn ${status === s ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setStatus(s)} style={{ marginRight: 4 }}>
+          <button key={s} className={`btn ${status === s ? 'btn-primary' : 'btn-secondary'}`} onClick={() => { setStatus(s); setPage(1); }} style={{ marginRight: 4 }}>
             {RETURN_STATUS_LABELS[s]}
           </button>
         ))}
+        <input
+          className="filter-select"
+          type="search"
+          placeholder="Search order number or customer…"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+          }}
+        />
       </p>
       <QueryState isLoading={returns.isPending && !returns.data} isError={returns.isError} error={returns.error} isEmpty={!returns.data?.items.length} emptyMessage="No returns here.">
         {returns.data?.items.map((ret) => <ReturnCard key={ret.id} ret={ret} />)}
+        <Pagination
+          page={returns.data?.pagination.page ?? page}
+          totalPages={returns.data?.pagination.totalPages ?? 1}
+          onPage={setPage}
+        />
       </QueryState>
     </>
   );

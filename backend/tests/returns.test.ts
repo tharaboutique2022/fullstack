@@ -126,6 +126,12 @@ describe('requesting a return', () => {
     expect((await request(app).get(`/api/returns/${created}`).set(asCustomer(w))).status).toBe(200);
     expect((await request(app).get('/api/returns').set(other.auth)).body.data).toEqual([]);
     expect((await request(app).get('/api/admin/returns').set(asCustomer(w))).status).toBe(403);
+
+    const found = await request(app).get('/api/admin/returns?search=' + encodeURIComponent(w.order.orderNumber)).set(asAdmin(w));
+    expect(found.body.data.items).toHaveLength(1);
+    const none = await request(app).get('/api/admin/returns?search=NO-SUCH-ORDER').set(asAdmin(w));
+    expect(none.body.data.items).toHaveLength(0);
+    expect(none.body.data.pagination.total).toBe(0);
   });
 
   it('never more than ordered minus already requested; a rejected request frees the units', async () => {

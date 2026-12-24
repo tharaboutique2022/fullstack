@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ProductCategory, ProductCategoryKind } from '@ecomm/shared/api.types';
 import { useProductCategories, useProductCategoryMutations } from '@/hooks/useCatalog';
@@ -28,7 +28,34 @@ export function ProductCategoriesPage() {
   const [deleteTarget, setDeleteTarget] = useState<ProductCategory | null>(null);
   const [categoryForm, setCategoryForm] = useState<CategoryFormValues>(emptyCategoryForm);
 
+  const [search, setSearch] = useState('');
   const categories = categoriesQuery.data ?? [];
+  const visibleCategories = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return categories;
+    const byId = new Map(categories.map((category) => [category.id, category]));
+    const keep = new Set<string>();
+    for (const category of categories) {
+      if (!category.name.toLowerCase().includes(term)) continue;
+      // Keep the match, its parents (so the tree can be drawn) and everything under it.
+      let current: ProductCategory | undefined = category;
+      while (current && !keep.has(current.id)) {
+        keep.add(current.id);
+        current = current.parentId ? byId.get(current.parentId) : undefined;
+      }
+      const stack = [category.id];
+      while (stack.length) {
+        const parentId = stack.pop();
+        for (const child of categories) {
+          if (child.parentId === parentId && !keep.has(child.id)) {
+            keep.add(child.id);
+            stack.push(child.id);
+          }
+        }
+      }
+    }
+    return categories.filter((category) => keep.has(category.id));
+  }, [categories, search]);
 
   const categoryModalTitle =
     categoryModal?.mode === 'create-shop'
@@ -90,6 +117,13 @@ export function ProductCategoriesPage() {
           <h2>Product categories</h2>
           <p className="muted">Set up how customers browse in the mobile app Categories tab.</p>
         </div>
+        <input
+          className="filter-select"
+          type="search"
+          placeholder="Search categories…"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
         <Link to="/products" className="btn btn-secondary">
           Go to products →
         </Link>
@@ -102,7 +136,7 @@ export function ProductCategoriesPage() {
       >
         <div className="card section-card">
           <CategoryManager
-            categories={categories}
+            categories={visibleCategories}
             onEdit={openEditCategory}
             onDelete={setDeleteTarget}
             onQuickCreate={handleQuickCreate}

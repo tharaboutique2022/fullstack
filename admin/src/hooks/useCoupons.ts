@@ -1,14 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { couponsApi, type CreateCouponInput } from '@/api/coupons';
 
 export const couponsKeys = {
   all: ['adminCoupons'] as const,
 };
 
-export function useAdminCoupons() {
+export function useAdminCoupons(params: { page: number; search?: string }) {
   return useQuery({
-    queryKey: couponsKeys.all,
-    queryFn: couponsApi.list,
+    queryKey: [...couponsKeys.all, params],
+    queryFn: () => couponsApi.list(params),
+    placeholderData: keepPreviousData,
   });
 }
 

@@ -2,9 +2,9 @@ import type { Request, Response } from 'express';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { sendSuccess } from '../../utils/apiResponse';
 import { getRouteParam } from '../../utils/routeParams';
-import { getValidatedBody } from '../../utils/validatedRequest';
+import { getValidatedBody, getValidatedQuery } from '../../utils/validatedRequest';
 import * as couponService from './coupon.service';
-import type { ValidateCouponInput } from './coupon.validation';
+import type { ListCouponsQuery, ValidateCouponInput } from './coupon.validation';
 
 export const validateCoupon = asyncHandler(async (req: Request, res: Response) => {
   const input = getValidatedBody<ValidateCouponInput>(req);
@@ -12,9 +12,9 @@ export const validateCoupon = asyncHandler(async (req: Request, res: Response) =
   sendSuccess(res, result, 'Coupon applied');
 });
 
-export const listCoupons = asyncHandler(async (_req: Request, res: Response) => {
-  const coupons = await couponService.listCoupons();
-  sendSuccess(res, coupons);
+export const listCoupons = asyncHandler(async (req: Request, res: Response) => {
+  const result = await couponService.listCoupons(getValidatedQuery<ListCouponsQuery>(req));
+  sendSuccess(res, result);
 });
 
 export const createCoupon = asyncHandler(async (req: Request, res: Response) => {

@@ -156,5 +156,12 @@ describe('reports', () => {
     expect(reported.body.data.items).toHaveLength(1);
     expect(reported.body.data.items[0].reportCount).toBe(1);
     expect((await request(app).get('/api/admin/reviews?filter=all').set(w.customer.auth)).status).toBe(403);
+
+    const hit = await request(app).get('/api/admin/reviews?filter=all&search=' + encodeURIComponent(w.product.name.slice(0, 4))).set(w.admin.auth);
+    expect(hit.status).toBe(200);
+    expect(hit.body.data.items).toHaveLength(1);
+    const miss = await request(app).get('/api/admin/reviews?filter=all&search=zzz-no-such-review').set(w.admin.auth);
+    expect(miss.body.data.items).toHaveLength(0);
+    expect(miss.body.data.total).toBe(0);
   });
 });

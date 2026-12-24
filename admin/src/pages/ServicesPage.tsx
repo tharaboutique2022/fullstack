@@ -8,6 +8,7 @@ import {
 } from '@/hooks/useCatalog';
 import { QueryState } from '@/components/QueryState';
 import { Modal } from '@/components/Modal';
+import { Pagination } from '@/components/Pagination';
 import {
   CategoryForm,
   categoryToFormValues,
@@ -32,7 +33,9 @@ type DeleteTarget =
 
 export function ServicesPage() {
   const categoriesQuery = useServiceCategories();
-  const servicesQuery = useServices();
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const servicesQuery = useServices({ page, search: search.trim() || undefined });
   const categoryMutations = useServiceCategoryMutations();
   const serviceMutations = useServiceMutations();
 
@@ -167,6 +170,16 @@ export function ServicesPage() {
         <div className="card section-card">
           <div className="section-header">
             <h3>Service providers</h3>
+            <input
+              className="filter-select"
+              type="search"
+              placeholder="Search providers…"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
             <button
               type="button"
               className="btn btn-primary"
@@ -184,7 +197,7 @@ export function ServicesPage() {
               isLoading={false}
               isError={false}
               isEmpty={!servicesQuery.data?.items.length}
-              emptyMessage="No providers yet. Click Add provider to create one."
+              emptyMessage={search.trim() ? 'No providers match your search.' : 'No providers yet. Click Add provider to create one.'}
             >
               <table>
                 <thead>
@@ -229,6 +242,11 @@ export function ServicesPage() {
                   ))}
                 </tbody>
               </table>
+              <Pagination
+                page={servicesQuery.data?.pagination.page ?? page}
+                totalPages={servicesQuery.data?.pagination.totalPages ?? 1}
+                onPage={setPage}
+              />
             </QueryState>
           )}
         </div>

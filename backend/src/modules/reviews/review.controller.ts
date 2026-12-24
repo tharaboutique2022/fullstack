@@ -46,7 +46,7 @@ export const reportReview = asyncHandler(async (req: Request, res: Response) => 
 
 export const listAdminReviews = asyncHandler(async (req: Request, res: Response) => {
   const q = getValidatedQuery<ListAdminReviewsQuery>(req);
-  sendSuccess(res, await reviewService.listAdminReviews(q.filter, q.page, q.pageSize), 'Reviews fetched');
+  sendSuccess(res, await reviewService.listAdminReviews(q.filter, q.page, q.pageSize, q.search), 'Reviews fetched');
 });
 
 export const hideReview = asyncHandler(async (req: Request, res: Response) => {

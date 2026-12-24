@@ -274,6 +274,8 @@ Products (`POST/PUT /api/admin/products`) take `stockQuantity` and `lowStockThre
 
 Coupons (`POST/PATCH /api/admin/coupons`) take `perUserLimit` (default 1) in addition to `maxUses`.
 
+Admin list search and paging: `GET /api/admin/coupons?page&limit&search` now returns `{ items, pagination }` (was a bare array); search matches code or description. `GET /api/admin/returns` accepts `search` (order number or customer name) and `GET /api/admin/reviews` accepts `search` (comment, product, provider or customer name). `GET /api/admin/products` and `/api/admin/service-providers` already took `search`; the admin pages now use it.
+
 Service provider CRUD uses `/api/admin/service-providers` (legacy `/api/admin/services` aliases remain).
 
 ## Image uploads (task 3.1)

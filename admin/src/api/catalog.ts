@@ -38,11 +38,12 @@ export const catalogApi = {
   deleteProductCategory: (id: string) =>
     request<null>(`/api/admin/product-categories/${id}`, { method: 'DELETE' }),
 
-  products: (params?: { page?: number; limit?: number; categoryId?: string }) => {
+  products: (params?: { page?: number; limit?: number; categoryId?: string; search?: string }) => {
     const search = new URLSearchParams();
     if (params?.page) search.set('page', String(params.page));
     if (params?.limit) search.set('limit', String(params.limit));
     if (params?.categoryId) search.set('categoryId', params.categoryId);
+    if (params?.search) search.set('search', params.search);
     const query = search.toString();
     return request<PaginatedResult<Product>>(`/api/admin/products${query ? `?${query}` : ''}`);
   },
@@ -73,11 +74,12 @@ export const catalogApi = {
   deleteServiceCategory: (id: string) =>
     request<null>(`/api/admin/service-categories/${id}`, { method: 'DELETE' }),
 
-  services: (params?: { page?: number; limit?: number; categoryId?: string }) => {
+  services: (params?: { page?: number; limit?: number; categoryId?: string; search?: string }) => {
     const search = new URLSearchParams();
     if (params?.page) search.set('page', String(params.page));
     if (params?.limit) search.set('limit', String(params.limit));
     if (params?.categoryId) search.set('categoryId', params.categoryId);
+    if (params?.search) search.set('search', params.search);
     const query = search.toString();
     return request<PaginatedResult<ServiceProvider>>(
       `/api/admin/service-providers${query ? `?${query}` : ''}`

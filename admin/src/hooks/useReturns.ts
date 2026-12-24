@@ -1,9 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReturnReasonType, ReturnStatus } from '@ecomm/shared';
 import { returnsApi } from '@/api/returns';
 
-export function useReturns(status?: ReturnStatus) {
-  return useQuery({ queryKey: ['returns', status ?? 'all'], queryFn: () => returnsApi.list(status) });
+export function useReturns(status?: ReturnStatus, page = 1, search?: string) {
+  return useQuery({
+    queryKey: ['returns', status ?? 'all', page, search ?? ''],
+    queryFn: () => returnsApi.list(status, page, search),
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useReturnAction() {

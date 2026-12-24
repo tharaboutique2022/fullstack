@@ -244,7 +244,17 @@ async function adminResponse(id: string) {
 }
 
 export async function listAdminReturns(query: ListReturnsQuery) {
-  const where: Prisma.ReturnRequestWhereInput = query.status ? { status: query.status } : {};
+  const where: Prisma.ReturnRequestWhereInput = {
+    ...(query.status ? { status: query.status } : {}),
+    ...(query.search
+      ? {
+          OR: [
+            { order: { orderNumber: { contains: query.search, mode: 'insensitive' } } },
+            { user: { name: { contains: query.search, mode: 'insensitive' } } },
+          ],
+        }
+      : {}),
+  };
   const [total, rows] = await Promise.all([
     prisma.returnRequest.count({ where }),
     prisma.returnRequest.findMany({

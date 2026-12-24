@@ -5,6 +5,7 @@ import { useAdminCoupons, useCreateCouponMutation } from '@/hooks/useCoupons';
 import type { CreateCouponInput } from '@/api/coupons';
 import { QueryState } from '@/components/QueryState';
 import { Modal } from '@/components/Modal';
+import { Pagination } from '@/components/Pagination';
 import { getErrorMessage } from '@/lib/apiClient';
 
 interface CouponFormValues {
@@ -60,7 +61,9 @@ export function CouponsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState<CouponFormValues>(emptyCouponForm);
 
-  const couponsQuery = useAdminCoupons();
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const couponsQuery = useAdminCoupons({ page, search: search.trim() || undefined });
   const createMutation = useCreateCouponMutation();
 
   function openCreate() {
@@ -80,6 +83,16 @@ export function CouponsPage() {
           <h2>Coupons</h2>
           <p className="muted">Create and manage discount codes for orders.</p>
         </div>
+        <input
+          className="filter-select"
+          type="search"
+          placeholder="Search code or description…"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+          }}
+        />
         <button type="button" className="btn btn-primary" onClick={openCreate}>
           New coupon
         </button>
@@ -89,8 +102,8 @@ export function CouponsPage() {
         isLoading={couponsQuery.isPending && !couponsQuery.data}
         isError={couponsQuery.isError}
         error={couponsQuery.error}
-        isEmpty={!couponsQuery.data?.length}
-        emptyMessage="No coupons yet."
+        isEmpty={!couponsQuery.data?.items.length}
+        emptyMessage={search.trim() ? 'No coupons match your search.' : 'No coupons yet.'}
       >
         <div className="card section-card">
           <table>
@@ -107,7 +120,7 @@ export function CouponsPage() {
               </tr>
             </thead>
             <tbody>
-              {couponsQuery.data?.map((coupon) => (
+              {couponsQuery.data?.items.map((coupon) => (
                 <tr key={coupon.id}>
                   <td>
                     <strong>{coupon.code}</strong>
@@ -130,6 +143,11 @@ export function CouponsPage() {
               ))}
             </tbody>
           </table>
+          <Pagination
+            page={couponsQuery.data?.pagination.page ?? page}
+            totalPages={couponsQuery.data?.pagination.totalPages ?? 1}
+            onPage={setPage}
+          />
         </div>
       </QueryState>
 

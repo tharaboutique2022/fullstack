@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatInstantInTimeZone } from '@ecomm/shared';
 import { QueryState } from '@/components/QueryState';
+import { Pagination } from '@/components/Pagination';
 import { getErrorMessage } from '@/lib/apiClient';
 import { reviewsApi, type ReviewFilter } from '@/api/reviews';
 
@@ -15,7 +16,14 @@ const FILTERS: { key: ReviewFilter; label: string }[] = [
 export function ReviewsPage() {
   const [filter, setFilter] = useState<ReviewFilter>('reported');
   const queryClient = useQueryClient();
-  const reviews = useQuery({ queryKey: ['admin-reviews', filter], queryFn: () => reviewsApi.list(filter) });
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const term = search.trim() || undefined;
+  const reviews = useQuery({
+    queryKey: ['admin-reviews', filter, page, term ?? ''],
+    queryFn: () => reviewsApi.list(filter, page, term),
+    placeholderData: keepPreviousData,
+  });
   const toggle = useMutation({
     mutationFn: ({ id, hide }: { id: string; hide: boolean }) => (hide ? reviewsApi.hide(id) : reviewsApi.restore(id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-reviews'] }),
@@ -31,10 +39,20 @@ export function ReviewsPage() {
       </div>
       <p>
         {FILTERS.map((f) => (
-          <button key={f.key} className={`btn ${filter === f.key ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setFilter(f.key)} style={{ marginRight: 4 }}>
+          <button key={f.key} className={`btn ${filter === f.key ? 'btn-primary' : 'btn-secondary'}`} onClick={() => { setFilter(f.key); setPage(1); }} style={{ marginRight: 4 }}>
             {f.label}
           </button>
         ))}
+        <input
+          className="filter-select"
+          type="search"
+          placeholder="Search review, product, provider or customer…"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+          }}
+        />
       </p>
       {toggle.isError ? <p className="error-text">{getErrorMessage(toggle.error)}</p> : null}
       <QueryState isLoading={reviews.isPending && !reviews.data} isError={reviews.isError} error={reviews.error} isEmpty={!reviews.data?.items.length} emptyMessage="No reviews here.">
@@ -66,6 +84,11 @@ export function ReviewsPage() {
             </button>
           </div>
         ))}
+        <Pagination
+          page={reviews.data?.page ?? page}
+          totalPages={Math.max(Math.ceil((reviews.data?.total ?? 0) / (reviews.data?.pageSize ?? 20)), 1)}
+          onPage={setPage}
+        />
       </QueryState>
     </>
   );

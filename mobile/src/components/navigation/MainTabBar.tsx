@@ -1,4 +1,5 @@
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { CommonActions } from '@react-navigation/native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +22,32 @@ export function MainTabBar({ state, navigation }: BottomTabBarProps) {
   const { isAuthenticated } = useAuthSession();
   const unread = useUnreadNotificationCount(isAuthenticated).data?.count ?? 0;
 
+  /**
+   * Every tab with its own stack opens on that stack's first screen when it is pressed, so a
+   * screen reached from somewhere else (for example Notifications opened from the Home bell)
+   * never stays behind as the tab's "home".
+   */
+  function handleTabPress(route: (typeof state.routes)[number]) {
+    const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+    if (event.defaultPrevented) return;
+
+    const nested = route.state;
+    // `key` is missing on a stack that has not been rendered yet; there is nothing to reset then.
+    if (nested && nested.key && nested.routeNames?.length) {
+      const rootName = nested.routeNames[0];
+      const routes = nested.routes ?? [];
+      const atRoot = routes.length === 1 && routes[0].name === rootName;
+      if (!atRoot) {
+        navigation.dispatch({
+          ...CommonActions.reset({ index: 0, routes: [{ name: rootName }] }),
+          target: nested.key,
+        });
+      }
+    }
+
+    if (state.routes[state.index]?.key !== route.key) navigation.navigate(route.name);
+  }
+
   return (
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       <View style={styles.row}>
@@ -32,7 +59,7 @@ export function MainTabBar({ state, navigation }: BottomTabBarProps) {
           return (
             <Pressable
               key={route.key}
-              onPress={() => navigation.navigate(route.name)}
+              onPress={() => handleTabPress(route)}
               style={styles.tab}
             >
               <View>

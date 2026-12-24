@@ -59,12 +59,12 @@ export async function sendDailyDigest(now: Date = new Date()): Promise<DigestRes
   const ist = new Date(now.getTime() + (5 * 60 + 30) * 60_000);
   const today = toDateOnlyString({ year: ist.getUTCFullYear(), month: ist.getUTCMonth() + 1, day: ist.getUTCDate() });
 
-  try {
-    await prisma.digestRun.create({ data: { kind: DIGEST_KIND, runDate: today } });
-  } catch (error) {
-    if ((error as { code?: string }).code === 'P2002') return { ran: false, emails: 0 };
-    throw error;
-  }
+  // skipDuplicates makes the claim a no-op (count 0) when today's row exists, with no thrown error or Prisma log line.
+  const claimed = await prisma.digestRun.createMany({
+    data: [{ kind: DIGEST_KIND, runDate: today }],
+    skipDuplicates: true,
+  });
+  if (claimed.count === 0) return { ran: false, emails: 0 };
 
   const bookings = await prisma.booking.findMany({
     where: {

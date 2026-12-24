@@ -120,12 +120,12 @@ export async function sendLowStockEmail(now: Date = new Date()): Promise<{ sent:
   const ist = new Date(now.getTime() + 330 * 60_000);
   if (!env.ownerEmail || ist.getUTCHours() < EMAIL_HOUR_IST) return { sent: false };
   const runDate = ist.toISOString().slice(0, 10);
-  try {
-    await prisma.digestRun.create({ data: { kind: EMAIL_KIND, runDate } });
-  } catch (error) {
-    if ((error as { code?: string }).code === 'P2002') return { sent: false };
-    throw error;
-  }
+  // skipDuplicates makes the claim a no-op (count 0) when today's row exists, with no thrown error or Prisma log line.
+  const claimed = await prisma.digestRun.createMany({
+    data: [{ kind: EMAIL_KIND, runDate }],
+    skipDuplicates: true,
+  });
+  if (claimed.count === 0) return { sent: false };
   try {
     const rows = [...(await stockRows('out')), ...(await stockRows('low'))];
     if (!rows.length) return { sent: false };

@@ -186,6 +186,74 @@ describe('image storage settings', () => {
     expect(summary).not.toContain('cloudinary-secret-value');
     expect(summary).not.toContain('123456789012345');
   });
+
+  describe('r2', () => {
+    const r2 = {
+      STORAGE_PROVIDER: 'r2',
+      R2_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
+      R2_ACCESS_KEY_ID: 'r2-access-key-id',
+      R2_SECRET_ACCESS_KEY: 'r2-secret-access-key-value',
+      R2_BUCKET: 'thara-images',
+      R2_PUBLIC_BASE_URL: 'https://images.example-shop.in/',
+    };
+    const noCloudinary = { CLOUDINARY_CLOUD_NAME: undefined, CLOUDINARY_API_KEY: undefined, CLOUDINARY_API_SECRET: undefined };
+
+    it('is accepted in production without Cloudinary keys and trims the public URL', () => {
+      const env = loadEnv(prod({ ...noCloudinary, ...r2 }));
+      expect(env.storage.provider).toBe('r2');
+      expect(env.storage.r2).toMatchObject({
+        accountId: r2.R2_ACCOUNT_ID,
+        bucket: 'thara-images',
+        publicBaseUrl: 'https://images.example-shop.in',
+        folder: 'thara',
+      });
+    });
+
+    it('is only used when STORAGE_PROVIDER=r2 is set, even if R2 keys exist', () => {
+      const { STORAGE_PROVIDER: _ignored, ...keysOnly } = r2;
+      expect(loadEnv(prod(keysOnly)).storage.provider).toBe('cloudinary');
+      expect(loadEnv({ ...dev, ...keysOnly }).storage.provider).toBe('local');
+    });
+
+    it('still refuses local in production and names both allowed providers', () => {
+      const text = problemsOf(prod({ STORAGE_PROVIDER: 'local' }));
+      expect(text).toContain('cloudinary or r2');
+    });
+
+    it.each(['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'R2_PUBLIC_BASE_URL'])(
+      'requires %s when r2 is selected',
+      (name) => {
+        expect(problemsOf(prod({ ...noCloudinary, ...r2, [name]: undefined }))).toContain(`${name} is required when STORAGE_PROVIDER=r2`);
+        expect(problemsOf({ ...dev, ...r2, [name]: '' })).toContain(name);
+      }
+    );
+
+    it('does not ask for R2 settings when another provider is used', () => {
+      expect(problemsOf(prod())).not.toContain('R2_');
+    });
+
+    it('checks the account id, bucket name and public URL', () => {
+      expect(problemsOf(prod({ ...noCloudinary, ...r2, R2_ACCOUNT_ID: 'not-an-account-id' }))).toContain('R2_ACCOUNT_ID must be');
+      expect(problemsOf(prod({ ...noCloudinary, ...r2, R2_BUCKET: 'Bad Bucket' }))).toContain('R2_BUCKET must be');
+      expect(problemsOf(prod({ ...noCloudinary, ...r2, R2_PUBLIC_BASE_URL: 'images.example-shop.in' }))).toContain('R2_PUBLIC_BASE_URL must be a full URL');
+      expect(problemsOf(prod({ ...noCloudinary, ...r2, R2_PUBLIC_BASE_URL: 'http://images.example-shop.in' }))).toContain('must start with https://');
+      expect(problemsOf(prod({ ...noCloudinary, ...r2, R2_PUBLIC_BASE_URL: 'https://images.example-shop.in/?x=1' }))).toContain('query string');
+      // Plain http is fine on a developer machine.
+      expect(problemsOf({ ...dev, ...r2, R2_PUBLIC_BASE_URL: 'http://localhost:8787' })).toBe('');
+    });
+
+    it('checks R2_FOLDER like the Cloudinary folder', () => {
+      expect(loadEnv({ ...dev, ...r2, R2_FOLDER: 'shop/images' }).storage.r2.folder).toBe('shop/images');
+      expect(problemsOf({ ...dev, ...r2, R2_FOLDER: 'bad folder!' })).toContain('R2_FOLDER');
+    });
+
+    it('never shows R2 credentials in the startup summary', () => {
+      const summary = JSON.stringify(describeEnv(loadEnv(prod({ ...noCloudinary, ...r2 }))));
+      expect(summary).not.toContain('r2-secret-access-key-value');
+      expect(summary).not.toContain('r2-access-key-id');
+      expect(summary).not.toContain(r2.R2_ACCOUNT_ID);
+    });
+  });
 });
 
 describe('push provider (task 3.2)', () => {

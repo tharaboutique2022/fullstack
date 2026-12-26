@@ -18,10 +18,10 @@ export interface UploadInput {
   height: number;
 }
 
-/** Where uploaded images live. Implementations: Cloudinary (production) and local disk (development only). */
+/** Where uploaded images live. Implementations: Cloudinary and Cloudflare R2 (production) and local disk (development only). */
 export interface StorageProvider {
-  readonly name: 'cloudinary' | 'local';
+  readonly name: 'cloudinary' | 'r2' | 'local';
   upload(input: UploadInput): Promise<StoredImage>;
-  /** Removes an image. Must succeed (not throw) when the image is already gone. */
+  /** Removes an image (and any sized copies stored with it). Must succeed (not throw) when the image is already gone. */
   delete(publicId: string): Promise<void>;
 }

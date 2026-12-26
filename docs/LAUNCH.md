@@ -13,7 +13,9 @@ Do these in order. Tick each box as you go. Everything marked **(you)** needs yo
 
 ## 1. Production services
 - [ ] Production Render service and a **separate** production Postgres exist (never share with staging or tests).
-- [ ] Environment on the host (see docs/ENV.md): `NODE_ENV=production`, `APP_ENV=production`, `PAYMENT_MODE=live`, `DATABASE_URL`, a fresh 32+ character `JWT_SECRET`, `CORS_ORIGIN` (admin origin), `APP_PUBLIC_URL`, SMTP settings, `SMS_PROVIDER=msg91` with its key and template, `STORAGE_PROVIDER=cloudinary` with its keys, `OWNER_EMAIL`, `SENTRY_DSN`, deep-link values (`IOS_APP_ID`, `ANDROID_SHA256_FINGERPRINTS`, `ANDROID_PACKAGE`). The server refuses to start in production if something required is weak or missing and lists every problem.
+- [ ] Environment on the host (see docs/ENV.md): `NODE_ENV=production`, `APP_ENV=production`, `PAYMENT_MODE=live`, `DATABASE_URL`, a fresh 32+ character `JWT_SECRET`, `CORS_ORIGIN` (admin origin), `APP_PUBLIC_URL`, SMTP settings, `SMS_PROVIDER=msg91` with its key and template, `STORAGE_PROVIDER=cloudinary` with its keys (or `STORAGE_PROVIDER=r2` with `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL`; setup steps in docs/ENV.md), `OWNER_EMAIL`, `SENTRY_DSN`, deep-link values (`IOS_APP_ID`, `ANDROID_SHA256_FINGERPRINTS`, `ANDROID_PACKAGE`). The server refuses to start in production if something required is weak or missing and lists every problem.
+
+- [ ] **(you, only if `STORAGE_PROVIDER=r2`)** In admin, upload one product image and check the bucket holds its four objects (`-full`, `-thumb`, `-card`, `-detail`) and the saved URL opens on your public image domain. Old Cloudinary images keep working but are not moved.
 
 ## 2. Razorpay live
 - [ ] **(you)** Switch to live mode in Razorpay, create live API keys. Put `RAZORPAY_KEY_ID` (`rzp_live_...`) and `RAZORPAY_KEY_SECRET` in the host environment only. `PAYMENT_MODE=live` must match the key prefix or the server refuses to start.

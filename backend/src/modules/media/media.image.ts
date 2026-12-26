@@ -13,7 +13,8 @@ sharp.concurrency(2);
 const MAX_PARALLEL = 3;
 let active = 0;
 const waiting: Array<() => void> = [];
-async function withSlot<T>(task: () => Promise<T>): Promise<T> {
+/** Also used by the R2 variant generator so every image decode in the process shares the same limit. */
+export async function withSlot<T>(task: () => Promise<T>): Promise<T> {
   if (active >= MAX_PARALLEL) await new Promise<void>((resolve) => waiting.push(resolve));
   active += 1;
   try {

@@ -46,7 +46,13 @@ const rawSchema = z.object({
   SENTRY_DSN: optionalString,
   SENTRY_RELEASE: optionalString,
   RENDER_GIT_COMMIT: optionalString,
-  STORAGE_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['cloudinary', 'local']).optional()),
+  STORAGE_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['cloudinary', 'r2', 'local']).optional()),
+  R2_ACCOUNT_ID: optionalString,
+  R2_ACCESS_KEY_ID: optionalString,
+  R2_SECRET_ACCESS_KEY: optionalString,
+  R2_BUCKET: optionalString,
+  R2_PUBLIC_BASE_URL: optionalString,
+  R2_FOLDER: z.preprocess(emptyToUndefined, z.string().trim().regex(/^[A-Za-z0-9_\-/]+$/, 'letters, digits, - _ / only').default('thara')),
   CLOUDINARY_CLOUD_NAME: optionalString,
   CLOUDINARY_API_KEY: optionalString,
   CLOUDINARY_API_SECRET: optionalString,
@@ -150,11 +156,45 @@ export function loadEnv(source: Record<string, string | undefined>) {
     if (!v.SMTP_PASS) problems.push('SMTP_PASS is required in production');
   }
 
-  // Images: production must use Cloudinary (local disk is lost on every deploy); Cloudinary needs all three credentials.
+  // Images: production must use Cloudinary or R2 (local disk is lost on every deploy); each needs all its credentials.
+  // R2 is never picked automatically: it is used only when STORAGE_PROVIDER=r2 is set.
   const hasCloudinaryKeys = Boolean(v.CLOUDINARY_CLOUD_NAME && v.CLOUDINARY_API_KEY && v.CLOUDINARY_API_SECRET);
   const storageProvider = v.STORAGE_PROVIDER ?? (isProduction || hasCloudinaryKeys ? 'cloudinary' : 'local');
   if (isProduction && storageProvider === 'local') {
-    problems.push('STORAGE_PROVIDER=local is for development only; use cloudinary in production');
+    problems.push('STORAGE_PROVIDER=local is for development only; use cloudinary or r2 in production');
+  }
+  let r2PublicBaseUrl = '';
+  if (storageProvider === 'r2') {
+    const need = (name: 'R2_ACCOUNT_ID' | 'R2_ACCESS_KEY_ID' | 'R2_SECRET_ACCESS_KEY' | 'R2_BUCKET' | 'R2_PUBLIC_BASE_URL') => {
+      if (!v[name]) problems.push(`${name} is required when STORAGE_PROVIDER=r2`);
+    };
+    need('R2_ACCOUNT_ID');
+    need('R2_ACCESS_KEY_ID');
+    need('R2_SECRET_ACCESS_KEY');
+    need('R2_BUCKET');
+    need('R2_PUBLIC_BASE_URL');
+    if (v.R2_ACCOUNT_ID && !/^[0-9a-f]{32}$/i.test(v.R2_ACCOUNT_ID)) {
+      problems.push('R2_ACCOUNT_ID must be the 32 character account id shown in the Cloudflare dashboard');
+    }
+    if (v.R2_BUCKET && !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(v.R2_BUCKET)) {
+      problems.push('R2_BUCKET must be a bucket name (3-63 lowercase letters, digits or -)');
+    }
+    if (v.R2_PUBLIC_BASE_URL) {
+      try {
+        const url = new URL(v.R2_PUBLIC_BASE_URL);
+        if (url.protocol !== 'https:' && !(url.protocol === 'http:' && !isProduction)) {
+          problems.push(`R2_PUBLIC_BASE_URL must start with https://${isProduction ? '' : ' (http:// is allowed only outside production)'}`);
+        } else if (url.search || url.hash) {
+          problems.push('R2_PUBLIC_BASE_URL must not contain a query string or fragment');
+        } else if (url.username || url.password) {
+          problems.push('R2_PUBLIC_BASE_URL must not contain a username or password');
+        } else {
+          r2PublicBaseUrl = v.R2_PUBLIC_BASE_URL.replace(/\/+$/, '');
+        }
+      } catch {
+        problems.push('R2_PUBLIC_BASE_URL must be a full URL such as https://images.example.com');
+      }
+    }
   }
   if (storageProvider === 'cloudinary') {
     if (!v.CLOUDINARY_CLOUD_NAME) problems.push('CLOUDINARY_CLOUD_NAME is required when STORAGE_PROVIDER=cloudinary');
@@ -207,7 +247,15 @@ export function loadEnv(source: Record<string, string | undefined>) {
     appName: v.APP_NAME,
     ownerEmail: v.OWNER_EMAIL ?? '',
     storage: {
-      provider: storageProvider as 'cloudinary' | 'local',
+      provider: storageProvider as 'cloudinary' | 'r2' | 'local',
+      r2: {
+        accountId: v.R2_ACCOUNT_ID ?? '',
+        accessKeyId: v.R2_ACCESS_KEY_ID ?? '',
+        secretAccessKey: v.R2_SECRET_ACCESS_KEY ?? '',
+        bucket: v.R2_BUCKET ?? '',
+        publicBaseUrl: r2PublicBaseUrl,
+        folder: v.R2_FOLDER,
+      },
       cloudinary: {
         cloudName: v.CLOUDINARY_CLOUD_NAME ?? '',
         apiKey: v.CLOUDINARY_API_KEY ?? '',

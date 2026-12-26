@@ -31,11 +31,17 @@ One table for every variable in the project. "App" says where it is set: `backen
 | `SENTRY_DSN` | backend | No | `https://<key>@o0.ingest.sentry.io/<id>` | Backend Sentry project DSN; empty disables Sentry. Must be https |
 | `SENTRY_RELEASE` | backend | No | `v1.4.0` | Release tag; defaults to Render's `RENDER_GIT_COMMIT` |
 | `SENTRY_TRACES_SAMPLE_RATE` | backend | No | `0` | 0 to 1; share of requests sent as performance traces (0 = off) |
-| `STORAGE_PROVIDER` | backend | No | `cloudinary` | `cloudinary` or `local`. Default: `local` in development, `cloudinary` in production. **`local` is refused in production** (files would vanish on each deploy). Local writes to `backend/uploads` and serves `/uploads` |
+| `STORAGE_PROVIDER` | backend | No | `cloudinary` | `cloudinary`, `r2` or `local`. Default: `local` in development, `cloudinary` in production; `r2` is used only when you set it. **`local` is refused in production** (files would vanish on each deploy). Local writes to `backend/uploads` and serves `/uploads` |
 | `CLOUDINARY_CLOUD_NAME` | backend | When `STORAGE_PROVIDER=cloudinary` | `my-shop` | From the Cloudinary dashboard |
 | `CLOUDINARY_API_KEY` | backend | When `STORAGE_PROVIDER=cloudinary` | `123456789012345` | Keep in the host's secret settings only |
 | `CLOUDINARY_API_SECRET` | backend | When `STORAGE_PROVIDER=cloudinary` | (secret) | Never logged or returned by the API |
 | `CLOUDINARY_FOLDER` | backend | No | `thara` | Root folder for uploads (default `thara`; use e.g. `thara-staging` per environment) |
+| `R2_ACCOUNT_ID` | backend | When `STORAGE_PROVIDER=r2` | `0123456789abcdef0123456789abcdef` | The 32 character Cloudflare account id (see "Cloudflare R2 setup" below) |
+| `R2_ACCESS_KEY_ID` | backend | When `STORAGE_PROVIDER=r2` | (secret) | From the R2 API token. Keep in the host's secret settings only |
+| `R2_SECRET_ACCESS_KEY` | backend | When `STORAGE_PROVIDER=r2` | (secret) | From the R2 API token, shown once. Never logged or returned by the API |
+| `R2_BUCKET` | backend | When `STORAGE_PROVIDER=r2` | `thara-images` | Bucket name (3-63 lowercase letters, digits or `-`) |
+| `R2_PUBLIC_BASE_URL` | backend | When `STORAGE_PROVIDER=r2` | `https://images.example.com` | Public address of the bucket (a custom domain in production). `https://` required in production; no query string; a trailing `/` is ignored |
+| `R2_FOLDER` | backend | No | `thara` | Root folder inside the bucket (default `thara`; use e.g. `thara-staging` per environment) |
 | `PUSH_PROVIDER` | backend | No | `expo` | `expo` or `log`. Default: `log` in development (prints a masked line, sends nothing), `expo` otherwise. Expo push needs no key; delivery needs the APNs/FCM credentials added with `eas credentials` |
 | `IOS_APP_ID` | backend | No | `ABCDE12345.com.tharaboutique.app` | Apple Team ID + bundle id for universal links; empty = none |
 | `ANDROID_SHA256_FINGERPRINTS` | backend | No | `AA:BB:...` | Comma-separated signing-certificate SHA-256 fingerprints for Android app links; empty = none |
@@ -58,6 +64,22 @@ One table for every variable in the project. "App" says where it is set: `backen
 | `EXPO_PUBLIC_SUPPORT_PHONE` / `EXPO_PUBLIC_SUPPORT_EMAIL` / `EXPO_PUBLIC_SUPPORT_WHATSAPP` | mobile | No | | Offline fallback for the Help screen only. The real values are edited in admin under Content & Settings and come from `/api/settings/public` |
 
 Copy `backend/.env.example` to `backend/.env` and update values before production deployment.
+
+## Cloudflare R2 setup (when `STORAGE_PROVIDER=r2`)
+
+How it stores images: R2 cannot resize, so every upload writes four objects, all under `<R2_FOLDER>/<purpose>/`: `<uuid>-full.<jpg|png|webp>` (the original, at most 2000 px; this is the URL saved in the database) and `<uuid>-thumb.webp` (200x200 crop), `<uuid>-card.webp` (600 px wide), `<uuid>-detail.webp` (1200 px wide). `imageUrlFor` in `shared` points the app and admin at the right copy. Deleting an image removes all four. Only names ending in `-full` after a UUID are treated as R2 originals; seed, local and Cloudinary URLs are never rewritten.
+
+1. **Bucket.** Cloudflare dashboard > Storage & databases > R2 object storage (turn R2 on if asked; it needs a payment method, the free tier covers 10 GB) > Create bucket. Name it, for example, `thara-images` (this is `R2_BUCKET`). Location: Automatic or a hint close to your users.
+2. **Account ID.** On the R2 overview page the "Account ID" is shown on the right (it is also in the dashboard URL after `dash.cloudflare.com/`). It is a 32 character hex string (this is `R2_ACCOUNT_ID`).
+3. **API token.** R2 overview > "API Tokens" > Manage > Create Account API token (or User API token). Permission: **Object Read & Write**. Under "Specify bucket(s)" choose only your bucket. TTL: forever (or a date you will remember to renew). Create, then copy the **Access Key ID** (`R2_ACCESS_KEY_ID`) and **Secret Access Key** (`R2_SECRET_ACCESS_KEY`) immediately: the secret is shown only once. Ignore the "Token value" and the endpoint URL; the app builds the endpoint from the account id.
+4. **Public domain.** Open the bucket > Settings > Public access > Custom Domains > Connect Domain. Enter a subdomain such as `images.your-domain.com` (the domain must already be on Cloudflare DNS in the same account), confirm, and wait until the status is **Active**. That address is `R2_PUBLIC_BASE_URL`, for example `https://images.your-domain.com`. Use the custom domain in production: the free `r2.dev` address (enable it under Public access > R2.dev subdomain) is rate limited and meant for testing only.
+5. **Set the variables** on the host (Render > Environment) or in `backend/.env`: `STORAGE_PROVIDER=r2`, the five `R2_*` values above and, if you want a separate folder per environment, `R2_FOLDER` (for example `thara-staging`). Restart the backend; it refuses to start and lists what is missing or malformed.
+6. **Check it.** In admin, upload a product image. In the bucket you should see four objects for it, and the image URL in the product should start with `R2_PUBLIC_BASE_URL` and end in `-full.jpg` (or `.png`/`.webp`). Open the same URL with `-full.jpg` replaced by `-thumb.webp` in a browser: you should get a small square picture.
+
+Things to know:
+- Switching the provider does not move existing images. Their URLs are stored in the database, so old Cloudinary or local images keep showing as long as they stay where they are (keep the Cloudinary account while any product or provider still uses it).
+- The daily image cleanup deletes through the provider that is active now. After a switch it will not remove old Cloudinary or local files that become unused; remove those by hand from that service if you care about the space.
+- No CORS setting is needed; the app loads images directly as pictures.
 
 ## Not environment variables (edited in admin, stored in the database)
 

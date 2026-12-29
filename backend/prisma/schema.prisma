@@ -1092,6 +1092,8 @@ model Broadcast {
   inAppCount     Int       @default(0) @map("in_app_count")
   error          String?
   createdAt      DateTime  @default(now()) @map("created_at")
+  /// Set by the one run that claimed the send.
+  startedAt      DateTime? @map("started_at")
   completedAt    DateTime? @map("completed_at")
 
   @@index([createdAt])

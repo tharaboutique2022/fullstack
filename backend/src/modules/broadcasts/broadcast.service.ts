@@ -62,10 +62,15 @@ export async function createBroadcast(
 
 /** Sends a recorded broadcast to its recipients, 500 customers at a time, and records the counts as it goes. */
 export async function runBroadcast(id: string, now = new Date()): Promise<void> {
-  const broadcast = await prisma.broadcast.findUnique({ where: { id } });
-  if (!broadcast || broadcast.status !== 'sending') return;
-  const where = recipientWhere(broadcast.segment as BroadcastSegment, now);
+  // Claim the row in one statement, so that of two concurrent runs only one sends.
+  const claim = await prisma.broadcast.updateMany({
+    where: { id, status: 'sending', startedAt: null },
+    data: { startedAt: new Date() },
+  });
+  if (!claim.count) return;
   try {
+    const broadcast = await prisma.broadcast.findUniqueOrThrow({ where: { id } });
+    const where = recipientWhere(broadcast.segment as BroadcastSegment, now);
     await prisma.broadcast.update({ where: { id }, data: { recipientCount: await prisma.user.count({ where }) } });
     let cursor: string | undefined;
     for (;;) {

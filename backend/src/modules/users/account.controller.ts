@@ -16,7 +16,7 @@ export const requestDeletionCode = asyncHandler(async (req: Request, res: Respon
 });
 
 export const deleteMyAccount = asyncHandler(async (req: Request, res: Response) => {
-  const result = await deletion.deleteAccount(req.user!.id, getValidatedBody<{ password?: string; code?: string }>(req));
+  const result = await deletion.deleteAccount(req.user!.id, getValidatedBody<{ password?: string; code?: string; accessToken?: string }>(req));
   sendSuccess(res, result, 'Your account has been deleted');
 });
 

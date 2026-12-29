@@ -202,9 +202,14 @@ describe('SMS provider in production', () => {
   it('refuses to start with the console provider', () => {
     expect(() => loadEnv({ ...prod, SMS_PROVIDER: 'console' })).toThrow(/SMS_PROVIDER=console/);
   });
-  it('requires MSG91 credentials and defaults to msg91', () => {
+  it('defaults to the widget, which needs the auth key but no template', () => {
     expect(() => loadEnv({ ...prod, MSG91_AUTH_KEY: '' })).toThrow(/MSG91_AUTH_KEY/);
-    expect(loadEnv(prod).sms.provider).toBe('msg91');
+    expect(loadEnv({ ...prod, MSG91_TEMPLATE_ID: '' }).sms.provider).toBe('widget');
+  });
+  it('server-sent SMS needs both the auth key and the DLT template', () => {
+    expect(() => loadEnv({ ...prod, SMS_PROVIDER: 'msg91', MSG91_TEMPLATE_ID: '' })).toThrow(/MSG91_TEMPLATE_ID/);
+    expect(() => loadEnv({ ...prod, SMS_PROVIDER: 'msg91', MSG91_AUTH_KEY: '' })).toThrow(/MSG91_AUTH_KEY/);
+    expect(loadEnv({ ...prod, SMS_PROVIDER: 'msg91' }).sms.provider).toBe('msg91');
   });
   it('defaults to console outside production', () => {
     expect(loadEnv({ NODE_ENV: 'development', DATABASE_URL: 'postgresql://u:p@localhost/db', JWT_SECRET: 'dev' }).sms.provider).toBe('console');

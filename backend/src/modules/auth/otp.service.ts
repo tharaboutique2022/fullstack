@@ -36,6 +36,9 @@ function tooMany(message: string): AppError {
  * `userId` is set only when a signed-in user is linking the number.
  */
 export async function requestOtp(phone: string, userId?: string) {
+  if (env.sms.provider === 'widget') {
+    throw AppError.badRequest('This server does not send codes itself. Update the app and verify with the OTP widget.');
+  }
   const now = Date.now();
   const recent = await prisma.phoneOtp.findMany({
     where: { phone, createdAt: { gt: new Date(now - DAY_MS) } },
@@ -117,30 +120,36 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
-export async function verifyOtpLogin(input: { phone: string; code: string; name?: string; email?: string }) {
-  const { phone } = input;
-  const checked = await checkCode(phone, input.code);
+/** Single-use proof that the caller holds a phone number (our own code, or an MSG91 widget token). */
+export interface PhoneProof {
+  /** Spends the proof inside the transaction that acts on it; throws if it was already spent. */
+  consume: (tx: Prisma.TransactionClient) => Promise<void>;
+  /** Called when the caller must send more input or fix a clash: the proof has to stay usable. */
+  keep: () => Promise<unknown>;
+}
 
+/** Account rules for phone sign-in, whichever way the number was proved. */
+export async function loginWithProvenPhone(phone: string, profile: { name?: string; email?: string }, proof: PhoneProof) {
   // Only a verified number opens an account. A number someone merely typed in proves nothing about them: signing in
   // by it would put this caller inside an account whose email and password another person may control.
   const verified = await prisma.user.findFirst({ where: { phone, phoneVerifiedAt: { not: null } } });
 
-  if (!verified && (!input.name || !input.email)) {
-    await checked.refund();
+  if (!verified && (!profile.name || !profile.email)) {
+    await proof.keep();
     return { status: 'profile_required' as const };
   }
 
   try {
     const user = await prisma.$transaction(async (tx) => {
-      await consume(tx, checked.otp.id);
+      await proof.consume(tx);
       if (verified) return verified;
-      const email = input.email!.trim().toLowerCase();
+      const email = profile.email!.trim().toLowerCase();
       if (await tx.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true } })) {
         throw AppError.conflict('Email already registered. Sign in with it (use Forgot password if needed) and add your phone from your profile.');
       }
       const created = await tx.user.create({
         data: {
-          name: input.name!.trim(),
+          name: profile.name!.trim(),
           email,
           phone,
           phoneVerifiedAt: new Date(),
@@ -154,28 +163,38 @@ export async function verifyOtpLogin(input: { phone: string; code: string; name?
     });
     return session(user);
   } catch (error) {
-    // The code was right; a clash with another account must not use up one of its tries.
+    // The proof was right; a clash with another account must not use it up.
     const failure = isUniqueViolation(error)
       ? AppError.conflict('This phone number is already linked to another account')
       : error;
-    if (failure instanceof AppError && failure.statusCode === 409) await checked.refund();
+    if (failure instanceof AppError && failure.statusCode === 409) await proof.keep();
     throw failure;
   }
 }
 
-/** Signed-in user adds and verifies a phone number. */
-export async function verifyOtpLink(userId: string, input: { phone: string; code: string }) {
-  const checked = await checkCode(input.phone, input.code, userId);
+/** Puts a proven number on the signed-in user's account. Never merges accounts. */
+export async function linkProvenPhone(userId: string, phone: string, proof: PhoneProof) {
   try {
     const user = await prisma.$transaction(async (tx) => {
-      await consume(tx, checked.otp.id);
-      return tx.user.update({ where: { id: userId }, data: { phone: input.phone, phoneVerifiedAt: new Date() } });
+      await proof.consume(tx);
+      return tx.user.update({ where: { id: userId }, data: { phone, phoneVerifiedAt: new Date() } });
     });
     return sanitizeUser(user);
   } catch (error) {
     if (isUniqueViolation(error)) throw AppError.conflict('This phone number is already linked to another account');
     throw error;
   }
+}
+
+export async function verifyOtpLogin(input: { phone: string; code: string; name?: string; email?: string }) {
+  const checked = await checkCode(input.phone, input.code);
+  return loginWithProvenPhone(input.phone, input, { consume: (tx) => consume(tx, checked.otp.id), keep: checked.refund });
+}
+
+/** Signed-in user adds and verifies a phone number. */
+export async function verifyOtpLink(userId: string, input: { phone: string; code: string }) {
+  const checked = await checkCode(input.phone, input.code, userId);
+  return linkProvenPhone(userId, input.phone, { consume: (tx) => consume(tx, checked.otp.id), keep: checked.refund });
 }
 
 /** Checks a code the signed-in user asked for on their own verified number (used to confirm account deletion). */

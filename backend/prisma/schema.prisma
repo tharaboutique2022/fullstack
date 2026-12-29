@@ -130,6 +130,8 @@ model User {
   id           String   @id @default(uuid())
   name         String
   email        String   @unique
+  /// Set once the person has proved they receive mail at this address.
+  emailVerifiedAt DateTime? @map("email_verified_at")
   phone        String?
   phoneVerifiedAt DateTime? @map("phone_verified_at")
   passwordHash String   @map("password_hash")

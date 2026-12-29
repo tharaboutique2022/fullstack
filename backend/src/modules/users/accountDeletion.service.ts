@@ -84,6 +84,7 @@ export async function deleteAccount(userId: string, proof: { password?: string; 
         email: `deleted-${userId}@deleted.invalid`,
         phone: null,
         phoneVerifiedAt: null,
+        emailVerifiedAt: null,
         passwordHash: randomHash,
         resetOtpHash: null,
         resetOtpExpiresAt: null,

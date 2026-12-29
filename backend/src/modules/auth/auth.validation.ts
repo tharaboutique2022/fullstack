@@ -1,15 +1,18 @@
 import { z } from 'zod';
 import { indianMobileSchema, optionalIndianMobileSchema } from '../../utils/phone.validation';
 
+/** Emails are stored and looked up in lowercase, so one address can never own two accounts. */
+const emailSchema = z.string().trim().toLowerCase().email('Invalid email address');
+
 export const registerSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters'),
-  email: z.string().trim().email('Invalid email address'),
+  email: emailSchema,
   phone: optionalIndianMobileSchema,
   password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
 export const loginSchema = z.object({
-  email: z.string().trim().email('Invalid email address'),
+  email: emailSchema,
   password: z.string().min(1, 'Password is required'),
 });
 
@@ -21,11 +24,11 @@ export const updateProfileSchema = z.object({
 });
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().trim().email('Invalid email address'),
+  email: emailSchema,
 });
 
 export const resetPasswordSchema = z.object({
-  email: z.string().trim().email('Invalid email address'),
+  email: emailSchema,
   otp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
 });
@@ -52,7 +55,7 @@ export const otpVerifySchema = z.object({
   phone: indianMobileSchema,
   code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
   name: z.string().trim().min(2, 'Name must be at least 2 characters').optional(),
-  email: z.string().trim().email('Invalid email address').optional(),
+  email: emailSchema.optional(),
 });
 
 export const linkPhoneVerifySchema = z.object({

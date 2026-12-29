@@ -92,21 +92,16 @@ describe('verifying a code', () => {
     expect(res.body.data.user.id).toBe(owner.id);
   });
 
-  it('lets OTP claim an account whose number was unverified', async () => {
-    const existing = await prisma.user.create({ data: { name: 'Old', email: 'old@test.local', phone: PHONE, passwordHash: 'x' } });
+  it('never signs into an account by a number that was only typed in', async () => {
+    // Someone else registers with this number and keeps the password; the number's real owner then signs in by OTP.
+    const planted = await prisma.user.create({ data: { name: 'Planted', email: 'planted@test.local', phone: PHONE, passwordHash: 'x' } });
     await ask();
-    const res = await verify({ code: lastCode() });
-    expect(res.body.data.user.id).toBe(existing.id);
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: existing.id } })).phoneVerifiedAt).not.toBeNull();
-  });
-
-  it('asks for a profile instead of guessing when several accounts share an unverified number', async () => {
-    await prisma.user.createMany({ data: [
-      { name: 'A', email: 'a@test.local', phone: PHONE, passwordHash: 'x' },
-      { name: 'B', email: 'b@test.local', phone: PHONE, passwordHash: 'x' },
-    ] });
-    await ask();
-    expect((await verify({ code: lastCode() })).body.data.status).toBe('profile_required');
+    const code = lastCode();
+    expect((await verify({ code })).body.data.status).toBe('profile_required');
+    const res = await verify({ code, name: 'Real Person', email: 'real@test.local' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.user.id).not.toBe(planted.id);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: planted.id } })).phoneVerifiedAt).toBeNull();
   });
 
   it('refuses an email that already has an account and keeps the code usable', async () => {

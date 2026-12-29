@@ -121,15 +121,11 @@ export async function verifyOtpLogin(input: { phone: string; code: string; name?
   const { phone } = input;
   const checked = await checkCode(phone, input.code);
 
+  // Only a verified number opens an account. A number someone merely typed in proves nothing about them: signing in
+  // by it would put this caller inside an account whose email and password another person may control.
   const verified = await prisma.user.findFirst({ where: { phone, phoneVerifiedAt: { not: null } } });
-  let claimable: User | null = null;
-  if (!verified) {
-    // An unverified number can be claimed only when exactly one account carries it.
-    const unverified = await prisma.user.findMany({ where: { phone, phoneVerifiedAt: null }, take: 2 });
-    claimable = unverified.length === 1 ? unverified[0] : null;
-  }
 
-  if (!verified && !claimable && (!input.name || !input.email)) {
+  if (!verified && (!input.name || !input.email)) {
     await checked.refund();
     return { status: 'profile_required' as const };
   }
@@ -138,12 +134,9 @@ export async function verifyOtpLogin(input: { phone: string; code: string; name?
     const user = await prisma.$transaction(async (tx) => {
       await consume(tx, checked.otp.id);
       if (verified) return verified;
-      if (claimable) {
-        return tx.user.update({ where: { id: claimable.id }, data: { phoneVerifiedAt: new Date() } });
-      }
       const email = input.email!.trim().toLowerCase();
       if (await tx.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true } })) {
-        throw AppError.conflict('Email already registered. Sign in with it and add your phone from your profile.');
+        throw AppError.conflict('Email already registered. Sign in with it (use Forgot password if needed) and add your phone from your profile.');
       }
       const created = await tx.user.create({
         data: {
@@ -161,8 +154,12 @@ export async function verifyOtpLogin(input: { phone: string; code: string; name?
     });
     return session(user);
   } catch (error) {
-    if (isUniqueViolation(error)) throw AppError.conflict('This phone number is already linked to another account');
-    throw error;
+    // The code was right; a clash with another account must not use up one of its tries.
+    const failure = isUniqueViolation(error)
+      ? AppError.conflict('This phone number is already linked to another account')
+      : error;
+    if (failure instanceof AppError && failure.statusCode === 409) await checked.refund();
+    throw failure;
   }
 }
 

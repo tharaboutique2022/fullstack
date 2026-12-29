@@ -190,6 +190,10 @@ export async function resetPasswordWithOtp(data: ResetPasswordInput) {
     where: { id: user.id },
     data: {
       passwordHash,
+      // The code was sent to this address, so using it proves the person owns it.
+      emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
+      // On the first proof, whoever set the account up may not be this person: their number must stop opening it.
+      ...(user.emailVerifiedAt ? {} : { phoneVerifiedAt: null }),
       resetOtpHash: null,
       resetOtpExpiresAt: null,
       resetOtpAttempts: 0,

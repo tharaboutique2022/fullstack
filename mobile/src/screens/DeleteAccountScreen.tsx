@@ -4,8 +4,12 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiClientError } from '@ecomm/shared/apiClient';
 import { Screen, ScreenContent } from '@/components/layout/Screen';
 import { TextField } from '@/components/ui/TextField';
+import { isCodeComplete, otpFailureMessage, useWidgetOtp } from '@/components/auth/useWidgetOtp';
+import { isOtpConfigured } from '@/lib/otpWidget';
+import { normalizeIndianMobile } from '@/lib/phone';
 import { accountApi } from '@/api/account';
 import { getErrorMessage } from '@/lib/apiClient';
 import { clearToken } from '@/lib/authStorage';
@@ -22,17 +26,21 @@ export function DeleteAccountScreen() {
   const status = useQuery({ queryKey: ['account', 'deletion-status'], queryFn: accountApi.deletionStatus, staleTime: 0 });
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [codeSent, setCodeSent] = useState(false);
+  const otp = useWidgetOtp();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // The server accepts a code only for the verified number on the account.
+  const verifiedPhone = isOtpConfigured && user?.phoneVerifiedAt && user.phone ? user.phone : null;
+
   async function sendCode() {
+    if (!verifiedPhone) return;
     setError(null);
     try {
-      await accountApi.requestCode();
-      setCodeSent(true);
+      await otp.send(normalizeIndianMobile(verifiedPhone));
+      setCode('');
     } catch (err) {
-      setError(getErrorMessage(err));
+      setError(otpFailureMessage(err));
     }
   }
 
@@ -47,20 +55,28 @@ export function DeleteAccountScreen() {
     setError(null);
     setBusy(true);
     try {
-      await accountApi.deleteAccount(codeSent && code ? { code } : { password });
+      const proof = otp.sent ? { accessToken: await otp.getAccessToken(code) } : { password };
+      try {
+        await accountApi.deleteAccount(proof);
+      } catch (err) {
+        // A 409 (something still open) is raised after the server has used up the token.
+        if (otp.sent && err instanceof ApiClientError && err.status === 409) otp.reset();
+        else otp.handleServerError(err);
+        throw err;
+      }
       await clearToken();
       queryClient.clear();
       navigation.popToTop();
       Alert.alert('Account deleted', 'Your personal data has been erased.');
     } catch (err) {
-      setError(getErrorMessage(err));
+      setError(otp.sent ? otpFailureMessage(err) : getErrorMessage(err));
     } finally {
       setBusy(false);
     }
   }
 
   const blocked = status.data && !status.data.canDelete;
-  const hasProof = codeSent ? code.length === 6 : password.length > 0;
+  const hasProof = otp.sent ? isCodeComplete(code) : password.length > 0;
 
   return (
     <Screen>
@@ -94,14 +110,23 @@ export function DeleteAccountScreen() {
             </View>
           ) : status.data ? (
             <>
-              {!codeSent ? (
+              {!otp.sent ? (
                 <TextField label="Confirm with your password" value={password} onChangeText={setPassword} secureTextEntry />
               ) : (
-                <TextField label="6-digit code sent to your phone" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
+                <TextField
+                  label="Code sent to your phone"
+                  value={code}
+                  onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 8))}
+                  keyboardType="number-pad"
+                  autoComplete="sms-otp"
+                  maxLength={8}
+                />
               )}
-              {user?.phone ? (
-                <Pressable onPress={sendCode}>
-                  <Text style={type.link}>{codeSent ? 'Send a new code' : 'Use a code sent to my phone instead'}</Text>
+              {verifiedPhone ? (
+                <Pressable onPress={sendCode} disabled={busy || otp.busy || otp.resendIn > 0}>
+                  <Text style={[type.link, otp.resendIn > 0 && styles.disabled]}>
+                    {!otp.sent ? 'Use a code sent to my phone instead' : otp.resendIn > 0 ? `Resend code in ${otp.resendIn}s` : 'Resend code'}
+                  </Text>
                 </Pressable>
               ) : null}
               {error ? <Text style={styles.error}>{error}</Text> : null}

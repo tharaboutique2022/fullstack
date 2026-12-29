@@ -1,28 +1,27 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { TextField } from '@/components/ui/TextField';
-import { authApi } from '@/api/auth';
-import { getErrorMessage } from '@/lib/apiClient';
 import { getPhoneValidationError, normalizeIndianMobile } from '@/lib/phone';
-import { useVerifyPhoneLink } from '@/hooks/useAuth';
-import { useCountdown } from './useCountdown';
+import { useWidgetLinkPhone } from '@/hooks/useAuth';
+import { isOtpConfigured } from '@/lib/otpWidget';
+import { isCodeComplete, otpFailureMessage, useWidgetOtp } from './useWidgetOtp';
 import { colors, type } from '@/theme/styles';
 
 /** Profile: add and verify a phone number with an SMS code. Hidden once the saved number is verified. */
 export function VerifyPhoneCard({ phone, verified }: { phone: string; verified: boolean }) {
-  const verify = useVerifyPhoneLink();
-  const countdown = useCountdown();
-  const [sent, setSent] = useState(false);
+  const link = useWidgetLinkPhone();
+  const otp = useWidgetOtp();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
   const number = phone.trim() ? normalizeIndianMobile(phone) : '';
+  const busy = otp.busy || link.isPending;
 
   if (verified || done) {
     return <Text style={styles.ok}>Phone number verified</Text>;
   }
+  if (!isOtpConfigured) return null;
 
   async function send() {
     setError(null);
@@ -31,57 +30,57 @@ export function VerifyPhoneCard({ phone, verified }: { phone: string; verified: 
       setError(`Save a valid phone number first. ${problem}`);
       return;
     }
-    setBusy(true);
     try {
-      const res = await authApi.requestPhoneLink(number);
-      countdown.start(res.resendAfterSeconds);
-      setCode(__DEV__ && res.devOtp ? res.devOtp : '');
-      setSent(true);
+      await otp.send(number);
+      setCode('');
     } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setBusy(false);
+      setError(otpFailureMessage(err));
     }
   }
 
   async function confirm() {
     setError(null);
+    if (!isCodeComplete(code)) {
+      setError('Enter the code from the SMS');
+      return;
+    }
     try {
-      await verify.mutateAsync({ phone: number, code: code.trim() });
+      await link.mutateAsync(await otp.getAccessToken(code));
       setDone(true);
     } catch (err) {
-      setError(getErrorMessage(err));
+      setError(otpFailureMessage(err));
+      if (otp.handleServerError(err)) setCode('');
     }
   }
 
   return (
     <View style={styles.card}>
       <Text style={type.caption}>Verify this number to sign in with a text-message code.</Text>
-      {sent ? (
+      {otp.sent ? (
         <TextField
-          label="6-digit code"
+          label="Code from SMS"
           value={code}
-          onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
+          onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 8))}
           keyboardType="number-pad"
-          maxLength={6}
+          maxLength={8}
         />
       ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Pressable
-        onPress={sent ? confirm : send}
-        disabled={busy || verify.isPending || !number}
-        style={[styles.btn, (busy || verify.isPending || !number) && styles.disabled]}
+        onPress={otp.sent ? confirm : send}
+        disabled={busy || !number}
+        style={[styles.btn, (busy || !number) && styles.disabled]}
       >
-        {busy || verify.isPending ? (
+        {busy ? (
           <ActivityIndicator color={colors.white} />
         ) : (
-          <Text style={styles.btnText}>{sent ? 'Verify code' : 'Send verification code'}</Text>
+          <Text style={styles.btnText}>{otp.sent ? 'Verify code' : 'Send verification code'}</Text>
         )}
       </Pressable>
-      {sent ? (
-        <Pressable onPress={send} disabled={countdown.seconds > 0 || busy}>
-          <Text style={[styles.link, countdown.seconds > 0 && styles.disabled]}>
-            {countdown.seconds > 0 ? `Resend code in ${countdown.seconds}s` : 'Resend code'}
+      {otp.sent ? (
+        <Pressable onPress={send} disabled={otp.resendIn > 0 || busy}>
+          <Text style={[styles.link, otp.resendIn > 0 && styles.disabled]}>
+            {otp.resendIn > 0 ? `Resend code in ${otp.resendIn}s` : 'Resend code'}
           </Text>
         </Pressable>
       ) : null}

@@ -441,6 +441,13 @@ export interface OtpVerifyInput {
 
 export type OtpVerifyResult = ({ status: 'ok' } & AuthPayload) | { status: 'profile_required' };
 
+/** MSG91 widget sign-in: `name` and `email` only when the server asked for them (`profile_required`). */
+export interface WidgetLoginInput {
+  accessToken: string;
+  name?: string;
+  email?: string;
+}
+
 export interface RegisterInput {
   name: string;
   email: string;

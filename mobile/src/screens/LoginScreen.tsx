@@ -15,6 +15,7 @@ import { Screen, ScreenContent } from '@/components/layout/Screen';
 import { PhoneLoginForm } from '@/components/auth/PhoneLoginForm';
 import { TextField } from '@/components/ui/TextField';
 import { getErrorMessage } from '@/lib/apiClient';
+import { isOtpConfigured } from '@/lib/otpWidget';
 import { useLogin, useRegister } from '@/hooks/useAuth';
 import type { AccountStackParamList } from '@/navigation/types';
 import { colors, type } from '@/theme/styles';
@@ -68,7 +69,15 @@ export function LoginScreen() {
                 : 'Sign in to save your cart and checkout'}
             </Text>
 
-            {mode === 'phone' ? <PhoneLoginForm /> : null}
+            {mode === 'phone' ? (
+              <PhoneLoginForm
+                onUseEmail={(taken) => {
+                  setEmail(taken);
+                  setError(null);
+                  setMode('login');
+                }}
+              />
+            ) : null}
 
             {mode === 'phone' ? null : (
               <>
@@ -130,11 +139,11 @@ export function LoginScreen() {
               <Pressable onPress={() => { setError(null); setMode('login'); }}>
                 <Text style={styles.switch}>Use email instead</Text>
               </Pressable>
-            ) : (
+            ) : isOtpConfigured ? (
               <Pressable onPress={() => { setError(null); setMode('phone'); }}>
                 <Text style={styles.switch}>Continue with phone</Text>
               </Pressable>
-            )}
+            ) : null}
 
             <Pressable
               onPress={() => {

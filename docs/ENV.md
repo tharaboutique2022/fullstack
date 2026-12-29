@@ -55,6 +55,7 @@ One table for every variable in the project. "App" says where it is set: `backen
 | `VITE_APP_ENV` | admin | No | `production` | Label sent to Sentry (`development`, `staging`, `production`) |
 | `VITE_RELEASE` | admin | No | `admin-1.0.0` | Release tag sent to Sentry |
 | `VITE_SENTRY_DSN` | admin | No | `https://<key>@o0.ingest.sentry.io/<id>` | Admin Sentry DSN; empty disables it (a DSN only allows sending events) |
+| `EXPO_PUBLIC_MSG91_WIDGET_ID` / `EXPO_PUBLIC_MSG91_WIDGET_TOKEN` | mobile | For phone OTP | | MSG91 widget ID and widget token. Public: they ship inside the app. Empty or `REPLACE-WITH-...` hides phone sign-in, linking and code-based deletion. Set in `mobile/.env` (local bundling, including development builds) and in the `eas.json` profile (staging, production). Never the auth key |
 | `EXPO_PUBLIC_API_BASE_URL` | mobile | Yes | `http://192.168.1.10:4000` | Backend API URL. `auto` = this PC's LAN IP on port 4000 (development). Release builds refuse non-https or placeholder values |
 | `EXPO_PUBLIC_API_PORT` | mobile | No | `4000` | API port used by `auto` |
 | `EXPO_PUBLIC_DEBUG_API` | mobile | No | `true` | Log API requests in the console (`false` in release builds) |
@@ -70,6 +71,16 @@ Copy `backend/.env.example` to `backend/.env` and update values before productio
 **Do not deploy `widget` mode (the production default) until users have the app build with the widget (task 6.3).** Older builds ask the server for codes, so phone login, phone linking and code-based account deletion would fail.
 
 The server needs only `MSG91_AUTH_KEY`. The widget ID and widget token belong to the app (task 6.3) and are not server variables. They ship inside the app, so treat them as public.
+
+The app uses `@msg91comm/sendotp-react-native` (pinned to 3.2.0). It contains native code and has no Expo config plugin: React Native autolinking adds it, so it needs a new native build (not an over-the-air update), and it relies on React Native's legacy-module interop layer, so check OTP on a device after every React Native upgrade.
+
+In the widget settings:
+
+- **Mobile Integration: on.**
+- **Captcha: off**, and invisible OTP off.
+- Channel SMS; OTP length 6 (the app accepts 4 to 8 digits).
+
+A local backend that should accept widget sign-ins needs `MSG91_AUTH_KEY` in `backend/.env` (`SMS_PROVIDER=console` does not print widget codes; MSG91 sends the SMS).
 
 **The app sends OTPs straight to MSG91, so this API's rate limits do not protect sending.** Set the protection in the MSG91 dashboard:
 

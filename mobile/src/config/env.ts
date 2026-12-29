@@ -44,7 +44,16 @@ function resolveApiBaseUrl(): string {
   return `http://${host ?? 'localhost'}:${DEFAULT_API_PORT}`;
 }
 
+/** A value from the build config; empty or an unfilled eas.json placeholder counts as not set. */
+function configured(value: string | undefined): string {
+  const trimmed = value?.trim() ?? '';
+  return /REPLACE-WITH/i.test(trimmed) ? '' : trimmed;
+}
+
 export const env = {
+  // MSG91 OTP widget. Public by design (they ship inside the app); the MSG91 auth key belongs to the backend only.
+  msg91WidgetId: configured(process.env.EXPO_PUBLIC_MSG91_WIDGET_ID),
+  msg91WidgetToken: configured(process.env.EXPO_PUBLIC_MSG91_WIDGET_TOKEN),
   apiBaseUrl: resolveApiBaseUrl(),
   debugApi: process.env.EXPO_PUBLIC_DEBUG_API !== 'false',
   supportPhone: process.env.EXPO_PUBLIC_SUPPORT_PHONE ?? '+919876543210',

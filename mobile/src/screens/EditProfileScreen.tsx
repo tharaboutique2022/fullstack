@@ -76,7 +76,7 @@ export function EditProfileScreen() {
           </Text>
 
           {user?.phone && normalizeIndianMobile(phone) === user.phone ? (
-            <VerifyPhoneCard phone={user.phone} verified={Boolean(user.phoneVerifiedAt)} />
+            <VerifyPhoneCard key={user.phone} phone={user.phone} verified={Boolean(user.phoneVerifiedAt)} />
           ) : phone.trim() ? (
             <Text style={type.caption}>Save your changes, then verify the new number.</Text>
           ) : null}

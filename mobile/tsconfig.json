@@ -6,6 +6,7 @@
     "ignoreDeprecations": "6.0",
     "paths": {
       "@/*": ["src/*"],
+      "@msg91comm/sendotp-react-native": ["./src/types/sendotp-react-native.d.ts"],
       "@ecomm/shared": ["../shared/src/index.ts"],
       "@ecomm/shared/*": ["../shared/src/*"]
     }

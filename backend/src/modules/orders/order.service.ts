@@ -2,6 +2,7 @@ import type { OrderStatus, Prisma } from '@prisma/client';
 import { AppError } from '../../errors/AppError';
 import { buildTrackingUrl, canTransitionOrderStatus, formatAddress } from '@ecomm/shared';
 import { resolveOrderAddress } from '../addresses/address.service';
+import { assertDeliverable } from '../addresses/delivery';
 import { prisma } from '../../config/prisma';
 import { generateOrderNumber } from '../../utils/helpers';
 import { cartInclude } from '../cart/cart.serializer';
@@ -186,6 +187,8 @@ export async function createOrderFromCart(
   }
 
   const deliveryAddress = await resolveOrderAddress(userId, input.addressId);
+  // Also catches addresses saved before the delivery area was limited.
+  await assertDeliverable(deliveryAddress.pincode);
   const shippingAddress = formatAddress(deliveryAddress);
 
   try {

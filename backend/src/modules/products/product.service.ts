@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { AppError } from '../../errors/AppError';
 import { prisma } from '../../config/prisma';
 import { slugify } from '../../utils/helpers';
@@ -15,7 +16,7 @@ import {
   type ProductWithVariants,
 } from './product.serializer';
 import type { ProductOptionInput, ProductVariantInput } from './variant.utils';
-import { deriveStockStatus, recordStockChange } from '../stock/stock.service';
+import { deriveStockStatus, recordStockChange, syncProductStockFromVariants } from '../stock/stock.service';
 import { getOptionValueText } from './variant.utils';
 import { markAssetsAttached } from '../media/media.service';
 import { rankProductIds } from './product.search';
@@ -41,86 +42,142 @@ interface ListOptions extends Partial<PaginationQuery> {
   activeOnly?: boolean;
 }
 
+type Tx = Prisma.TransactionClient;
+
+/** A variant is identified by its option values, in option order. */
+const combinationKey = (values: string[]) => JSON.stringify(values.map((value) => value.trim()));
+
+/** Creates or updates options and their values by name, so ids survive a save, and drops the removed ones. */
+async function syncOptions(tx: Tx, productId: string, options: ProductOptionInput[]) {
+  const existing = await tx.productOption.findMany({ where: { productId }, include: { values: true } });
+  const valueIds: Map<string, string>[] = [];
+  const keptOptions: string[] = [];
+
+  for (const [position, option] of options.entries()) {
+    const name = option.name.trim();
+    const current = existing.find((o) => o.name === name);
+    const optionId = current
+      ? (await tx.productOption.update({ where: { id: current.id }, data: { position } })).id
+      : (await tx.productOption.create({ data: { productId, name, position } })).id;
+    keptOptions.push(optionId);
+
+    const ids = new Map<string, string>();
+    for (const [valuePosition, entry] of option.values.entries()) {
+      const value = getOptionValueText(entry);
+      const data = { imageUrl: entry.imageUrl ?? null, position: valuePosition };
+      const row = await tx.productOptionValue.upsert({
+        where: { optionId_value: { optionId, value } },
+        create: { optionId, value, ...data },
+        update: data,
+      });
+      ids.set(value, row.id);
+    }
+    await tx.productOptionValue.deleteMany({ where: { optionId, id: { notIn: [...ids.values()] } } });
+    valueIds.push(ids);
+  }
+
+  await tx.productOption.deleteMany({ where: { productId, id: { notIn: keptOptions } } });
+  return valueIds;
+}
+
+/**
+ * Brings the product's variants in line with the input without changing the ids of the ones that stay:
+ * carts and orders point at them. A removed variant is deleted, or, when an order holds it, kept as an
+ * inactive variant with no option values (hidden from every listing).
+ */
 async function syncProductVariants(
+  tx: Tx,
   productId: string,
   hasVariants: boolean,
-  options: ProductOptionInput[] | undefined,
-  variants: ProductVariantInput[] | undefined,
+  options: ProductOptionInput[],
+  variants: ProductVariantInput[],
   basePrice: number
 ) {
-  await prisma.productVariantValue.deleteMany({
-    where: { variant: { productId } },
-  });
-  await prisma.productVariant.deleteMany({ where: { productId } });
-  await prisma.productOptionValue.deleteMany({
-    where: { option: { productId } },
-  });
-  await prisma.productOption.deleteMany({ where: { productId } });
-
-  if (!hasVariants) {
-    return;
-  }
-
-  if (!options?.length || !variants?.length) {
+  if (hasVariants && (!options.length || !variants.length)) {
     throw AppError.badRequest('Variant products require options and variants');
   }
-
-  const optionValueMap = new Map<string, string>();
-
-  for (const [optionIndex, option] of options.entries()) {
-    const createdOption = await prisma.productOption.create({
-      data: {
-        productId,
-        name: option.name.trim(),
-        position: optionIndex,
-        values: {
-          create: option.values.map((entry, valueIndex) => ({
-            value: getOptionValueText(entry),
-            imageUrl: entry.imageUrl ?? null,
-            position: valueIndex,
-          })),
-        },
-      },
-      include: { values: true },
-    });
-
-    for (const value of createdOption.values) {
-      optionValueMap.set(`${option.name.trim()}::${value.value}`, value.id);
-    }
+  if (!hasVariants) {
+    options = [];
+    variants = [];
   }
 
-  for (const variant of variants) {
-    const optionValueIds = variant.optionValues.map((value, index) => {
-      const optionName = options[index]?.name.trim();
-      if (!optionName) {
-        throw AppError.badRequest('Variant option values do not match product options');
-      }
-      const optionValueId = optionValueMap.get(`${optionName}::${value.trim()}`);
+  const existing = await tx.productVariant.findMany({
+    where: { productId },
+    include: {
+      optionValues: { include: { optionValue: { include: { option: true } } } },
+      _count: { select: { orderItems: true } },
+    },
+  });
+  const byKey = new Map(
+    existing
+      .filter((variant) => variant.optionValues.length)
+      .map((variant) => {
+        const links = [...variant.optionValues].sort((a, b) => a.optionValue.option.position - b.optionValue.option.position);
+        return [combinationKey(links.map((link) => link.optionValue.value)), variant] as const;
+      })
+  );
+
+  const seen = new Set<string>();
+  const planned = variants.map((variant) => {
+    if (variant.optionValues.length !== options.length) {
+      throw AppError.badRequest('Each variant must include a value for every option');
+    }
+    const key = combinationKey(variant.optionValues);
+    if (seen.has(key)) {
+      throw AppError.badRequest(`Duplicate variant: ${variant.optionValues.join(' / ')}`);
+    }
+    seen.add(key);
+    return { variant, current: byKey.get(key) };
+  });
+
+  const kept = new Set(planned.flatMap(({ current }) => (current ? [current.id] : [])));
+  const removed = existing.filter((variant) => !kept.has(variant.id));
+  await tx.productVariantValue.deleteMany({ where: { variant: { productId } } });
+  if (removed.length) {
+    await tx.cartItem.deleteMany({ where: { variantId: { in: removed.map((v) => v.id) } } });
+    await tx.productVariant.deleteMany({ where: { id: { in: removed.filter((v) => !v._count.orderItems).map((v) => v.id) } } });
+    await tx.productVariant.updateMany({
+      where: { id: { in: removed.filter((v) => v._count.orderItems).map((v) => v.id) } },
+      data: { isActive: false },
+    });
+  }
+
+  const valueIds = await syncOptions(tx, productId, options);
+
+  for (const { variant, current } of planned) {
+    const links = variant.optionValues.map((value, index) => {
+      const optionValueId = valueIds[index]?.get(value.trim());
       if (!optionValueId) {
         throw AppError.badRequest(`Invalid variant option value: ${value}`);
       }
-      return optionValueId;
+      return { optionValueId };
     });
-
-    if (optionValueIds.length !== options.length) {
-      throw AppError.badRequest('Each variant must include a value for every option');
+    // An omitted stock quantity leaves the current stock alone (orders may have changed it since the form loaded).
+    const quantity = variant.stockQuantity ?? current?.stockQuantity ?? 0;
+    const data = {
+      sku: variant.sku ?? null,
+      price: variant.price ?? basePrice,
+      stockQuantity: quantity,
+      stockStatus: deriveStockStatus(quantity),
+      lowStockThreshold: variant.lowStockThreshold,
+      imageUrl: variant.imageUrl ?? null,
+      isActive: variant.isActive ?? true,
+      optionValues: { create: links },
+    };
+    if (!current) {
+      await tx.productVariant.create({ data: { productId, ...data } });
+      continue;
     }
-
-    await prisma.productVariant.create({
-      data: {
+    await tx.productVariant.update({ where: { id: current.id }, data });
+    if (quantity !== current.stockQuantity) {
+      await recordStockChange(tx, {
         productId,
-        sku: variant.sku ?? null,
-        price: variant.price ?? basePrice,
-        stockQuantity: variant.stockQuantity ?? 0,
-        stockStatus: deriveStockStatus(variant.stockQuantity ?? 0),
-        ...(variant.lowStockThreshold !== undefined ? { lowStockThreshold: variant.lowStockThreshold } : {}),
-        imageUrl: variant.imageUrl ?? null,
-        isActive: variant.isActive ?? true,
-        optionValues: {
-          create: optionValueIds.map((optionValueId) => ({ optionValueId })),
-        },
-      },
-    });
+        variantId: current.id,
+        change: quantity - current.stockQuantity,
+        quantityAfter: quantity,
+        reason: 'edit',
+      });
+    }
   }
 }
 
@@ -360,24 +417,29 @@ export async function createProduct(data: ProductInput) {
   // Validate the gallery first so a bad image never leaves a half-created product behind.
   if (data.images !== undefined) await resolveGallery(prisma, data.images);
 
-  const product = await prisma.product.create({
-    data: {
-      categoryId: data.categoryId,
-      brand: data.brand?.trim() || null,
-      name: data.name,
-      slug,
-      description: data.description,
-      price: data.price,
-      imageUrl: data.imageUrl,
-      stockQuantity: data.stockQuantity ?? 0,
-      stockStatus: deriveStockStatus(data.stockQuantity ?? 0),
-      ...(data.lowStockThreshold !== undefined ? { lowStockThreshold: data.lowStockThreshold } : {}),
-      isActive: data.isActive ?? true,
-      hasVariants,
-    },
+  const product = await prisma.$transaction(async (tx) => {
+    const created = await tx.product.create({
+      data: {
+        categoryId: data.categoryId,
+        brand: data.brand?.trim() || null,
+        name: data.name,
+        slug,
+        description: data.description,
+        price: data.price,
+        imageUrl: data.imageUrl,
+        stockQuantity: data.stockQuantity ?? 0,
+        stockStatus: deriveStockStatus(data.stockQuantity ?? 0),
+        ...(data.lowStockThreshold !== undefined ? { lowStockThreshold: data.lowStockThreshold } : {}),
+        isActive: data.isActive ?? true,
+        hasVariants,
+      },
+    });
+    if (hasVariants) {
+      await syncProductVariants(tx, created.id, true, data.options!, data.variants!, data.price);
+      await syncProductStockFromVariants(tx, created.id);
+    }
+    return created;
   });
-
-  await syncProductVariants(product.id, hasVariants, data.options, data.variants, data.price);
 
   if (data.images !== undefined) {
     await prisma.$transaction((tx) => writeGallery(tx, product.id, data.images!));
@@ -404,40 +466,49 @@ export async function updateProduct(id: string, data: Partial<ProductInput>) {
 
   if (data.images !== undefined) await resolveGallery(prisma, data.images);
 
-  if (!hasVariants && data.stockQuantity !== undefined && data.stockQuantity !== existing.stockQuantity) {
-    await recordStockChange(prisma, {
-      productId: id,
-      variantId: null,
-      change: data.stockQuantity - existing.stockQuantity,
-      quantityAfter: data.stockQuantity,
-      reason: 'edit',
+  // One transaction with the rows locked, so an order placed during the save cannot be overwritten.
+  await prisma.$transaction(async (tx) => {
+    // Variants before the product: the same lock order as orders and stock adjustments.
+    await tx.$queryRaw`SELECT "id" FROM "product_variants" WHERE "product_id" = ${id} ORDER BY "id" FOR UPDATE`;
+    const [current] = await tx.$queryRaw<Array<{ quantity: number }>>`
+      SELECT "stock_quantity" AS quantity FROM "products" WHERE "id" = ${id} FOR UPDATE`;
+
+    // The total of the old variants means nothing once they are switched off, so it is never carried over.
+    const stockQuantity = hasVariants ? undefined : (data.stockQuantity ?? (existing.hasVariants ? 0 : undefined));
+    if (stockQuantity !== undefined && stockQuantity !== current.quantity) {
+      await recordStockChange(tx, {
+        productId: id,
+        variantId: null,
+        change: stockQuantity - current.quantity,
+        quantityAfter: stockQuantity,
+        reason: 'edit',
+      });
+    }
+
+    await tx.product.update({
+      where: { id },
+      data: {
+        categoryId: data.categoryId,
+        brand: data.brand !== undefined ? data.brand?.trim() || null : undefined,
+        name: data.name,
+        slug: data.slug ? slugify(data.slug) : data.slug,
+        description: data.description,
+        price: data.price,
+        imageUrl: data.imageUrl,
+        ...(stockQuantity !== undefined ? { stockQuantity, stockStatus: deriveStockStatus(stockQuantity) } : {}),
+        lowStockThreshold: data.lowStockThreshold,
+        isActive: data.isActive,
+        hasVariants,
+      },
     });
-  }
 
-  await prisma.product.update({
-    where: { id },
-    data: {
-      categoryId: data.categoryId,
-      brand: data.brand !== undefined ? data.brand?.trim() || null : undefined,
-      name: data.name,
-      slug: data.slug ? slugify(data.slug) : data.slug,
-      description: data.description,
-      price: data.price,
-      imageUrl: data.imageUrl,
-      ...(data.stockQuantity !== undefined
-        ? { stockQuantity: data.stockQuantity, stockStatus: deriveStockStatus(data.stockQuantity) }
-        : {}),
-      lowStockThreshold: data.lowStockThreshold,
-      isActive: data.isActive,
-      hasVariants,
-    },
+    if (!hasVariants) {
+      await syncProductVariants(tx, id, false, [], [], price);
+    } else if (data.options !== undefined) {
+      await syncProductVariants(tx, id, true, data.options, data.variants ?? [], price);
+      await syncProductStockFromVariants(tx, id);
+    }
   });
-
-  if (data.hasVariants === false || hasVariants === false) {
-    await syncProductVariants(id, false, undefined, undefined, price);
-  } else if (hasVariants && data.options !== undefined) {
-    await syncProductVariants(id, true, data.options, data.variants, price);
-  }
 
   if (data.images !== undefined) {
     await prisma.$transaction((tx) => writeGallery(tx, id, data.images!));

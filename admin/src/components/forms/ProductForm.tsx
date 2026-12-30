@@ -11,6 +11,8 @@ import { GalleryUploader, type GalleryItem } from '@/components/ImageUploader';
 
 export const MAX_PRODUCT_IMAGES = 8;
 
+type VariantFormValues = ProductVariantInput & { loadedStockQuantity?: number };
+
 export interface ProductFormValues {
   categoryId: string;
   brand: string;
@@ -19,13 +21,15 @@ export interface ProductFormValues {
   description: string;
   price: string;
   stockQuantity: string;
+  /** What the server had when the form was opened; undefined for a new product. */
+  loadedStockQuantity?: string;
   lowStockThreshold: string;
   isActive: boolean;
   /** Ordered gallery; the first image is the cover. */
   images: GalleryItem[];
   hasVariants: boolean;
   options: ProductOptionInput[];
-  variants: ProductVariantInput[];
+  variants: VariantFormValues[];
 }
 
 export const emptyProductForm: ProductFormValues = {
@@ -53,6 +57,8 @@ export function productToFormValues(product: Product): ProductFormValues {
     description: product.description ?? '',
     price: product.price,
     stockQuantity: String(product.stockQuantity),
+    // Always sent when a variant product is switched to a plain one.
+    loadedStockQuantity: product.hasVariants ? undefined : String(product.stockQuantity),
     lowStockThreshold: String(product.lowStockThreshold),
     isActive: product.isActive,
     images: product.images?.length
@@ -71,11 +77,13 @@ export function productToFormValues(product: Product): ProductFormValues {
       })) ?? [],
     variants:
       product.variants?.map((variant) => ({
-        optionValues: variant.selections
-          .sort((a, b) => a.optionName.localeCompare(b.optionName))
-          .map((selection) => selection.value),
+        // In option order, which is how the server matches them.
+        optionValues: (product.options ?? []).map(
+          (option) => variant.selections.find((selection) => selection.optionId === option.id)?.value ?? ''
+        ),
         price: Number(variant.price),
         stockQuantity: variant.stockQuantity,
+        loadedStockQuantity: variant.stockQuantity,
         lowStockThreshold: variant.lowStockThreshold,
         sku: variant.sku,
         imageUrl: variant.imageUrl,
@@ -92,7 +100,10 @@ export function formValuesToProductInput(values: ProductFormValues): ProductInpu
     slug: values.slug.trim() || undefined,
     description: values.description.trim() || null,
     price: Number(values.price),
-    stockQuantity: Math.max(0, Math.floor(Number(values.stockQuantity) || 0)),
+    stockQuantity:
+      values.stockQuantity === values.loadedStockQuantity
+        ? undefined
+        : Math.max(0, Math.floor(Number(values.stockQuantity) || 0)),
     lowStockThreshold: Math.max(0, Math.floor(Number(values.lowStockThreshold) || 0)),
     isActive: values.isActive,
     // The server resolves uploaded images by id and keeps imageUrl (the cover) equal to the first one.
@@ -114,7 +125,9 @@ export function formValuesToProductInput(values: ProductFormValues): ProductInpu
     payload.variants = values.variants.map((variant) => ({
       optionValues: variant.optionValues,
       price: variant.price,
-      stockQuantity: variant.stockQuantity ?? 0,
+      // Unchanged stock is not sent, so sales made while this form was open are kept.
+      stockQuantity:
+        variant.loadedStockQuantity === (variant.stockQuantity ?? 0) ? undefined : (variant.stockQuantity ?? 0),
       lowStockThreshold: variant.lowStockThreshold ?? 5,
       sku: variant.sku ?? null,
       imageUrl: variant.imageUrl ?? null,

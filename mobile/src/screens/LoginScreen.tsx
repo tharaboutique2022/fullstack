@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Screen, ScreenContent } from '@/components/layout/Screen';
 import { PhoneLoginForm } from '@/components/auth/PhoneLoginForm';
@@ -24,6 +24,7 @@ type Nav = NativeStackNavigationProp<AccountStackParamList, 'Login'>;
 
 export function LoginScreen() {
   const navigation = useNavigation<Nav>();
+  const route = useRoute<RouteProp<AccountStackParamList, 'Login'>>();
   const login = useLogin();
   const register = useRegister();
   const [mode, setMode] = useState<'login' | 'register' | 'phone'>('login');
@@ -34,6 +35,16 @@ export function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const pending = login.isPending || register.isPending;
+
+  function finish() {
+    const returnTo = route.params?.returnTo;
+    if (returnTo) {
+      navigation.popToTop();
+      navigation.getParent()?.navigate(returnTo);
+      return;
+    }
+    navigation.goBack();
+  }
 
   async function handleSubmit() {
     setError(null);
@@ -48,7 +59,7 @@ export function LoginScreen() {
           password,
         });
       }
-      navigation.goBack();
+      finish();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -71,6 +82,7 @@ export function LoginScreen() {
 
             {mode === 'phone' ? (
               <PhoneLoginForm
+                onSignedIn={finish}
                 onUseEmail={(taken) => {
                   setEmail(taken);
                   setError(null);

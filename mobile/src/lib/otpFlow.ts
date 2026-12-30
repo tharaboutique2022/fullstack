@@ -6,9 +6,12 @@
 /** The three SDK calls we use. They resolve with MSG91's JSON even for errors, and reject on network failure. */
 export interface OtpWidgetSdk {
   sendOTP: (body: { identifier: string }) => Promise<unknown>;
-  retryOTP: (body: { reqId: string }) => Promise<unknown>;
+  retryOTP: (body: { reqId: string; retryChannel?: number }) => Promise<unknown>;
   verifyOTP: (body: { reqId: string; otp: string }) => Promise<unknown>;
 }
+
+/** MSG91's channel number for SMS. Without it the widget's own retry channel is used, which may be a voice call. */
+const SMS_CHANNEL = 11;
 
 type Action = 'send' | 'resend' | 'verify';
 
@@ -65,7 +68,7 @@ export async function sendCode(sdk: OtpWidgetSdk, mobile: string): Promise<{ req
 }
 
 export async function resendCode(sdk: OtpWidgetSdk, reqId: string): Promise<{ reqId: string }> {
-  const reply = await call('resend', () => sdk.retryOTP({ reqId }));
+  const reply = await call('resend', () => sdk.retryOTP({ reqId, retryChannel: SMS_CHANNEL }));
   return { reqId: text(reply.reqId) ?? reqId };
 }
 

@@ -142,15 +142,8 @@ export function ProductVariantsBuilder({
     const merged = generated.map((variant) => {
       const existing = existingByKey.get(variantKey(variant.optionValues));
       if (!existing) return variant;
-      return {
-        ...variant,
-        price: existing.price,
-        stockQuantity: existing.stockQuantity,
-        lowStockThreshold: existing.lowStockThreshold,
-        sku: existing.sku,
-        imageUrl: existing.imageUrl,
-        isActive: existing.isActive,
-      };
+      // Keeps what was typed, and what the form remembers about the saved variant.
+      return { ...variant, ...existing, optionValues: variant.optionValues };
     });
     onChange(options, merged);
   }

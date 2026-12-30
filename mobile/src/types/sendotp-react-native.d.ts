@@ -5,6 +5,6 @@
 export declare const OTPWidget: {
   initializeWidget(widgetId: string, tokenAuth: string): Promise<void>;
   sendOTP(body: { identifier: string }): Promise<unknown>;
-  retryOTP(body: { reqId: string }): Promise<unknown>;
+  retryOTP(body: { reqId: string; retryChannel?: number }): Promise<unknown>;
   verifyOTP(body: { reqId: string; otp: string }): Promise<unknown>;
 };

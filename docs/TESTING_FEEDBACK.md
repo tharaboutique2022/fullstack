@@ -5,22 +5,22 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 
 | # | Item | Type | Priority | Status |
 |---|---|---|---|---|
-| 1 | Cannot choose a location | Change | Low | Open |
-| 2 | Deliver only to Tamil Nadu pincodes | Change | High | Open, needs owner answers |
-| 3 | Account tab keeps showing Notifications (or another page) | Bug | High | Open |
-| 4 | Order stays pending; payment only works from "Retry payment" | Bug | High | Open |
+| 1 | Cannot choose a location | Change | Low | Deferred: owner is fine with it for now |
+| 2 | Deliver only to Tamil Nadu pincodes | Change | High | Fixed in code (Tamil Nadu only, no Puducherry; bookings not limited) |
+| 3 | Account tab keeps showing Notifications (or another page) | Bug | High | Fixed in code, check on a phone |
+| 4 | Order stays pending; payment only works from "Retry payment" | Bug | High | Fixed in code, check on a phone |
 | 5 | Order confirmation email does not arrive | Bug | High | Fixed: server IP allowed in Brevo |
-| 6 | Branded email template (logo, address) | Change | Medium | Open, needs owner details |
-| 7 | Confirm the number before sending the OTP, and show the SMS waiting timer | Change | Medium | Open |
-| 8 | Resend code gives a phone call instead of an SMS | Bug | High | Open |
-| 9 | MSG91 webhook (delivery reports) | To check | Low | Open |
-| 10 | Check whether WhatsApp can be integrated | To check | Low | Open |
-| 11 | A "No internet" page or popup | Change | Medium | Open |
-| 12 | Rework the whole navigation (Back button, tabs) | Bug | High | Open |
-| 13 | Push notifications do not arrive on the phone | Bug | High | Open, needs Firebase setup |
-| 14 | Admin site logs out on page refresh | Bug | High | Open |
-| 15 | App looks generic; products share the same image | Change | Medium | Open, needs real photos |
-| 16 | Admin: product edit page shows an error, stock cannot be changed | Bug | High | Open, likely the option order bug below |
+| 6 | Branded email template (logo, address) | Change | Medium | Layout done; owner saves logo and business details in admin |
+| 7 | Confirm the number before sending the OTP, and show the SMS waiting timer | Change | Medium | Fixed in code, check on a phone |
+| 8 | Resend code gives a phone call instead of an SMS | Bug | High | Fixed in code, check on a phone |
+| 9 | MSG91 webhook (delivery reports) | To check | Low | Checked, see notes |
+| 10 | Check whether WhatsApp can be integrated | To check | Low | Checked, see notes |
+| 11 | A "No internet" page or popup | Change | Medium | Fixed in code, check on a phone |
+| 12 | Rework the whole navigation (Back button, tabs) | Bug | High | Fixed in code, check on a phone |
+| 13 | Push notifications do not arrive on the phone | Bug | High | App config ready; waiting for Firebase setup by owner |
+| 14 | Admin site logs out on page refresh | Bug | High | Fixed |
+| 15 | App looks generic; products share the same image | Change | Medium | Waiting for real photos from owner; redesign is a separate task |
+| 16 | Admin: product edit page shows an error, stock cannot be changed | Bug | High | Fixed |
 
 ## 1. Cannot choose a location
 
@@ -34,6 +34,7 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 - **Suggested fix:** check on the server, both when an address is saved and at checkout (addresses saved earlier must be caught too), and show a clear message in the app. Keep the allowed pincodes or prefixes in an admin setting so more areas can be added without a new app build.
 - **Note:** Tamil Nadu pincodes start with 60 to 64, but that range also holds Puducherry pincodes, so a prefix check alone is not exact.
 - **Owner to answer:** Is Puducherry included? Does the same limit apply to service bookings?
+- **Done:** checked when an address is saved and at checkout. The list is in admin, Content & Settings, Delivery area. The Puducherry and Karaikal pincodes in the default list are best effort: **owner to check them**. If a delivery policy was saved in admin, update its "across India" text there.
 
 ## 3. Account tab keeps showing Notifications
 
@@ -65,6 +66,7 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 - **In the code:** all emails are plain text (`backend/src/services/email.service.ts`).
 - **Suggested fix:** one shared HTML layout for order, booking, password reset and invoice emails, keeping the plain-text version too.
 - **Owner to answer:** logo file, business address, phone, support email, and whether to show a GSTIN.
+- **Done:** emails have an HTML layout. In admin, Content & Settings, save the logo URL (Email), legal name, address and GSTIN (Invoice details) and support phone and email. Contacts still at their built-in placeholder are left out.
 
 ## 7. Confirm the number and show a timer
 
@@ -83,10 +85,12 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 
 - **Wanted:** find out what it is and whether to use it.
 - **What it is:** MSG91 calls a URL on our server with delivery reports (delivered or failed). It does not change how login works; it helps to see why an SMS did not arrive. It needs a new server route.
+- **Checked:** not needed for login. MSG91 dashboard delivery logs already show why an SMS failed. Build the webhook only if failures should appear in our admin.
 
 ## 10. WhatsApp
 
 - **Wanted:** check whether WhatsApp can be integrated (for example OTP or order updates). Not to be built yet.
+- **Checked:** possible, not built. It needs a WhatsApp Business account verified by Meta, a number for it, approved message templates, and a provider (MSG91 offers WhatsApp) with per-message charges. OTP and order updates would each need their own template.
 
 ## 11. No internet page or popup
 
@@ -107,6 +111,7 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 - **Reported:** the notification shows inside the app, but no push notification comes to the phone.
 - **Likely cause (not confirmed):** Android push needs Firebase (FCM). The repository has no `google-services.json` and `mobile/app.config.js` does not point to one, so the app probably cannot get a push token.
 - **Suggested fix:** owner creates a Firebase project with an Android app for each package name in use (production, `.staging`, `.dev`), adds `google-services.json` to the app config, and uploads the FCM V1 service account key with `eas credentials` (never commit that key). Needs a new build. Check too that notification permission was granted.
+- **Done:** `mobile/app.config.js` uses `mobile/google-services.json` when the file exists. Still needed: the Firebase project, that file, the FCM V1 key in `eas credentials`, and a new build.
 
 ## 14. Admin site logs out on refresh
 
@@ -130,3 +135,4 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 - **Owner confirmed:** the error is on the product edit page; stock cannot be edited there (seen with a variant product). This points to the option order bug above.
 - **Second cause (from the code):** saving deletes and recreates every variant (`syncProductVariants` in `backend/src/modules/products/product.service.ts`). Cart and order rows keep a restricted link to a variant, so saving a product that is in a cart or has been ordered is expected to fail. Fixing the option order alone would not be enough.
 - **Suggested fix:** update variants in place (keep their ids), deactivate instead of delete the ones with orders, record stock changes, and sort values by option position in the server and admin. Add a test that saves an ordered variant product. Review before committing (stock code).
+- **Done:** variants are updated in place and keep their ids; a removed variant that was ordered is kept hidden; stock that was not edited is not overwritten.

@@ -12,6 +12,7 @@ const Tab = createBottomTabNavigator<RootTabParamList>();
 export function MainTabs() {
   return (
     <Tab.Navigator
+      backBehavior="history"
       tabBar={(props) => <MainTabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >

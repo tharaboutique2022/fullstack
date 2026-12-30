@@ -1,18 +1,17 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 import { ApiClientError } from '@ecomm/shared/apiClient';
 import { TextField } from '@/components/ui/TextField';
 import { getPhoneValidationError, normalizeIndianMobile } from '@/lib/phone';
 import { useWidgetLogin } from '@/hooks/useAuth';
 import { isCodeComplete, otpFailureMessage, useWidgetOtp } from './useWidgetOtp';
+import { SmsTimer } from './SmsTimer';
 import { colors, type } from '@/theme/styles';
 
 type Step = 'phone' | 'code' | 'profile';
 
 /** "Continue with phone": number -> SMS code (MSG91 widget) -> (new numbers only) name and email. */
-export function PhoneLoginForm({ onUseEmail }: { onUseEmail: (email: string) => void }) {
-  const navigation = useNavigation();
+export function PhoneLoginForm({ onUseEmail, onSignedIn }: { onUseEmail: (email: string) => void; onSignedIn: () => void }) {
   const login = useWidgetLogin();
   const otp = useWidgetOtp();
   const [step, setStep] = useState<Step>('phone');
@@ -37,7 +36,7 @@ export function PhoneLoginForm({ onUseEmail }: { onUseEmail: (email: string) => 
       return;
     }
     try {
-      await otp.send(normalizeIndianMobile(phone));
+      if (!(await otp.send(normalizeIndianMobile(phone)))) return;
       setCode('');
       setStep('code');
     } catch (err) {
@@ -69,7 +68,7 @@ export function PhoneLoginForm({ onUseEmail }: { onUseEmail: (email: string) => 
         ...(step === 'profile' ? { name: name.trim(), email: email.trim() } : {}),
       });
       if (result.status === 'profile_required') setStep('profile');
-      else navigation.goBack();
+      else onSignedIn();
     } catch (err) {
       setError(otpFailureMessage(err));
       if (otp.handleServerError(err)) startOver();
@@ -119,6 +118,7 @@ export function PhoneLoginForm({ onUseEmail }: { onUseEmail: (email: string) => 
         </>
       ) : null}
 
+      {step === 'code' ? <SmsTimer seconds={otp.resendIn} /> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {emailTaken ? (
         <Pressable onPress={() => onUseEmail(email.trim())}>

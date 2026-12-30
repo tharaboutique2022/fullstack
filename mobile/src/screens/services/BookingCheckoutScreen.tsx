@@ -5,6 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { todayDateOnly } from '@ecomm/shared';
+import { accountScreenParams } from '@/navigation/accountScreen';
 import { Screen, ScreenContent } from '@/components/layout/Screen';
 import { DateSelector, TimeSlotGrid } from '@/components/services/BookingSelectors';
 import { BookNowBar } from '@/components/services/BookNowBar';
@@ -96,10 +97,8 @@ export function BookingCheckoutScreen() {
           {
             text: 'View booking',
             onPress: () => {
-              navigation.navigate('Account', {
-                screen: 'BookingDetail',
-                params: { bookingId: booking.id },
-              });
+              navigation.popToTop();
+              navigation.navigate('Account', accountScreenParams('BookingDetail', { bookingId: booking.id }));
             },
           },
         ]

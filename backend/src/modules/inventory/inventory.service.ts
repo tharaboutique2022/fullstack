@@ -5,7 +5,7 @@ import { AppError } from '../../errors/AppError';
 import { reportError } from '../../observability/sentry';
 import { sendEmail } from '../../services/email.service';
 import { logger } from '../../utils/logger';
-import { recordStockChange } from '../stock/stock.service';
+import { recordStockChange, syncProductStockFromVariants } from '../stock/stock.service';
 
 export type StockFilter = 'all' | 'low' | 'out';
 
@@ -84,6 +84,7 @@ export async function adjustStock(input: {
       WHERE ${match} AND "stock_quantity" + ${input.change} >= 0
       RETURNING "stock_quantity" AS quantity`;
     if (rows.length !== 1) throw AppError.badRequest('Stock cannot go below zero');
+    if (input.variantId) await syncProductStockFromVariants(tx, input.productId);
     await recordStockChange(tx, {
       productId: input.productId,
       variantId: input.variantId ?? null,

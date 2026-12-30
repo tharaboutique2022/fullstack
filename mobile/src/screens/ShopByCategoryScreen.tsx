@@ -16,6 +16,7 @@ import type { RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import type { ProductCategory } from '@ecomm/shared/api.types';
+import { accountScreenParams } from '@/navigation/accountScreen';
 import { Screen } from '@/components/layout/Screen';
 import { QueryState } from '@/components/QueryState';
 import { useAuthSession } from '@/hooks/useAuthSession';
@@ -165,7 +166,7 @@ export function ShopByCategoryScreen() {
         <View style={styles.headerActions}>
           <Pressable
             style={styles.headerIconBtn}
-            onPress={() => navigation.navigate('Account', { screen: 'Wishlist' })}
+            onPress={() => navigation.navigate('Account', accountScreenParams('Wishlist'))}
           >
             <Ionicons name="heart-outline" size={22} color={colors.secondary} />
           </Pressable>

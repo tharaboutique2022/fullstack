@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { accountScreenParams } from '@/navigation/accountScreen';
 import { buildShareUrl } from '@/lib/deepLinks';
 import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -87,7 +88,7 @@ export function ProductDetailScreen() {
 
   function requireAuthForCheckout(): boolean {
     if (isAuthenticated) return true;
-    navigation.navigate('Account', { screen: 'Login' });
+    navigation.navigate('Account', accountScreenParams('Login', { returnTo: 'Categories' }));
     return false;
   }
 
@@ -107,7 +108,7 @@ export function ProductDetailScreen() {
   async function handleToggleWishlist() {
     if (!product) return;
     if (!isAuthenticated) {
-      navigation.navigate('Account', { screen: 'Login' });
+      navigation.navigate('Account', accountScreenParams('Login', { returnTo: 'Categories' }));
       return;
     }
 

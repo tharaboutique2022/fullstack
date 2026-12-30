@@ -28,6 +28,7 @@ export const linking: LinkingOptions<any> = {
           Categories: { screens: { ProductDetail: { path: 'p/:productId' } } },
           Services: { screens: { ServiceProviderDetail: { path: 's/:providerId' } } },
           Account: {
+            initialRouteName: 'AccountHome',
             screens: {
               OrderDetail: { path: 'orders/:orderId' },
               BookingDetail: { path: 'bookings/:bookingId' },

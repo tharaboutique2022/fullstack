@@ -84,13 +84,13 @@ export function OrderCard({ order, onPress }: OrderCardProps) {
         <View style={styles.row}>
           <Image source={{ uri: imageUrl }} style={styles.thumb} contentFit="cover" />
           <View style={styles.content}>
-            <Text style={type.title}>{getOrderStatusLabel(order.status, order.createdAt)}</Text>
+            <Text style={type.title}>{getOrderStatusLabel(order.status, order.createdAt, order.paymentStatus)}</Text>
             <Text style={styles.productName} numberOfLines={2}>
               {getOrderTitle(order)}
             </Text>
             <View style={styles.deliveryRow}>
               <Ionicons name="car-outline" size={14} color={colors.muted} />
-              <Text style={styles.meta}>{getOrderStatusLabel(order.status, order.createdAt)}</Text>
+              <Text style={styles.meta}>{getOrderStatusLabel(order.status, order.createdAt, order.paymentStatus)}</Text>
             </View>
           </View>
         </View>

@@ -1,49 +1,84 @@
-import { useEffect, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import * as Network from 'expo-network';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '@/theme/styles';
+import { navigationRef } from '@/components/notifications/PushController';
+import { colors, type } from '@/theme/styles';
 
-/** Global "No connection" banner. Polls the network state because expo-network has no web-safe listener on all versions. */
+/** Full-screen "No internet" page that closes by itself when the connection returns. Polls the network state because expo-network has no web-safe listener on all versions. */
 export function OfflineBanner() {
   const [offline, setOffline] = useState(false);
   const insets = useSafeAreaInsets();
 
+  const check = useCallback(async () => {
+    try {
+      const state = await Network.getNetworkStateAsync();
+      setOffline(state.isConnected === false || state.isInternetReachable === false);
+    } catch {
+      // Unknown state: do not show a false screen.
+    }
+  }, []);
+
   useEffect(() => {
-    let alive = true;
-    const check = async () => {
-      try {
-        const state = await Network.getNetworkStateAsync();
-        if (alive) setOffline(state.isConnected === false || state.isInternetReachable === false);
-      } catch {
-        // Unknown state: do not show a false banner.
-      }
-    };
     void check();
     const timer = setInterval(check, 4000);
     const sub = Network.addNetworkStateListener?.((state) => {
       setOffline(state.isConnected === false || state.isInternetReachable === false);
     });
     return () => {
-      alive = false;
       clearInterval(timer);
       sub?.remove();
     };
-  }, []);
+  }, [check]);
+
+  // The query library retries and refetches by itself once requests work again.
+  const retry = () => void check();
 
   if (!offline) return null;
+  // A payment in progress is never covered: only the small banner is shown over it.
+  if (navigationRef.isReady() && navigationRef.getCurrentRoute()?.name === 'Payment') {
+    return (
+      <Text accessibilityRole="alert" style={[styles.banner, { paddingTop: insets.top + 6 }]}>
+        No internet connection
+      </Text>
+    );
+  }
+  // Drawn over the app, which stays mounted, so anything typed is still there afterwards.
   return (
-    <Text
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
-      style={[styles.banner, { paddingTop: insets.top + 6 }]}
-    >
-      No connection. Showing saved data where possible.
-    </Text>
+    <View style={styles.cover} accessibilityRole="alert" accessibilityViewIsModal>
+      <Ionicons name="cloud-offline-outline" size={56} color={colors.primary} />
+      <Text style={type.h2}>No internet connection</Text>
+      <Text style={styles.message}>Check your mobile data or Wi-Fi.</Text>
+      <Pressable style={styles.button} onPress={retry} accessibilityRole="button">
+        <Text style={styles.buttonText}>Try again</Text>
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  cover: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 1000,
+    elevation: 1000,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    padding: 32,
+    backgroundColor: colors.background,
+  },
+  message: { ...type.body, textAlign: 'center' },
+  button: {
+    marginTop: 8,
+    minWidth: 180,
+    height: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+  },
+  buttonText: { color: '#fff', fontWeight: '600' },
   banner: {
     position: 'absolute',
     top: 0,

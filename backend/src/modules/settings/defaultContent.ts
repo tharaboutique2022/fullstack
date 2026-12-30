@@ -104,7 +104,7 @@ Booking cancellation and refund terms are shown at booking time.
     body: `${DRAFT_NOTICE}
 
 ## Where we deliver
-We deliver across India to serviceable pin codes. (Edit this to match your courier coverage.)
+We currently deliver only to pincodes in Tamil Nadu.
 
 ## Delivery time
 Most orders are delivered in 3 to 7 working days after dispatch. Remote areas can take longer.

@@ -12,6 +12,8 @@ export const productWithVariantsInclude = {
     },
   },
   variants: {
+    // Hides retired variants: inactive, with no option values, kept only for old orders.
+    where: { OR: [{ isActive: true }, { optionValues: { some: {} } }] },
     orderBy: { createdAt: 'asc' as const },
     include: {
       optionValues: {
@@ -37,11 +39,12 @@ export function serializeProduct(product: ProductWithVariants) {
       .map((link) => ({
         optionId: link.optionValue.option.id,
         optionName: link.optionValue.option.name,
+        position: link.optionValue.option.position,
         valueId: link.optionValue.id,
         value: link.optionValue.value,
         imageUrl: link.optionValue.imageUrl,
       }))
-      .sort((a, b) => a.optionName.localeCompare(b.optionName));
+      .sort((a, b) => a.position - b.position);
 
     return {
       id: variant.id,
@@ -55,7 +58,7 @@ export function serializeProduct(product: ProductWithVariants) {
       isActive: variant.isActive,
       title: selections.map((item) => item.value).join(' / '),
       optionValueIds: selections.map((item) => item.valueId),
-      selections,
+      selections: selections.map(({ position: _position, ...selection }) => selection),
     };
   });
 

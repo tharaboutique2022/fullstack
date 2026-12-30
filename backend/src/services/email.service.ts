@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { env } from '../config/env';
+import { emailHtml } from './email.template';
 
 function getTransport() {
   if (!env.smtp.host || !env.smtp.user) {
@@ -26,11 +27,13 @@ export async function sendEmail(input: { to: string; subject: string; text: stri
     return { sent: false as const, devLogged: true as const };
   }
 
+  const html = await emailHtml(input.text);
   await transport.sendMail({
     from: env.smtp.from,
     to: input.to,
     subject: input.subject,
     text: input.text,
+    ...(html ? { html } : {}),
     ...(input.attachments ? { attachments: input.attachments } : {}),
   });
 

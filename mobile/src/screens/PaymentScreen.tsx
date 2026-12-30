@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Linking,
   Platform,
   Pressable,
@@ -9,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -17,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { Booking, Order, PaymentInitResponse } from '@ecomm/shared/api.types';
 import { paymentsApi } from '@/api/payments';
 import { Screen } from '@/components/layout/Screen';
+import { accountScreenParams } from '@/navigation/accountScreen';
 import type { AccountStackParamList, CartStackParamList, RootTabParamList } from '@/navigation/types';
 import {
   useInitiatePaymentForEntity,
@@ -159,40 +161,48 @@ export function PaymentScreen() {
 
   const finishPayment = useCallback(
     (status: 'success' | 'failure', resolvedEntityId: string) => {
-      if (entityType === 'booking') {
-        if (origin === 'account' || origin === 'services') {
-          (navigation as AccountNav).navigate('BookingDetail', {
-            bookingId: resolvedEntityId,
-            paymentResult: status,
-          });
-          return;
-        }
-
-        (
-          navigation.getParent() as BottomTabNavigationProp<RootTabParamList> | undefined
-        )?.navigate('Account', {
-          screen: 'BookingDetail',
-          params: { bookingId: resolvedEntityId, paymentResult: status },
-        });
-        return;
-      }
-
       if (origin === 'account') {
-        (navigation as AccountNav).navigate('OrderDetail', {
-          orderId: resolvedEntityId,
-          paymentResult: status,
-        });
+        // Go back to the detail screen under Payment instead of adding a second copy of it.
+        if (entityType === 'booking') {
+          (navigation as AccountNav).popTo('BookingDetail', { bookingId: resolvedEntityId, paymentResult: status });
+        } else {
+          (navigation as AccountNav).popTo('OrderDetail', { orderId: resolvedEntityId, paymentResult: status });
+        }
         return;
       }
 
-      (
-        navigation.getParent() as BottomTabNavigationProp<RootTabParamList> | undefined
-      )?.navigate('Account', {
-        screen: 'OrderDetail',
-        params: { orderId: resolvedEntityId, paymentResult: status },
-      });
+      const tabs = navigation.getParent() as BottomTabNavigationProp<RootTabParamList> | undefined;
+      navigation.popToTop();
+      tabs?.navigate(
+        'Account',
+        entityType === 'booking'
+          ? accountScreenParams('BookingDetail', { bookingId: resolvedEntityId, paymentResult: status })
+          : accountScreenParams('OrderDetail', { orderId: resolvedEntityId, paymentResult: status })
+      );
     },
     [entityType, navigation, origin]
+  );
+
+  /** Leaving without paying: the order or booking page, where payment can be retried. */
+  const leave = useCallback(() => {
+    if (confirming) return;
+    if (origin === 'cart') {
+      const tabs = navigation.getParent() as BottomTabNavigationProp<RootTabParamList> | undefined;
+      navigation.popToTop();
+      tabs?.navigate('Account', accountScreenParams('OrderDetail', { orderId: entityId }));
+      return;
+    }
+    navigation.goBack();
+  }, [confirming, entityId, navigation, origin]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        leave();
+        return true;
+      });
+      return () => subscription.remove();
+    }, [leave])
   );
 
   const confirmPaidOnServer = useCallback(async () => {
@@ -262,7 +272,7 @@ export function PaymentScreen() {
         });
         finishPayment('success', entityId);
       } catch {
-        const paid = await confirmPaidOnServer();
+        const paid = await confirmPaidOnServer().catch(() => false);
         if (!paid) {
           showPaymentError('Payment was received but could not be confirmed. Tap Try again.');
         }
@@ -343,7 +353,7 @@ export function PaymentScreen() {
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.iconBtn}>
+        <Pressable onPress={leave} style={styles.iconBtn}>
           <Ionicons name="close" size={22} color={colors.secondary} />
         </Pressable>
         <View style={styles.headerText}>
@@ -399,7 +409,7 @@ export function PaymentScreen() {
                 <Text style={styles.primaryBtnText}>Try again</Text>
               )}
             </Pressable>
-            <Pressable style={styles.secondaryBtn} onPress={() => navigation.goBack()}>
+            <Pressable style={styles.secondaryBtn} onPress={leave}>
               <Text style={styles.secondaryBtnText}>
                 Back to {entityType === 'booking' ? 'booking' : 'order'}
               </Text>

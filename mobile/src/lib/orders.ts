@@ -19,7 +19,7 @@ export function formatOrderDate(isoDate: string): string {
   });
 }
 
-export function getOrderStatusLabel(status: OrderStatus, createdAt: string): string {
+export function getOrderStatusLabel(status: OrderStatus, createdAt: string, paymentStatus?: PaymentStatus): string {
   if (status === 'delivered') {
     return `Delivered on ${formatOrderDate(createdAt)}`;
   }
@@ -29,7 +29,7 @@ export function getOrderStatusLabel(status: OrderStatus, createdAt: string): str
   if (status === 'cancelled') {
     return 'Cancelled';
   }
-  return 'Pending';
+  return paymentStatus === 'paid' ? 'Pending' : 'Payment pending';
 }
 
 export function getDeliveryEstimate(): string {

@@ -25,6 +25,26 @@ export function deriveStockStatus(quantity: number): 'in_stock' | 'out_of_stock'
   return quantity > 0 ? 'in_stock' : 'out_of_stock';
 }
 
+/**
+ * A variant product's own stock is the total of its active variants (used by listings and filters). Call it
+ * after the variant rows are updated. The product row is locked before the total is read, so two changes to
+ * different variants cannot each miss the other's.
+ */
+export async function syncProductStockFromVariants(tx: Tx, productId: string) {
+  await tx.$queryRaw`SELECT "id" FROM "products" WHERE "id" = ${productId} FOR NO KEY UPDATE`;
+  const total = await tx.productVariant.aggregate({ where: { productId, isActive: true }, _sum: { stockQuantity: true } });
+  const quantity = total._sum.stockQuantity ?? 0;
+  await tx.product.update({
+    where: { id: productId },
+    data: { stockQuantity: quantity, stockStatus: deriveStockStatus(quantity) },
+  });
+}
+
+async function syncVariantParents(tx: Tx, lines: StockLine[]) {
+  const ids = new Set(lines.filter((line) => line.variantId).map((line) => line.productId));
+  for (const productId of [...ids].sort()) await syncProductStockFromVariants(tx, productId);
+}
+
 function mergeLines(lines: StockLine[]): StockLine[] {
   const merged = new Map<string, StockLine>();
   for (const line of lines) {
@@ -78,6 +98,7 @@ export async function decrementStock(tx: Tx, lines: StockLine[], context: StockC
       quantityAfter: updated[0].quantity,
     });
   }
+  await syncVariantParents(tx, lines);
 }
 
 /** Puts stock back for the given lines (cancel / expiry / return). */
@@ -103,6 +124,7 @@ export async function incrementStock(tx: Tx, lines: StockLine[], context: StockC
       quantityAfter: updated[0].quantity,
     });
   }
+  await syncVariantParents(tx, lines);
 }
 
 /** Restores the stock held by an order's items. Call only from the winner of the cancel transition. */

@@ -18,14 +18,14 @@ import { useAuthSession } from '@/hooks/useAuthSession';
 import { useCart, useRemoveCartItem, useUpdateCartItem } from '@/hooks/useCart';
 import { useValidateCoupon } from '@/hooks/useCoupons';
 import { useCheckoutQuote, useCreateOrder } from '@/hooks/useOrders';
-import { paymentsApi } from '@/api/payments';
 import { formatAddress } from '@ecomm/shared';
-import type { CouponValidationResult, PaymentInitResponse } from '@ecomm/shared/api.types';
+import type { CouponValidationResult } from '@ecomm/shared/api.types';
 import { useDefaultAddress } from '@/hooks/useAddresses';
 import { getErrorMessage } from '@/lib/apiClient';
 import { getPhoneValidationError, normalizeIndianMobile } from '@/lib/phone';
 import { formatInrAmount } from '@/lib/orders';
 import { resolveImageUrl } from '@/lib/catalog';
+import { accountScreenParams } from '@/navigation/accountScreen';
 import type { CartStackParamList, RootTabParamList } from '@/navigation/types';
 import { colors, type } from '@/theme/styles';
 
@@ -57,6 +57,8 @@ export function CheckoutScreen() {
   // One key per checkout attempt: a double tap or a retry after a lost response returns the same order.
   const idempotencyKeyRef = useRef<string | null>(null);
   const placingRef = useRef(false);
+  // Placing the order empties the cart; that must not send the customer back to the cart.
+  const orderPlacedRef = useRef(false);
 
   const quote = quoteQuery.data;
   const defaultAddress = defaultAddressQuery.data;
@@ -70,7 +72,7 @@ export function CheckoutScreen() {
   }, [user?.phone]);
 
   useEffect(() => {
-    if (!cartQuery.isLoading && !hasItems) {
+    if (!cartQuery.isLoading && !hasItems && !placingRef.current && !orderPlacedRef.current) {
       navigation.replace('CartHome');
     }
   }, [cartQuery.isLoading, hasItems, navigation]);
@@ -78,14 +80,6 @@ export function CheckoutScreen() {
   function updateQuantity(id: string, quantity: number) {
     if (quantity < 1) return;
     updateItem.mutate({ id, quantity });
-  }
-
-  async function openPayment(checkout: PaymentInitResponse, displayNumber: string) {
-    navigation.navigate('Payment', {
-      checkout,
-      displayNumber,
-      origin: 'cart',
-    });
   }
 
   async function handleApplyVoucher() {
@@ -126,7 +120,7 @@ export function CheckoutScreen() {
       Alert.alert('Address required', 'Add a delivery address before placing your order.', [
         {
           text: 'Add address',
-          onPress: () => navigation.navigate('Account', { screen: 'Addresses' }),
+          onPress: () => navigation.navigate('Addresses'),
         },
       ]);
       return;
@@ -143,38 +137,23 @@ export function CheckoutScreen() {
         idempotencyKey: idempotencyKeyRef.current,
       });
       idempotencyKeyRef.current = null; // the order exists; the next checkout gets a fresh key
+      orderPlacedRef.current = true;
 
       if (result.payment?.razorpayOrderId && result.payment.keyId) {
-        await openPayment(result.payment, result.order.orderNumber);
+        // Replace, so Back from payment never returns to a checkout with an empty cart.
+        navigation.replace('Payment', {
+          checkout: result.payment,
+          displayNumber: result.order.orderNumber,
+          origin: 'cart',
+        });
         return;
       }
 
-      const paymentMessage =
-        result.paymentError ??
-        'Razorpay could not be started. Check backend Razorpay keys, then tap Pay now to retry.';
-
+      navigation.popToTop();
+      navigation.navigate('Account', accountScreenParams('OrderDetail', { orderId: result.order.id }));
       Alert.alert(
-        'Order created — payment required',
-        `${paymentMessage}\n\nOrder ${result.order.orderNumber} will be confirmed after payment.`,
-        [
-          {
-            text: 'Pay now',
-            onPress: () => {
-              void (async () => {
-                try {
-                  const checkout = await paymentsApi.initiateOrder(result.order.id);
-                  await openPayment(checkout, result.order.orderNumber);
-                } catch (error) {
-                  Alert.alert('Payment not started', getErrorMessage(error));
-                }
-              })();
-            },
-          },
-          {
-            text: 'View orders',
-            onPress: () => navigation.navigate('Account', { screen: 'MyOrders' }),
-          },
-        ]
+        'Payment pending',
+        `${result.paymentError ?? 'Payment could not be started.'}\n\nOrder ${result.order.orderNumber} is confirmed only after payment. Tap "Retry payment" to pay.`
       );
     } catch (error) {
       Alert.alert('Checkout failed', getErrorMessage(error));
@@ -206,7 +185,7 @@ export function CheckoutScreen() {
             <ScrollView contentContainerStyle={styles.scroll}>
               <CheckoutSectionCard
                 title="Shipping Address"
-                onEdit={() => navigation.navigate('Account', { screen: 'Addresses' })}
+                onEdit={() => navigation.navigate('Addresses')}
               >
                 <Text style={type.body}>
                   {defaultAddress ? formatAddress(defaultAddress) : 'No address saved yet'}

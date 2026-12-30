@@ -177,6 +177,8 @@ All routes require a valid JWT.
 | PUT | `/api/addresses/:id` | User | partial address fields |
 | DELETE | `/api/addresses/:id` | User | - |
 
+Delivery area: saving an address, or placing an order to one, with a pincode outside the admin settings `deliveryPincodePrefixes` / `deliveryBlockedPincodes` (default: Tamil Nadu) returns 400.
+
 ## Bookings
 
 All routes require a valid JWT.

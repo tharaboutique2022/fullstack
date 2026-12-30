@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { accountScreenParams } from '@/navigation/accountScreen';
 import { buildShareUrl } from '@/lib/deepLinks';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -52,7 +53,7 @@ export function ServiceProviderDetailScreen() {
   function handleBookNow() {
     if (!provider || !selectedPackage) return;
     if (!isAuthenticated) {
-      navigation.navigate('Account', { screen: 'Login' });
+      navigation.navigate('Account', accountScreenParams('Login', { returnTo: 'Services' }));
       return;
     }
     navigation.navigate('BookingCheckout', {

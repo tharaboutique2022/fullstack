@@ -18,6 +18,16 @@ export const SETTING_DEFS = {
   flatShippingFee: { default: '44', kind: 'money' },
   platformFee: { default: '7', kind: 'money' },
   freeShippingAbove: { default: '', kind: 'moneyOrEmpty' },
+  // Delivery area. Orders and saved addresses are limited to these pincodes (comma separated, whole or prefix).
+  // Defaults: Tamil Nadu (60 to 64) without the Puducherry pincodes in that range. Empty allowed list = no limit.
+  deliveryPincodePrefixes: { default: '60,61,62,63,64', kind: 'text', max: 2000 },
+  deliveryBlockedPincodes: {
+    default: '605001,605002,605003,605004,605005,605006,605007,605008,605009,605010,605011,605013,605014,607402,6096',
+    kind: 'text',
+    max: 2000,
+  },
+  // Logo shown at the top of emails (a public https image URL). Empty = the business name as text.
+  emailLogoUrl: { default: '', kind: 'text', max: 500 },
   // App version gate and maintenance mode (task 4.3)
   iosMinVersion: { default: '1.0.0', kind: 'version' },
   iosLatestVersion: { default: '1.0.0', kind: 'version' },

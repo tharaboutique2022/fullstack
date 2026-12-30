@@ -1,5 +1,4 @@
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { CommonActions } from '@react-navigation/native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,12 +8,12 @@ import { colors } from '@/theme/styles';
 
 type TabIconName = keyof typeof Ionicons.glyphMap;
 
-const tabConfig: Record<string, { label: string; icon: TabIconName; activeIcon: TabIconName }> = {
+const tabConfig: Record<string, { label: string; icon: TabIconName; activeIcon: TabIconName; root?: string }> = {
   Home: { label: 'Home', icon: 'home-outline', activeIcon: 'home' },
-  Categories: { label: 'Categories', icon: 'grid-outline', activeIcon: 'grid' },
-  Services: { label: 'Services', icon: 'brush-outline', activeIcon: 'brush' },
-  Cart: { label: 'Cart', icon: 'cart-outline', activeIcon: 'cart' },
-  Account: { label: 'Account', icon: 'person-outline', activeIcon: 'person' },
+  Categories: { label: 'Categories', icon: 'grid-outline', activeIcon: 'grid', root: 'ShopByCategory' },
+  Services: { label: 'Services', icon: 'brush-outline', activeIcon: 'brush', root: 'ServiceCategories' },
+  Cart: { label: 'Cart', icon: 'cart-outline', activeIcon: 'cart', root: 'CartHome' },
+  Account: { label: 'Account', icon: 'person-outline', activeIcon: 'person', root: 'AccountHome' },
 };
 
 export function MainTabBar({ state, navigation }: BottomTabBarProps) {
@@ -23,29 +22,16 @@ export function MainTabBar({ state, navigation }: BottomTabBarProps) {
   const unread = useUnreadNotificationCount(isAuthenticated).data?.count ?? 0;
 
   /**
-   * Every tab with its own stack opens on that stack's first screen when it is pressed, so a
-   * screen reached from somewhere else (for example Notifications opened from the Home bell)
-   * never stays behind as the tab's "home".
+   * A tab press always opens the tab's first screen, so a screen reached from somewhere else (for
+   * example Notifications opened from the Home bell) never stays behind as the tab's "home". The
+   * stack is reset through the params, which also works before the stack has rendered.
    */
   function handleTabPress(route: (typeof state.routes)[number]) {
     const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
     if (event.defaultPrevented) return;
 
-    const nested = route.state;
-    // `key` is missing on a stack that has not been rendered yet; there is nothing to reset then.
-    if (nested && nested.key && nested.routeNames?.length) {
-      const rootName = nested.routeNames[0];
-      const routes = nested.routes ?? [];
-      const atRoot = routes.length === 1 && routes[0].name === rootName;
-      if (!atRoot) {
-        navigation.dispatch({
-          ...CommonActions.reset({ index: 0, routes: [{ name: rootName }] }),
-          target: nested.key,
-        });
-      }
-    }
-
-    if (state.routes[state.index]?.key !== route.key) navigation.navigate(route.name);
+    const root = tabConfig[route.name]?.root;
+    navigation.navigate(route.name, root ? { state: { routes: [{ name: root }] } } : undefined);
   }
 
   return (

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Alert } from 'react-native';
 import { ApiClientError } from '@ecomm/shared/apiClient';
 import { getErrorMessage } from '@/lib/apiClient';
 import { isTokenSpent, OFFLINE_MESSAGE, OtpError, requestCode, verifyCode } from '@/lib/otpFlow';
@@ -13,6 +14,20 @@ export const isCodeComplete = (code: string) => /^\d{4,8}$/.test(code);
 export function otpFailureMessage(error: unknown): string {
   if (error instanceof OtpError || error instanceof ApiClientError) return getErrorMessage(error);
   return OFFLINE_MESSAGE;
+}
+
+function confirmNumber(mobile: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      'Is this number correct?',
+      `We will send an SMS code to +91 ${mobile}.`,
+      [
+        { text: 'Edit', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Send SMS', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) }
+    );
+  });
 }
 
 /** One phone verification with the MSG91 widget: send, resend, and turn the typed code into an access token. */
@@ -38,9 +53,13 @@ export function useWidgetOtp() {
     setSent(false);
   }
 
-  /** First send, or resend while a code is pending. `mobile` is the 10-digit number. */
-  function send(mobile: string) {
-    return run(async () => {
+  /**
+   * First send, or resend while a code is pending. `mobile` is the 10-digit number. The first send asks
+   * the customer to confirm the number; resolves false if they want to change it.
+   */
+  async function send(mobile: string): Promise<boolean> {
+    if (!reqId.current && !(await confirmNumber(mobile))) return false;
+    await run(async () => {
       const pending = { reqId: reqId.current, verified: token.current !== null };
       const result = await requestCode(otpSdk, mobile, pending, () => {
         reqId.current = null;
@@ -50,6 +69,7 @@ export function useWidgetOtp() {
       setSent(true);
       countdown.start(RESEND_SECONDS);
     });
+    return true;
   }
 
   /** Checks the code once; a retry after a network or server failure reuses the same token. */

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { SETTING_DEFS, SETTING_KEYS, type SettingKey } from './settings.registry';
 import { parseFaq } from './settings.service';
+import { isPincodeList } from '../addresses/delivery';
 
 const VERSION = /^\d{1,4}(\.\d{1,4}){0,2}$/;
 
@@ -26,6 +27,13 @@ function fieldSchema(key: SettingKey): z.ZodType<string> {
           .union([z.string(), z.array(z.object({ q: z.string().max(300), a: z.string().max(3000) }))])
           .transform((v) => (typeof v === 'string' ? v : JSON.stringify(v)))
           .refine((v) => { try { const raw: unknown = JSON.parse(v); return Array.isArray(raw) && parseFaq(v).length === raw.length; } catch { return false; } }, "FAQ must be a list where every item has a question and an answer");
+      }
+      if (key === 'deliveryPincodePrefixes' || key === 'deliveryBlockedPincodes') {
+        return z
+          .string()
+          .trim()
+          .max(max)
+          .refine(isPincodeList, 'Use pincodes or their first digits, separated by commas');
       }
       if (key === 'gstin') {
         return z

@@ -5,6 +5,7 @@ import { getPhoneValidationError, normalizeIndianMobile } from '@/lib/phone';
 import { useWidgetLinkPhone } from '@/hooks/useAuth';
 import { isOtpConfigured } from '@/lib/otpWidget';
 import { isCodeComplete, otpFailureMessage, useWidgetOtp } from './useWidgetOtp';
+import { SmsTimer } from './SmsTimer';
 import { colors, type } from '@/theme/styles';
 
 /** Profile: add and verify a phone number with an SMS code. Hidden once the saved number is verified. */
@@ -31,8 +32,7 @@ export function VerifyPhoneCard({ phone, verified }: { phone: string; verified: 
       return;
     }
     try {
-      await otp.send(number);
-      setCode('');
+      if (await otp.send(number)) setCode('');
     } catch (err) {
       setError(otpFailureMessage(err));
     }
@@ -65,6 +65,7 @@ export function VerifyPhoneCard({ phone, verified }: { phone: string; verified: 
           maxLength={8}
         />
       ) : null}
+      <SmsTimer seconds={otp.resendIn} />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Pressable
         onPress={otp.sent ? confirm : send}

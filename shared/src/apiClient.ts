@@ -111,6 +111,9 @@ export function createSessionRefresher(options: SessionRefresherOptions): () => 
   };
 }
 
+/** Auth calls made without a session. Everything else, `/api/auth/me` included, renews on 401. */
+const SESSION_PATHS = /^\/api\/auth\/(login|register|refresh|logout|otp\/|forgot-password|reset-password)/;
+
 function summarizeBody(body: RequestInit['body']): unknown {
   if (!body || typeof body !== 'string') {
     return undefined;
@@ -190,14 +193,14 @@ export async function apiRequest<T>(
     }
 
     if (!response.ok || !payload.success) {
-      // Expired access token: renew the session once and replay the request. Auth endpoints are excluded
-      // so a wrong password never triggers a refresh loop.
+      // Expired access token: renew the session once and replay the request. The calls that sign in, renew
+      // or sign out are excluded so a wrong password never triggers a refresh loop.
       if (
         !payload.success &&
         response.status === 401 &&
         !retried &&
         client.refreshSession &&
-        !path.startsWith('/api/auth/')
+        !SESSION_PATHS.test(path)
       ) {
         if (await client.refreshSession()) {
           return apiRequest<T>(path, { ...init, client, timeoutMs, retried: true });

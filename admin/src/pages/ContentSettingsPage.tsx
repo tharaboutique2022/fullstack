@@ -32,6 +32,19 @@ const SECTIONS: Array<{ title: string; note?: string; fields: Field[] }> = [
     ],
   },
   {
+    title: 'Delivery area',
+    note: 'Addresses and orders outside this area are rejected. Entries are comma separated: a whole pincode or its first digits.',
+    fields: [
+      { key: 'deliveryPincodePrefixes', label: 'Deliver to', hint: '60 to 64 is Tamil Nadu. Empty means no limit.', type: 'textarea' },
+      { key: 'deliveryBlockedPincodes', label: 'Except', hint: 'Puducherry and Karaikal pincodes inside that range', type: 'textarea' },
+    ],
+  },
+  {
+    title: 'Email',
+    note: 'Emails also show the legal name, address and GSTIN from Invoice details, and the support contact once you have saved your own.',
+    fields: [{ key: 'emailLogoUrl', label: 'Logo image URL', hint: 'A public https link to the logo' }],
+  },
+  {
     title: 'App versions and maintenance',
     note: 'Below the minimum version the app shows a blocking Update screen; below the latest, a dismissible banner.',
     fields: [

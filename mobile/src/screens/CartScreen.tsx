@@ -4,6 +4,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { accountScreenParams } from '@/navigation/accountScreen';
 import { Screen, ScreenContent } from '@/components/layout/Screen';
 import { AddressCard, CartFooter, CartItemRow, CartSignInPrompt } from '@/components/cart/CartBlocks';
 import { QuantityStepper } from '@/components/cart/QuantityStepper';
@@ -69,13 +70,13 @@ export function CartScreen() {
   }, [isAuthenticated]);
 
   const goToLogin = useCallback(() => {
-    navigation.getParent()?.navigate('Account', { screen: 'Login' });
+    navigation.getParent()?.navigate('Account', accountScreenParams('Login', { returnTo: 'Cart' }));
   }, [navigation]);
 
   const busy = updateItem.isPending || removeItem.isPending;
 
   const goToAddresses = useCallback(() => {
-    navigation.getParent()?.navigate('Account', { screen: 'Addresses' });
+    navigation.navigate('Addresses');
   }, [navigation]);
 
   const goToCheckout = useCallback(() => {

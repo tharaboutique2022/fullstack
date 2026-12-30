@@ -10,6 +10,9 @@ export type PaymentScreenParams = {
 export type CartStackParamList = {
   CartHome: undefined;
   Checkout: undefined;
+  /** Also in the Cart stack, so Back returns to the cart or checkout. */
+  Addresses: undefined;
+  AddressForm: { addressId?: string; address?: Address };
   Payment: PaymentScreenParams;
 };
 
@@ -39,7 +42,8 @@ export type CategoriesStackParamList = {
 
 export type AccountStackParamList = {
   AccountHome: undefined;
-  Login: undefined;
+  /** `returnTo`: the tab to go back to after signing in. */
+  Login: { returnTo?: 'Home' | 'Categories' | 'Services' | 'Cart' } | undefined;
   ForgotPassword: undefined;
   ResetPassword: { email: string };
   HelpSupport: undefined;

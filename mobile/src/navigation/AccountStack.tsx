@@ -38,7 +38,7 @@ export function AccountStack() {
       <Stack.Screen name="MyOrders" component={MyOrdersScreen} />
       <Stack.Screen name="OrderDetail" component={OrderDetailScreen} />
       <Stack.Screen name="RequestReturn" component={RequestReturnScreen} />
-      <Stack.Screen name="Payment" component={PaymentScreen} />
+      <Stack.Screen name="Payment" component={PaymentScreen} options={{ gestureEnabled: false }} />
       <Stack.Screen name="BookingDetail" component={BookingDetailScreen} />
       <Stack.Screen name="Wishlist" component={WishlistScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />

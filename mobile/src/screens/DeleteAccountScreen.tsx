@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiClientError } from '@ecomm/shared/apiClient';
 import { Screen, ScreenContent } from '@/components/layout/Screen';
 import { TextField } from '@/components/ui/TextField';
+import { SmsTimer } from '@/components/auth/SmsTimer';
 import { isCodeComplete, otpFailureMessage, useWidgetOtp } from '@/components/auth/useWidgetOtp';
 import { isOtpConfigured } from '@/lib/otpWidget';
 import { normalizeIndianMobile } from '@/lib/phone';
@@ -37,8 +38,7 @@ export function DeleteAccountScreen() {
     if (!verifiedPhone) return;
     setError(null);
     try {
-      await otp.send(normalizeIndianMobile(verifiedPhone));
-      setCode('');
+      if (await otp.send(normalizeIndianMobile(verifiedPhone))) setCode('');
     } catch (err) {
       setError(otpFailureMessage(err));
     }
@@ -129,6 +129,7 @@ export function DeleteAccountScreen() {
                   </Text>
                 </Pressable>
               ) : null}
+              <SmsTimer seconds={otp.resendIn} />
               {error ? <Text style={styles.error}>{error}</Text> : null}
               <Pressable
                 onPress={confirmDelete}

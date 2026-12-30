@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { AppError } from '../../errors/AppError';
 import { prisma } from '../../config/prisma';
 import type { AddressInput } from './address.validation';
+import { assertDeliverable } from './delivery';
 import { serializeAddress } from './address.serializer';
 
 async function unsetDefaultAddresses(
@@ -45,6 +46,7 @@ export async function getAddressById(userId: string, addressId: string) {
 }
 
 export async function createAddress(userId: string, input: AddressInput) {
+  await assertDeliverable(input.pincode);
   const shouldBeDefault =
     input.isDefault ?? (await prisma.address.count({ where: { userId } })) === 0;
 
@@ -72,6 +74,7 @@ export async function createAddress(userId: string, input: AddressInput) {
 
 export async function updateAddress(userId: string, addressId: string, input: Partial<AddressInput>) {
   await getAddressById(userId, addressId);
+  if (input.pincode !== undefined) await assertDeliverable(input.pincode);
 
   const address = await prisma.$transaction(async (tx) => {
     if (input.isDefault) {

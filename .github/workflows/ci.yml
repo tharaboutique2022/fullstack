@@ -76,6 +76,9 @@ jobs:
       - name: Mobile type-check
         run: npx tsc --noEmit
         working-directory: mobile
+      - name: Mobile tests
+        run: npm test
+        working-directory: mobile
       - name: Admin production build
         run: npx vite build
         working-directory: admin

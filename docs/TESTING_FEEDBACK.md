@@ -17,6 +17,8 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 | 10 | Check whether WhatsApp can be integrated | To check | Low | Open |
 | 11 | A "No internet" page or popup | Change | Medium | Open |
 | 12 | Rework the whole navigation (Back button, tabs) | Bug | High | Open |
+| 13 | Push notifications do not arrive on the phone | Bug | High | Open, needs Firebase setup |
+| 14 | Admin site logs out on page refresh | Bug | High | Open |
 
 ## 1. Cannot choose a location
 
@@ -97,3 +99,16 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 - **Suggested fix (together with item 3):** when another tab opens an Account screen, rebuild that stack as Account home plus the screen, so Back always goes to a predictable place. Also check the Android back button and the screens after payment and login.
 - **Owner wants:** the whole navigation reworked, not only this case.
 - **Paths to cover:** header bell and location icon, Cart and Checkout links to Login, Addresses and My orders, payment result to order or booking detail, booking checkout, Home banners, Search results, Wishlist and product pages.
+
+## 13. Push notifications do not arrive
+
+- **Reported:** the notification shows inside the app, but no push notification comes to the phone.
+- **Likely cause (not confirmed):** Android push needs Firebase (FCM). The repository has no `google-services.json` and `mobile/app.config.js` does not point to one, so the app probably cannot get a push token.
+- **Suggested fix:** owner creates a Firebase project with an Android app for each package name in use (production, `.staging`, `.dev`), adds `google-services.json` to the app config, and uploads the FCM V1 service account key with `eas credentials` (never commit that key). Needs a new build. Check too that notification permission was granted.
+
+## 14. Admin site logs out on refresh
+
+- **Reported:** refreshing the admin page logs out.
+- **Cause (from the code):** after a reload the access token is gone, and the first call is `/api/auth/me`. `shared/src/apiClient.ts` never renews the session for paths starting `/api/auth/`, so the 401 logs the admin out although the refresh token is still valid.
+- **Suggested fix:** skip renewal only for the sign-in, refresh and logout calls, not for `/api/auth/me`, with a test.
+- **Also check:** the mobile app uses the same client, so it may be logged out when its access token expires.

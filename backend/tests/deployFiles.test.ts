@@ -61,14 +61,15 @@ describe('mobile eas.json', () => {
     expect(Object.keys(eas.build)).toEqual(expect.arrayContaining(['development', 'staging', 'production']));
   });
 
-  it('staging and production use different API URLs and update channels, both https', () => {
+  it('staging and production use different API URLs, both https, and no update channels', () => {
     const staging = eas.build.staging.env!.EXPO_PUBLIC_API_BASE_URL;
     const production = eas.build.production.env!.EXPO_PUBLIC_API_BASE_URL;
     expect(staging).toMatch(/^https:\/\//);
     expect(production).toMatch(/^https:\/\//);
     expect(staging).not.toBe(production);
-    expect(eas.build.staging.channel).toBe('staging');
-    expect(eas.build.production.channel).toBe('production');
+    // A channel makes eas build require expo-updates, which the app does not use.
+    expect(eas.build.staging.channel).toBeUndefined();
+    expect(eas.build.production.channel).toBeUndefined();
     expect(eas.build.staging.env!.EXPO_PUBLIC_APP_ENV).toBe('staging');
     expect(eas.build.production.env!.EXPO_PUBLIC_APP_ENV).toBe('production');
   });
@@ -76,7 +77,8 @@ describe('mobile eas.json', () => {
   it('keeps no secrets in the bundle-visible env (EXPO_PUBLIC_* only, no key/secret/password names)', () => {
     for (const profile of Object.values(eas.build)) {
       for (const key of Object.keys(profile.env ?? {})) {
-        expect(key).toMatch(/^EXPO_PUBLIC_/);
+        // SENTRY_DISABLE_AUTO_UPLOAD is a build switch, not a value the app bundles.
+        expect(key).toMatch(/^(EXPO_PUBLIC_|SENTRY_DISABLE_AUTO_UPLOAD$)/);
         expect(key).not.toMatch(/SECRET|PASSWORD|PRIVATE/i);
       }
     }

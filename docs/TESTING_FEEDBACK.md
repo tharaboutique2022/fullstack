@@ -11,6 +11,10 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 | 4 | Order stays pending; payment only works from "Retry payment" | Bug | High | Open |
 | 5 | Order confirmation email does not arrive | Bug | High | Fixed: server IP allowed in Brevo |
 | 6 | Branded email template (logo, address) | Change | Medium | Open, needs owner details |
+| 7 | Confirm the number before sending the OTP, and show the SMS waiting timer | Change | Medium | Open |
+| 8 | Resend code gives a phone call instead of an SMS | Bug | High | Open |
+| 9 | MSG91 webhook (delivery reports) | To check | Low | Open |
+| 10 | Check whether WhatsApp can be integrated | To check | Low | Open |
 
 ## 1. Cannot choose a location
 
@@ -55,3 +59,25 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 - **In the code:** all emails are plain text (`backend/src/services/email.service.ts`).
 - **Suggested fix:** one shared HTML layout for order, booking, password reset and invoice emails, keeping the plain-text version too.
 - **Owner to answer:** logo file, business address, phone, support email, and whether to show a GSTIN.
+
+## 7. Confirm the number and show a timer
+
+- **Wanted:** before sending an SMS, ask "is this number correct?" (show the number, allow editing). After sending, show a clear timer while waiting for the SMS.
+- **In the code:** login has a 30 second "Resend code in Ns" countdown (`mobile/src/components/auth/useWidgetOtp.ts`). There is no confirmation step.
+- **Apply to:** every screen that sends a code: login, sign-up, linking a phone, account deletion.
+
+## 8. Resend code gives a call instead of an SMS
+
+- **Reported:** the first SMS did not arrive; on resend, a voice call came. Customers expect an SMS.
+- **Likely cause:** the app resends without naming a channel (`mobile/src/lib/otpFlow.ts`), so MSG91 uses the retry channel configured on the widget.
+- **Suggested fix:** set the widget retry to SMS in the MSG91 dashboard (no new build), or pass the SMS channel (`retryChannel` 11) from the app. A "Call me instead" button could be offered separately.
+- **Also check:** why the first SMS did not arrive (MSG91 OTP delivery logs).
+
+## 9. MSG91 webhook
+
+- **Wanted:** find out what it is and whether to use it.
+- **What it is:** MSG91 calls a URL on our server with delivery reports (delivered or failed). It does not change how login works; it helps to see why an SMS did not arrive. It needs a new server route.
+
+## 10. WhatsApp
+
+- **Wanted:** check whether WhatsApp can be integrated (for example OTP or order updates). Not to be built yet.

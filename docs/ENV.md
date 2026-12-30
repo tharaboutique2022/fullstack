@@ -46,15 +46,16 @@ One table for every variable in the project. "App" says where it is set: `backen
 | `IOS_APP_ID` | backend | No | `ABCDE12345.com.tharaboutique.app` | Apple Team ID + bundle id for universal links; empty = none |
 | `ANDROID_SHA256_FINGERPRINTS` | backend | No | `AA:BB:...` | Comma-separated signing-certificate SHA-256 fingerprints for Android app links; empty = none |
 | `ANDROID_PACKAGE` | backend | No | `com.tharaboutique.app` | Android package name |
-| `SMS_PROVIDER` | backend | No | `console` (dev) / `msg91` (production) | `msg91` or `console`. Console prints the code in the server log and returns it as `devOtp`; production refuses to start with it |
-| `MSG91_AUTH_KEY` | backend | Only if `SMS_PROVIDER=msg91` |  | MSG91 auth key (needs DLT approval for live SMS) |
-| `MSG91_TEMPLATE_ID` | backend | Only if `SMS_PROVIDER=msg91` |  | MSG91 OTP flow template id |
+| `SMS_PROVIDER` | backend | No | `console` (dev) / `widget` (production) | `widget`: the app sends the OTP with the MSG91 widget and the server only verifies the result (no template; the server sends no codes). `msg91`: the server sends its own code by SMS (needs a DLT template). `console`: prints the code in the server log and returns it as `devOtp`; production refuses to start with it |
+| `MSG91_AUTH_KEY` | backend | When `SMS_PROVIDER=widget` or `msg91` | (secret) | Server-side MSG91 auth key, used to verify widget access tokens (and to send SMS in `msg91` mode). Never put it in the app. Widget verification works whenever this is set |
+| `MSG91_TEMPLATE_ID` | backend | Only if `SMS_PROVIDER=msg91` |  | MSG91 OTP flow template id (DLT approved). Not used by the widget |
 | `EXPO_ACCESS_TOKEN` | backend | No | (secret) | Only if Enhanced Push Security is on in your Expo account. Never logged |
 | `DATABASE_URL_TEST` | backend | Tests only | `postgresql://postgres:postgres@localhost:5432/ecomm_beauty_test` | **Separate** database used by `npm test`. The name must contain `test` and differ from `DATABASE_URL`; the tests refuse to run otherwise. Migrations are applied to it automatically |
 | `VITE_API_BASE_URL` | admin | Production | `https://api.example.com` | Backend API URL the admin site calls (default `http://localhost:4000`) |
 | `VITE_APP_ENV` | admin | No | `production` | Label sent to Sentry (`development`, `staging`, `production`) |
 | `VITE_RELEASE` | admin | No | `admin-1.0.0` | Release tag sent to Sentry |
 | `VITE_SENTRY_DSN` | admin | No | `https://<key>@o0.ingest.sentry.io/<id>` | Admin Sentry DSN; empty disables it (a DSN only allows sending events) |
+| `EXPO_PUBLIC_MSG91_WIDGET_ID` / `EXPO_PUBLIC_MSG91_WIDGET_TOKEN` | mobile | For phone OTP | | MSG91 widget ID and widget token. Public: they ship inside the app. Empty or `REPLACE-WITH-...` hides phone sign-in, linking and code-based deletion. Set in `mobile/.env` (local bundling, including development builds) and in the `eas.json` profile (staging, production). Never the auth key |
 | `EXPO_PUBLIC_API_BASE_URL` | mobile | Yes | `http://192.168.1.10:4000` | Backend API URL. `auto` = this PC's LAN IP on port 4000 (development). Release builds refuse non-https or placeholder values |
 | `EXPO_PUBLIC_API_PORT` | mobile | No | `4000` | API port used by `auto` |
 | `EXPO_PUBLIC_DEBUG_API` | mobile | No | `true` | Log API requests in the console (`false` in release builds) |
@@ -64,6 +65,32 @@ One table for every variable in the project. "App" says where it is set: `backen
 | `EXPO_PUBLIC_SUPPORT_PHONE` / `EXPO_PUBLIC_SUPPORT_EMAIL` / `EXPO_PUBLIC_SUPPORT_WHATSAPP` | mobile | No | | Offline fallback for the Help screen only. The real values are edited in admin under Content & Settings and come from `/api/settings/public` |
 
 Copy `backend/.env.example` to `backend/.env` and update values before production deployment.
+
+## MSG91 OTP widget setup (when `SMS_PROVIDER=widget`)
+
+**Do not deploy `widget` mode (the production default) until users have the app build with the widget (task 6.3).** Older builds ask the server for codes, so phone login, phone linking and code-based account deletion would fail.
+
+The server needs only `MSG91_AUTH_KEY`. The widget ID and widget token belong to the app (task 6.3) and are not server variables. They ship inside the app, so treat them as public.
+
+The app uses `@msg91comm/sendotp-react-native` (pinned to 3.2.0). It contains native code and has no Expo config plugin: React Native autolinking adds it, so it needs a new native build (not an over-the-air update), and it relies on React Native's legacy-module interop layer, so check OTP on a device after every React Native upgrade.
+
+In the widget settings:
+
+- **Mobile Integration: on.**
+- **Captcha: off**, and invisible OTP off.
+- Channel SMS; OTP length 6 (the app accepts 4 to 8 digits).
+
+A local backend that should accept widget sign-ins needs `MSG91_AUTH_KEY` in `backend/.env` (`SMS_PROVIDER=console` does not print widget codes; MSG91 sends the SMS).
+
+**The app sends OTPs straight to MSG91, so this API's rate limits do not protect sending.** Set the protection in the MSG91 dashboard:
+
+- Resend count and resend time in the widget settings.
+- Country restriction: allow only India ("Allow specific").
+- reCAPTCHA is on by default and should stay on for web. MSG91 says it does not work in apps, and its widget API docs require it off, so the mobile widget runs without it.
+- A wallet balance and monthly cap you can afford to lose to abuse; watch the widget logs and analytics.
+- Demo credentials (for store review) are a fixed number and code that signs in without SMS. Use a number that owns no real data.
+
+MSG91's published docs give no per-number or per-IP send limits. Ask MSG91 support for them before launch.
 
 ## Cloudflare R2 setup (when `STORAGE_PROVIDER=r2`)
 

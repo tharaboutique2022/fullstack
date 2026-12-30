@@ -4,6 +4,7 @@ import { prisma } from '../../config/prisma';
 import { AppError } from '../../errors/AppError';
 import { comparePassword, hashPassword } from '../../utils/password';
 import { verifyOtpForUser, requestOtp } from '../auth/otp.service';
+import { verifyWidgetForUser } from '../auth/otpWidget.service';
 import { sendEmail } from '../../services/email.service';
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
@@ -38,7 +39,7 @@ export async function requestDeletionOtp(userId: string) {
  * Erases a customer's personal data. The user row stays (orders, bookings and invoices keep their link for tax law)
  * but holds no name, email, phone or address. Everything personal elsewhere is deleted or blanked in one transaction.
  */
-export async function deleteAccount(userId: string, proof: { password?: string; code?: string }) {
+export async function deleteAccount(userId: string, proof: { password?: string; code?: string; accessToken?: string }) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || user.deletedAt) throw AppError.notFound('User not found');
   if (user.role !== 'user') throw AppError.forbidden('Staff accounts cannot be deleted here.');
@@ -46,9 +47,10 @@ export async function deleteAccount(userId: string, proof: { password?: string; 
   // Re-authenticate before anything else, so the blocker list is not shown to someone holding only a stolen token.
   if (proof.password !== undefined) {
     if (!(await comparePassword(proof.password, user.passwordHash))) throw AppError.unauthorized('Password is incorrect');
-  } else if (proof.code !== undefined) {
+  } else if (proof.code !== undefined || proof.accessToken !== undefined) {
     if (!user.phone || !user.phoneVerifiedAt) throw AppError.badRequest('No verified phone number on this account.');
-    await verifyOtpForUser(userId, user.phone, proof.code);
+    if (proof.accessToken !== undefined) await verifyWidgetForUser(userId, user.phone, proof.accessToken);
+    else await verifyOtpForUser(userId, user.phone, proof.code!);
   } else {
     throw AppError.badRequest('Enter your password or the code we sent to your phone.');
   }
@@ -68,6 +70,8 @@ export async function deleteAccount(userId: string, proof: { password?: string; 
     await tx.cart.deleteMany({ where: { userId } }); // items cascade
     await tx.refreshToken.deleteMany({ where: { userId } });
     await tx.phoneOtp.deleteMany({ where: { OR: [{ userId }, ...(user.phone ? [{ phone: user.phone }] : [])] } });
+    // Token hashes stay (they refuse reuse); any number still waiting on them goes.
+    await tx.widgetToken.updateMany({ where: { OR: [{ userId }, ...(user.phone ? [{ phone: user.phone }] : [])] }, data: { phone: null } });
     await tx.reviewReport.deleteMany({ where: { userId } });
     // Reviews keep their rating (shop statistics) but lose the text and photos.
     await tx.reviewImage.deleteMany({ where: { review: { userId } } });

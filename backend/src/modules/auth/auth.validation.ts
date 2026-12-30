@@ -63,6 +63,19 @@ export const linkPhoneVerifySchema = z.object({
   code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
 });
 
+/** MSG91 widget access token (a JWT). The phone number comes from MSG91's reply, never from the client. */
+export const widgetTokenSchema = z.string().trim().min(20).max(4096);
+
+export const widgetLoginSchema = z.object({
+  accessToken: widgetTokenSchema,
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').optional(),
+  email: emailSchema.optional(),
+});
+
+export const widgetLinkSchema = z.object({ accessToken: widgetTokenSchema });
+
+export type WidgetLoginInput = z.infer<typeof widgetLoginSchema>;
+export type WidgetLinkInput = z.infer<typeof widgetLinkSchema>;
 export type OtpRequestInput = z.infer<typeof otpRequestSchema>;
 export type OtpVerifyInput = z.infer<typeof otpVerifySchema>;
 export type LinkPhoneVerifyInput = z.infer<typeof linkPhoneVerifySchema>;

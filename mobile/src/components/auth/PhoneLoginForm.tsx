@@ -1,28 +1,33 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { ApiClientError } from '@ecomm/shared/apiClient';
 import { TextField } from '@/components/ui/TextField';
-import { authApi } from '@/api/auth';
-import { getErrorMessage } from '@/lib/apiClient';
 import { getPhoneValidationError, normalizeIndianMobile } from '@/lib/phone';
-import { useVerifyOtpLogin } from '@/hooks/useAuth';
-import { useCountdown } from './useCountdown';
+import { useWidgetLogin } from '@/hooks/useAuth';
+import { isCodeComplete, otpFailureMessage, useWidgetOtp } from './useWidgetOtp';
 import { colors, type } from '@/theme/styles';
 
 type Step = 'phone' | 'code' | 'profile';
 
-/** "Continue with phone": number -> 6-digit code -> (new numbers only) name and email. */
-export function PhoneLoginForm() {
+/** "Continue with phone": number -> SMS code (MSG91 widget) -> (new numbers only) name and email. */
+export function PhoneLoginForm({ onUseEmail }: { onUseEmail: (email: string) => void }) {
   const navigation = useNavigation();
-  const verify = useVerifyOtpLogin();
-  const countdown = useCountdown();
+  const login = useWidgetLogin();
+  const otp = useWidgetOtp();
   const [step, setStep] = useState<Step>('phone');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  const [emailTaken, setEmailTaken] = useState(false);
+
+  function startOver() {
+    otp.reset();
+    setStep('phone');
+    setCode('');
+  }
 
   async function sendCode() {
     setError(null);
@@ -31,49 +36,55 @@ export function PhoneLoginForm() {
       setError(problem);
       return;
     }
-    setSending(true);
     try {
-      const res = await authApi.requestOtp(normalizeIndianMobile(phone));
-      countdown.start(res.resendAfterSeconds);
-      setCode(__DEV__ && res.devOtp ? res.devOtp : '');
+      await otp.send(normalizeIndianMobile(phone));
+      setCode('');
       setStep('code');
     } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setSending(false);
+      setError(otpFailureMessage(err));
     }
   }
 
   async function submit() {
     setError(null);
-    if (!/^\d{6}$/.test(code.trim())) {
-      setError('Enter the 6-digit code');
+    setEmailTaken(false);
+    if (step === 'code' && !isCodeComplete(code)) {
+      setError('Enter the code from the SMS');
       return;
     }
     if (step === 'profile' && (name.trim().length < 2 || !email.includes('@'))) {
       setError('Enter your name and a valid email');
       return;
     }
+    let accessToken: string;
     try {
-      const result = await verify.mutateAsync({
-        phone: normalizeIndianMobile(phone),
-        code: code.trim(),
+      accessToken = await otp.getAccessToken(code);
+    } catch (err) {
+      setError(otpFailureMessage(err));
+      return;
+    }
+    try {
+      const result = await login.mutateAsync({
+        accessToken,
         ...(step === 'profile' ? { name: name.trim(), email: email.trim() } : {}),
       });
       if (result.status === 'profile_required') setStep('profile');
       else navigation.goBack();
     } catch (err) {
-      setError(getErrorMessage(err));
+      setError(otpFailureMessage(err));
+      if (otp.handleServerError(err)) startOver();
+      // 409 at sign-up: the email (or number) belongs to an account already. The token stays usable.
+      else if (step === 'profile' && err instanceof ApiClientError && err.status === 409) setEmailTaken(true);
     }
   }
 
-  const busy = sending || verify.isPending;
+  const busy = otp.busy || login.isPending;
 
   return (
     <>
       <Text style={type.caption}>
         {step === 'phone'
-          ? 'We will text you a 6-digit code.'
+          ? 'We will text you a one-time code.'
           : step === 'code'
             ? `Enter the code sent to +91 ${normalizeIndianMobile(phone)}`
             : 'New here? Tell us who you are to finish creating your account.'}
@@ -91,13 +102,13 @@ export function PhoneLoginForm() {
 
       {step !== 'phone' ? (
         <TextField
-          label="6-digit code"
+          label="Code from SMS"
           value={code}
-          onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
+          onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 8))}
           keyboardType="number-pad"
           autoComplete="sms-otp"
-          maxLength={6}
-          editable={step === 'code'}
+          maxLength={8}
+          editable={step === 'code' && !busy}
         />
       ) : null}
 
@@ -109,6 +120,11 @@ export function PhoneLoginForm() {
       ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      {emailTaken ? (
+        <Pressable onPress={() => onUseEmail(email.trim())}>
+          <Text style={styles.link}>Sign in with email and password</Text>
+        </Pressable>
+      ) : null}
 
       <Pressable
         onPress={step === 'phone' ? sendCode : submit}
@@ -125,18 +141,20 @@ export function PhoneLoginForm() {
       </Pressable>
 
       {step === 'code' ? (
-        <Pressable onPress={sendCode} disabled={countdown.seconds > 0 || busy}>
-          <Text style={[styles.link, countdown.seconds > 0 && styles.disabled]}>
-            {countdown.seconds > 0 ? `Resend code in ${countdown.seconds}s` : 'Resend code'}
+        <Pressable onPress={sendCode} disabled={otp.resendIn > 0 || busy}>
+          <Text style={[styles.link, otp.resendIn > 0 && styles.disabled]}>
+            {otp.resendIn > 0 ? `Resend code in ${otp.resendIn}s` : 'Resend code'}
           </Text>
         </Pressable>
       ) : null}
       {step !== 'phone' ? (
         <Pressable
           onPress={() => {
-            setStep('phone');
+            startOver();
             setError(null);
+            setEmailTaken(false);
           }}
+          disabled={busy}
         >
           <Text style={styles.link}>Use a different number</Text>
         </Pressable>

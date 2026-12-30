@@ -70,10 +70,10 @@
     },
     "extra": {
       "eas": {
-        "projectId": "35946a2b-517b-4fe1-a4ee-b01c5502db58"
+        "projectId": "bc3044a1-3045-416e-8c77-943a1eb8f6ad"
       }
     },
-    "owner": "vinothrdevs-team",
+    "owner": "tharaboutique",
     "plugins": [
       "@sentry/react-native",
       "expo-image",

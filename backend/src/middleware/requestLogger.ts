@@ -3,7 +3,7 @@ import type { ApiErrorResponse, ApiSuccessResponse } from '@ecomm/shared';
 import { logger } from '../utils/logger';
 
 // Every auth route carries passwords, reset codes or refresh tokens: never log their bodies.
-const SENSITIVE_PATHS = ['/api/auth'];
+const SENSITIVE_PATHS = ['/api/auth', '/api/users/me/delete']; // the second carries a password, SMS code or widget token
 
 type ApiPayload = ApiSuccessResponse | ApiErrorResponse;
 
@@ -20,7 +20,7 @@ function summarizeBody(body: unknown): unknown {
   }
 
   const record = { ...(body as Record<string, unknown>) };
-  for (const key of ['password', 'passwordHash', 'token', 'refreshToken', 'otp', 'currentPassword', 'newPassword']) {
+  for (const key of ['password', 'passwordHash', 'token', 'refreshToken', 'accessToken', 'otp', 'currentPassword', 'newPassword']) {
     if (key in record) {
       record[key] = '[redacted]';
     }

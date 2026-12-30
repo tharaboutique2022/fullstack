@@ -89,6 +89,18 @@ Authorization: Bearer <token>
 - Clients retry a request once after a 401 following a successful refresh. Mobile keeps both tokens in `expo-secure-store`; the admin keeps the access token in memory and the refresh token in localStorage.
 - Existing sessions with a 7-day token from before this change keep working until they expire, because tokens without a version count as version 0.
 
+### Phone OTP with the MSG91 widget (task 6.2)
+
+The app sends and checks the OTP with MSG91 and passes the resulting `accessToken` here. The server verifies it with MSG91 and takes the phone number from MSG91's reply; a number sent by the client is ignored. A token works once.
+
+| Method | Endpoint | Auth | Body |
+|--------|----------|------|------|
+| POST | `/api/auth/otp/widget` | No | `{ accessToken, name?, email? }` → `{ status: "ok", user, token, refreshToken }`, or `{ status: "profile_required" }`: send the **same** token again within 10 minutes with `name` and `email` |
+| POST | `/api/auth/me/phone/widget` | User | `{ accessToken }` → the user with the verified phone |
+| POST | `/api/users/me/delete` | User | `{ accessToken }` confirms account deletion; the verified number must be the one on the account |
+
+Errors: `400` invalid, used or expired token, or no Indian mobile verified; `409` email or phone belongs to another account; `503` MSG91 unreachable or not configured. With `SMS_PROVIDER=widget` the code endpoints (`/otp/request`, `/me/phone/request`, `/users/me/deletion-code`) answer `400`.
+
 ## Cart
 
 All routes require a valid JWT.
@@ -460,7 +472,7 @@ Fees: `flatShippingFee`, `platformFee` and the optional `freeShippingAbove` (shi
 |---|---|---|---|
 | GET | `/api/users/me/deletion-status` | User | `{ canDelete, blockers[] }`. Blocked by an order that is not delivered or cancelled, an open return, a pending refund, or an upcoming booking |
 | POST | `/api/users/me/deletion-code` | User | Sends a 6-digit SMS code to the user's verified phone (for people without a usable password) |
-| POST | `/api/users/me/delete` | User | `{ password }` **or** `{ code }`. 409 with the reasons when blocked. On success personal data is erased, sessions are revoked and the account cannot sign in again. Orders, bookings and invoices stay without name, phone, email and address |
+| POST | `/api/users/me/delete` | User | `{ password }`, `{ code }` **or** `{ accessToken }` (MSG91 widget). 409 with the reasons when blocked. On success personal data is erased, sessions are revoked and the account cannot sign in again. Orders, bookings and invoices stay without name, phone, email and address |
 | GET / POST | `/delete-account` | No | Public web page (Google Play requirement) explaining the process, with an email form for people who lost the app. The POST only emails the owner and answers the same for every address |
 
 ### Invoices (task 4.4)
@@ -554,10 +566,12 @@ Generated from the running app (same list the security test checks). "user" = an
 | PATCH | `/api/auth/me/password` | user |
 | POST | `/api/auth/me/phone/request` | user |
 | POST | `/api/auth/me/phone/verify` | user |
+| POST | `/api/auth/me/phone/widget` | user |
 | GET | `/api/auth/me` | user |
 | PATCH | `/api/auth/me` | user |
 | POST | `/api/auth/otp/request` | public |
 | POST | `/api/auth/otp/verify` | public |
+| POST | `/api/auth/otp/widget` | public |
 | POST | `/api/auth/refresh` | public |
 | POST | `/api/auth/register` | public |
 | POST | `/api/auth/reset-password` | public |

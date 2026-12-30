@@ -119,7 +119,7 @@ function summarizeBody(body: RequestInit['body']): unknown {
   try {
     const parsed = JSON.parse(body) as Record<string, unknown>;
     const safe = { ...parsed };
-    for (const key of ['password', 'token', 'refreshToken', 'currentPassword', 'newPassword', 'otp']) {
+    for (const key of ['password', 'token', 'refreshToken', 'currentPassword', 'newPassword', 'otp', 'code', 'accessToken']) {
       if (key in safe) {
         safe[key] = '[redacted]';
       }

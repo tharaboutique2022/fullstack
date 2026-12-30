@@ -59,7 +59,7 @@ const rawSchema = z.object({
   CLOUDINARY_FOLDER: z.preprocess(emptyToUndefined, z.string().trim().regex(/^[A-Za-z0-9_\-/]+$/, 'letters, digits, - _ / only').default('thara')),
   PUSH_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['expo', 'log']).optional()),
   EXPO_ACCESS_TOKEN: optionalString,
-  SMS_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['msg91', 'console']).optional()),
+  SMS_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['widget', 'msg91', 'console']).optional()),
   MSG91_AUTH_KEY: optionalString,
   MSG91_TEMPLATE_ID: optionalString,
   // Deep links (task 3.12). Empty = association files are served empty (links open the web page only).
@@ -203,12 +203,16 @@ export function loadEnv(source: Record<string, string | undefined>) {
   }
 
   // Phone login: the console SMS provider only prints codes, so production must never use it.
-  const smsProvider = v.SMS_PROVIDER ?? (isProduction ? 'msg91' : 'console');
+  const smsProvider = v.SMS_PROVIDER ?? (isProduction ? 'widget' : 'console');
   if (isProduction && smsProvider === 'console') {
-    problems.push('SMS_PROVIDER=console is for development only; use msg91 in production');
+    problems.push('SMS_PROVIDER=console is for development only; use widget or msg91 in production');
+  }
+  // widget: the app sends the OTP through MSG91 and the server only verifies the result (auth key, no template).
+  // msg91: the server sends its own code through a DLT-approved template.
+  if (smsProvider !== 'console' && !v.MSG91_AUTH_KEY) {
+    problems.push(`MSG91_AUTH_KEY is required when SMS_PROVIDER=${smsProvider}`);
   }
   if (smsProvider === 'msg91') {
-    if (!v.MSG91_AUTH_KEY) problems.push('MSG91_AUTH_KEY is required when SMS_PROVIDER=msg91');
     if (!v.MSG91_TEMPLATE_ID) problems.push('MSG91_TEMPLATE_ID is required when SMS_PROVIDER=msg91');
   }
 
@@ -269,7 +273,7 @@ export function loadEnv(source: Record<string, string | undefined>) {
       expoAccessToken: v.EXPO_ACCESS_TOKEN ?? '',
     },
     sms: {
-      provider: smsProvider as 'msg91' | 'console',
+      provider: smsProvider as 'widget' | 'msg91' | 'console',
       msg91AuthKey: v.MSG91_AUTH_KEY ?? '',
       msg91TemplateId: v.MSG91_TEMPLATE_ID ?? '',
     },

@@ -1092,6 +1092,8 @@ model Broadcast {
   inAppCount     Int       @default(0) @map("in_app_count")
   error          String?
   createdAt      DateTime  @default(now()) @map("created_at")
+  /// Set by the one run that claimed the send.
+  startedAt      DateTime? @map("started_at")
   completedAt    DateTime? @map("completed_at")
 
   @@index([createdAt])
@@ -1153,4 +1155,19 @@ model InvoiceCounter {
 
   @@id([kind, financialYear])
   @@map("invoice_counters")
+}
+
+/// An MSG91 widget access token that was presented to us; the row stays so the token is never accepted twice.
+model WidgetToken {
+  tokenHash  String    @id @map("token_hash")
+  /// Kept only while the token waits to be used (10-digit Indian mobile); cleared afterwards.
+  phone      String?
+  /// Set when a signed-in user presented it; login tokens have no user.
+  userId     String?   @map("user_id")
+  expiresAt  DateTime  @map("expires_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  consumedAt DateTime? @map("consumed_at")
+
+  @@index([expiresAt])
+  @@map("widget_tokens")
 }

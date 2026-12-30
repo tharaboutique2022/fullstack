@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import * as authService from './auth.service';
 import * as otpService from './otp.service';
+import * as widgetService from './otpWidget.service';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { getValidatedBody } from '../../utils/validatedRequest';
@@ -13,6 +14,8 @@ import type {
   OtpRequestInput,
   OtpVerifyInput,
   LinkPhoneVerifyInput,
+  WidgetLoginInput,
+  WidgetLinkInput,
 } from './auth.validation';
 
 export const register = asyncHandler(async (req: Request, res: Response) => {
@@ -82,5 +85,15 @@ export const requestPhoneLinkOtp = asyncHandler(async (req: Request, res: Respon
 
 export const verifyPhoneLinkOtp = asyncHandler(async (req: Request, res: Response) => {
   const user = await otpService.verifyOtpLink(req.user!.id, getValidatedBody<LinkPhoneVerifyInput>(req));
+  sendSuccess(res, user, 'Phone number verified');
+});
+
+export const widgetLogin = asyncHandler(async (req: Request, res: Response) => {
+  const result = await widgetService.widgetLogin(getValidatedBody<WidgetLoginInput>(req));
+  sendSuccess(res, result, result.status === 'ok' ? 'Login successful' : 'Name and email are needed to create your account');
+});
+
+export const widgetLinkPhone = asyncHandler(async (req: Request, res: Response) => {
+  const user = await widgetService.widgetLink(req.user!.id, getValidatedBody<WidgetLinkInput>(req).accessToken);
   sendSuccess(res, user, 'Phone number verified');
 });

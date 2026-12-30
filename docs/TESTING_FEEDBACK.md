@@ -9,7 +9,7 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 | 2 | Deliver only to Tamil Nadu pincodes | Change | High | Open, needs owner answers |
 | 3 | Account tab keeps showing Notifications (or another page) | Bug | High | Open |
 | 4 | Order stays pending; payment only works from "Retry payment" | Bug | High | Open |
-| 5 | Order confirmation email does not arrive | Bug | High | Open, needs server logs |
+| 5 | Order confirmation email does not arrive | Bug | High | Cause found: Brevo blocks the server IP |
 | 6 | Branded email template (logo, address) | Change | Medium | Open, needs owner details |
 
 ## 1. Cannot choose a location
@@ -46,8 +46,8 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 
 - **Reported:** ordering used to send a confirmation email to Gmail; on staging nothing arrives.
 - **In the code:** email goes through SMTP (`backend/src/services/email.service.ts`). Without SMTP settings nothing is sent and nothing is logged in production mode. A send failure is caught, so the order still succeeds.
-- **Possible causes (not checked):** SMTP settings missing on the server; the mail provider (Brevo) blocking the server IP, as it did for the laptop; the order never being paid because of item 4.
-- **Next step:** check the staging server settings and logs.
+- **Cause (from the staging logs):** `Invalid login: 525 5.7.1 Unauthorized IP address`. The mail provider (Brevo) does not allow the server IP. Production uses the same settings and server, so it is very likely affected too.
+- **Fix:** add the server IP to the authorised IPs in Brevo (no code change), then test an order.
 
 ## 6. Branded email template
 

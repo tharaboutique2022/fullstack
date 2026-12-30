@@ -26,6 +26,7 @@ import { getErrorMessage } from '@/lib/apiClient';
 import { addGuestCartLine } from '@/lib/guestCart';
 import {
   getProductBrand,
+  isSoldOut,
   parsePrice,
   resolveImageUrl,
 } from '@/lib/catalog';
@@ -86,6 +87,10 @@ export function ProductDetailScreen() {
 
   const price = parsePrice(displayPrice);
 
+  // The whole product, or the chosen combination of options, has no units left.
+  const outOfStock =
+    !!product && (isSoldOut(product) || (!!selectedVariant && selectedVariant.stockQuantity <= 0));
+
   function requireAuthForCheckout(): boolean {
     if (isAuthenticated) return true;
     navigation.navigate('Account', accountScreenParams('Login', { returnTo: 'Categories' }));
@@ -94,6 +99,10 @@ export function ProductDetailScreen() {
 
   function validateSelection(): boolean {
     if (!product) return false;
+    if (outOfStock) {
+      Alert.alert('Unavailable', 'This product is currently out of stock.');
+      return false;
+    }
     if (product.hasVariants && !selectedVariant) {
       Alert.alert('Select options', 'Please choose all product options before adding to cart.');
       return false;
@@ -230,10 +239,10 @@ export function ProductDetailScreen() {
                 ) : null}
                 <PriceBlock price={price} size="lg" showTaxNote />
                 {cartMessage ? <Text style={styles.added}>{cartMessage}</Text> : null}
-                {!isAvailable && product.hasVariants ? (
+                {!outOfStock && product.hasVariants && !selectedVariant ? (
                   <Text style={styles.stockNote}>Select all options to check availability</Text>
                 ) : null}
-                {product.stockQuantity <= 0 && !product.hasVariants ? (
+                {outOfStock ? (
                   <Text style={styles.outOfStock}>Out of stock</Text>
                 ) : null}
                 {lowStockLeft !== null ? (

@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import type { Product } from '@ecomm/shared/api.types';
-import { getProductBrand, getProductListPrice, sizedImageUrl } from '@/lib/catalog';
+import { getProductBrand, getProductListPrice, isSoldOut, sizedImageUrl } from '@/lib/catalog';
 import { PriceBlock, RatingBadge } from '@/components/product/PriceBlock';
 import { colors, type } from '@/theme/styles';
 
@@ -24,7 +24,11 @@ export const ProductCard = memo(function ProductCard({ product, onPress }: Produ
           contentFit="cover"
           transition={200}
         />
-        {product.hasVariants ? (
+        {isSoldOut(product) ? (
+          <View style={styles.variantBadge}>
+            <Text style={styles.soldOutText}>Out of stock</Text>
+          </View>
+        ) : product.hasVariants ? (
           <View style={styles.variantBadge}>
             <Text style={styles.variantBadgeText}>Options</Text>
           </View>
@@ -79,6 +83,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
+  soldOutText: { fontSize: 10, fontWeight: '700', color: colors.danger },
   variantBadgeText: { fontSize: 10, fontWeight: '600', color: colors.secondary },
   name: { marginTop: 8, fontSize: 14, fontWeight: '700', color: colors.secondary },
   brand: { ...type.caption, color: colors.muted },

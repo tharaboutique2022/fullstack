@@ -30,6 +30,12 @@ export function sizedImageUrl(url: string | null | undefined, size: ImageSize): 
   return imageUrlFor(resolved, size) ?? resolved;
 }
 
+/** Nothing left to buy. A product with options is judged by its active variants, not its own quantity. */
+export function isSoldOut(product: Product): boolean {
+  if (!product.hasVariants) return product.stockQuantity <= 0;
+  return !(product.variants ?? []).some((variant) => variant.isActive && variant.stockQuantity > 0);
+}
+
 export function getProductListPrice(product: Product): number {
   return parsePrice(product.hasVariants ? product.priceFrom : product.price);
 }

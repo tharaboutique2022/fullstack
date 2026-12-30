@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import type { Product } from '@ecomm/shared/api.types';
-import { getProductDiscoverPricing, resolveImageUrl } from '@/lib/catalog';
+import { getProductDiscoverPricing, isSoldOut, resolveImageUrl } from '@/lib/catalog';
 import { colors, type } from '@/theme/styles';
 
 const H_PADDING = 16;
@@ -49,6 +49,11 @@ function SearchDiscoverCard({
         <View style={styles.discountBadge}>
           <Text style={styles.discountText}>-{discountPercent}%</Text>
         </View>
+        {isSoldOut(product) ? (
+          <View style={styles.soldOutBadge}>
+            <Text style={styles.soldOutText}>Out of stock</Text>
+          </View>
+        ) : null}
       </View>
       <Text style={styles.name} numberOfLines={2}>
         {product.name}
@@ -95,6 +100,16 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
+  soldOutBadge: {
+    position: 'absolute',
+    bottom: 6,
+    left: 6,
+    borderRadius: 6,
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  soldOutText: { fontSize: 10, fontWeight: '700', color: colors.danger },
   name: {
     marginTop: 6,
     fontSize: 11,

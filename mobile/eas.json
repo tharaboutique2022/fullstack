@@ -17,7 +17,6 @@
     },
     "staging": {
       "distribution": "internal",
-      "channel": "staging",
       "android": {
         "buildType": "apk"
       },
@@ -32,7 +31,6 @@
       "autoIncrement": true
     },
     "production": {
-      "channel": "production",
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_API_BASE_URL": "https://api.tharaboutique.store",

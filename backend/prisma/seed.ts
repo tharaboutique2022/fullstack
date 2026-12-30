@@ -32,6 +32,29 @@ const DEPARTMENT_IMAGES = {
   beauty: 'https://images.unsplash.com/photo-1596462502278-27bfdd403348?auto=format&fit=crop&w=800&q=80',
 } as const;
 
+// Temporary stock photos (Pexels licence: free to use). Replace them with real product photos in admin.
+const stockPhoto = (id: number) =>
+  `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=800`;
+
+const PRODUCT_IMAGES: Record<string, string> = {
+  'adidas-casual-shirt': stockPhoto(11176397),
+  'peter-england-formal-shirt': stockPhoto(8346218),
+  'allen-solly-chinos': stockPhoto(16230601),
+  'floral-midi-dress': stockPhoto(31683080),
+  'casual-cotton-top': stockPhoto(9558711),
+  'printed-kurti': stockPhoto(35521738),
+  'kids-party-dress': stockPhoto(12159459),
+  'velvet-matte-lipstick': stockPhoto(7810641),
+  'glow-foundation': stockPhoto(27305408),
+  'hydra-boost-serum': stockPhoto(8101534),
+};
+
+const SERVICE_IMAGES: Record<string, string> = {
+  mehandi: stockPhoto(41254859),
+  makeup: stockPhoto(11742214),
+  gym: stockPhoto(33846716),
+};
+
 async function upsertProductCategory(input: {
   name: string;
   slug: string;
@@ -357,7 +380,6 @@ async function seedProductCatalog() {
         name: product.name,
         description: product.description,
         price: product.price,
-        imageUrl: PLACEHOLDER_IMAGE,
         stockStatus: 'in_stock',
         stockQuantity: 10,
         isActive: true,
@@ -369,11 +391,15 @@ async function seedProductCatalog() {
         slug: product.slug,
         description: product.description,
         price: product.price,
-        imageUrl: PLACEHOLDER_IMAGE,
+        imageUrl: PRODUCT_IMAGES[product.slug],
         stockStatus: 'in_stock',
         stockQuantity: 10,
         isActive: true,
       },
+    });
+    await prisma.product.updateMany({
+      where: { slug: product.slug, imageUrl: PLACEHOLDER_IMAGE },
+      data: { imageUrl: PRODUCT_IMAGES[product.slug] },
     });
   }
 }
@@ -465,21 +491,21 @@ async function main(): Promise<void> {
       slug: 'mehandi',
       subtitle: 'Bridal & festive henna artists',
       sortOrder: 1,
-      imageUrl: PLACEHOLDER_IMAGE,
+      imageUrl: SERVICE_IMAGES.mehandi,
     },
     {
       name: 'Makeup',
       slug: 'makeup',
       subtitle: 'Party, bridal & occasion makeup',
       sortOrder: 2,
-      imageUrl: PLACEHOLDER_IMAGE,
+      imageUrl: SERVICE_IMAGES.makeup,
     },
     {
       name: 'GYM',
       slug: 'gym',
       subtitle: 'Personal training & fitness coaches',
       sortOrder: 3,
-      imageUrl: PLACEHOLDER_IMAGE,
+      imageUrl: SERVICE_IMAGES.gym,
     },
   ];
 
@@ -607,7 +633,6 @@ async function main(): Promise<void> {
           name: provider.name,
           tagline: provider.tagline,
           description: provider.description,
-          imageUrl: PLACEHOLDER_IMAGE,
           location: provider.location,
           distanceKm: provider.distanceKm,
           rating: provider.rating,
@@ -617,6 +642,15 @@ async function main(): Promise<void> {
           priceFrom: provider.priceFrom,
           sortOrder: provider.sortOrder,
         },
+      });
+
+      await prisma.serviceProvider.updateMany({
+        where: { id: existing.id, imageUrl: PLACEHOLDER_IMAGE },
+        data: { imageUrl: SERVICE_IMAGES[provider.categorySlug] },
+      });
+      await prisma.serviceProviderImage.updateMany({
+        where: { providerId: existing.id, imageUrl: PLACEHOLDER_IMAGE },
+        data: { imageUrl: SERVICE_IMAGES[provider.categorySlug] },
       });
 
       if (!existing.timeSlots.length) {
@@ -666,7 +700,7 @@ async function main(): Promise<void> {
         slug: provider.slug,
         tagline: provider.tagline,
         description: provider.description,
-        imageUrl: PLACEHOLDER_IMAGE,
+        imageUrl: SERVICE_IMAGES[provider.categorySlug],
         location: provider.location,
         distanceKm: provider.distanceKm,
         rating: provider.rating,
@@ -676,7 +710,7 @@ async function main(): Promise<void> {
         priceFrom: provider.priceFrom,
         sortOrder: provider.sortOrder,
         gallery: {
-          create: [{ imageUrl: PLACEHOLDER_IMAGE, sortOrder: 0 }],
+          create: [{ imageUrl: SERVICE_IMAGES[provider.categorySlug], sortOrder: 0 }],
         },
         timeSlots: {
           create: DEFAULT_TIME_SLOTS.map((slotTime, index) => ({

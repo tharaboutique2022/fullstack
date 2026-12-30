@@ -15,6 +15,7 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 | 8 | Resend code gives a phone call instead of an SMS | Bug | High | Open |
 | 9 | MSG91 webhook (delivery reports) | To check | Low | Open |
 | 10 | Check whether WhatsApp can be integrated | To check | Low | Open |
+| 11 | A "No internet" page or popup | Change | Medium | Open |
 
 ## 1. Cannot choose a location
 
@@ -81,3 +82,9 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 ## 10. WhatsApp
 
 - **Wanted:** check whether WhatsApp can be integrated (for example OTP or order updates). Not to be built yet.
+
+## 11. No internet page or popup
+
+- **Wanted:** when there is no internet, show a clear full page or popup.
+- **In the code:** there is only a small banner (`mobile/src/components/layout/OfflineBanner.tsx`).
+- **Suggested fix:** a full-screen "No internet connection" message with a "Try again" button that closes by itself when the connection returns. Keep what the customer typed, and do not cover a payment that is in progress.

@@ -34,7 +34,7 @@
       "channel": "production",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://fullstack-kzxl.onrender.com",
+        "EXPO_PUBLIC_API_BASE_URL": "https://api.tharaboutique.store",
         "EXPO_PUBLIC_DEBUG_API": "false",
         "EXPO_PUBLIC_APP_ENV": "production",
         "EXPO_PUBLIC_MSG91_WIDGET_ID": "REPLACE-WITH-MSG91-WIDGET-ID",

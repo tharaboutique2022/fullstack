@@ -116,7 +116,7 @@ pg_restore --no-owner --no-privileges -d "<restore database url>" thara-prod-YYY
 |---|---|---|---|
 | `development` | `auto` (your PC's LAN IP, port 4000) | internal dev client | none |
 | `staging` | **`https://REPLACE-WITH-STAGING-API-URL`** | internal APK | `staging` |
-| `production` | `https://fullstack-kzxl.onrender.com` (the current service; replace if your production service has another URL) | store | `production` |
+| `production` | `https://api.tharaboutique.store` (own server: systemd service `thara-api` behind nginx. The Render steps and `deploy.yml` below do not apply to it yet) | store | `production` |
 
 Release builds refuse to start with a non-https or still-placeholder URL (`mobile/src/config/env.ts`), so a forgotten replacement fails loudly on the first launch instead of silently calling the wrong server.
 

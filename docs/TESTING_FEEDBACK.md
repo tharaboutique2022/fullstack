@@ -9,7 +9,7 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 | 2 | Deliver only to Tamil Nadu pincodes | Change | High | Open, needs owner answers |
 | 3 | Account tab keeps showing Notifications (or another page) | Bug | High | Open |
 | 4 | Order stays pending; payment only works from "Retry payment" | Bug | High | Open |
-| 5 | Order confirmation email does not arrive | Bug | High | Cause found: Brevo blocks the server IP |
+| 5 | Order confirmation email does not arrive | Bug | High | Fixed: server IP allowed in Brevo |
 | 6 | Branded email template (logo, address) | Change | Medium | Open, needs owner details |
 
 ## 1. Cannot choose a location

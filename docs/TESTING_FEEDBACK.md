@@ -16,6 +16,7 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 | 9 | MSG91 webhook (delivery reports) | To check | Low | Open |
 | 10 | Check whether WhatsApp can be integrated | To check | Low | Open |
 | 11 | A "No internet" page or popup | Change | Medium | Open |
+| 12 | Back button walks through old screens; review all navigation | Bug | High | Open |
 
 ## 1. Cannot choose a location
 
@@ -88,3 +89,9 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 - **Wanted:** when there is no internet, show a clear full page or popup.
 - **In the code:** there is only a small banner (`mobile/src/components/layout/OfflineBanner.tsx`).
 - **Suggested fix:** a full-screen "No internet connection" message with a "Try again" button that closes by itself when the connection returns. Keep what the customer typed, and do not cover a payment that is in progress.
+
+## 12. Back button and navigation in general
+
+- **Reported:** on Notifications, Back goes to Addresses, the next Back to another page, then to Edit profile. The owner wants the whole navigation looked at.
+- **Likely cause:** screens opened from other tabs (header bell, location icon, cart, checkout) are pushed on top of whatever the Account tab already held, and the tab reset in `mobile/src/components/navigation/MainTabBar.tsx` does not clear them. In React Navigation 7, `navigate` to a screen already in the stack adds it again instead of going back to it. Same root as item 3.
+- **Suggested fix (together with item 3):** when another tab opens an Account screen, rebuild that stack as Account home plus the screen, so Back always goes to a predictable place. Also check the Android back button and the screens after payment and login.

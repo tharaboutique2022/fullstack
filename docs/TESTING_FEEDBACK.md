@@ -20,6 +20,7 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 | 13 | Push notifications do not arrive on the phone | Bug | High | Open, needs Firebase setup |
 | 14 | Admin site logs out on page refresh | Bug | High | Open |
 | 15 | App looks generic; products share the same image | Change | Medium | Open, needs real photos |
+| 16 | Admin: stock does not save after being set to 0 | Bug | High | Open, not reproduced |
 
 ## 1. Cannot choose a location
 
@@ -120,3 +121,9 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 - **Wanted:** different, proper images for the categories, brands and products, and a less generic look.
 - **In the code:** the sample data reuses one placeholder image (`backend/prisma/seed.ts`). The images are data, so they can be changed from admin without a new build.
 - **Suggested fix:** the owner uploads real product photos in admin. Until then, freely licensed photos per category can be put in the sample data. Design changes are a separate task.
+
+## 16. Admin stock does not save after 0
+
+- **Reported:** after stock is reduced to 0 in admin, a new number entered later does not save.
+- **In the code (not reproduced):** the server accepts any whole number from 0 up. Which screen (Products edit or Inventory adjust) and which message appears are not known yet. Inventory "Adjust" takes a change (+ or -), not the new total.
+- **Related bug found while reading:** saving a product with variants can be rejected when the option names are not in alphabetical order (for example Size then Color). `admin/src/components/forms/ProductForm.tsx` sorts each variant's values by option name, but `backend/src/modules/products/product.service.ts` matches them by position. The sample dresses are affected.

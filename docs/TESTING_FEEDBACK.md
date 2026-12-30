@@ -34,7 +34,8 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 - **Reported:** every order goes to pending. Payment does not work right after placing it; it works only with "Retry payment".
 - **Wanted:** pay on the spot, and the order is confirmed only when payment succeeds.
 - **In the code:** the app is meant to open Razorpay straight after "Place order" (`mobile/src/screens/CheckoutScreen.tsx`).
-- **Likely cause (needs a device check):** placing the order empties the cart, and the checkout screen then redirects to the cart because it has no items. This can collide with opening the payment screen.
-- **First step:** reproduce and record what appears after "Place order" (payment page, error message, or back to cart).
+- **Seen on the phone (owner):** after "Place order" the app goes back to the cart, so the payment page is not shown.
+- **Likely cause (from the code, fits what was seen):** placing the order empties the cart, and the checkout screen then redirects to the cart because it has no items. This can collide with opening the payment screen.
+- **Suggested fix:** stop the checkout screen redirecting to the cart while an order is being placed, so payment can open.
 - **Suggested design:** keep creating the order as "payment pending" before payment (the server needs it to hold stock and to match the Razorpay payment), open payment immediately, show "Order confirmed" only after the server verifies payment, label unpaid orders "Payment pending", and cancel them automatically after a time limit (check first whether this already happens).
 - **Also check:** service bookings use the same payment screen.

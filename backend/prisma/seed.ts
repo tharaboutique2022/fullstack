@@ -2,6 +2,8 @@ import dotenv from 'dotenv';
 import bcrypt from 'bcrypt';
 import { PrismaClient } from '@prisma/client';
 import { resolveSeedAdmin } from '../src/config/seedAdmin';
+import { updateProduct } from '../src/modules/products/product.service';
+import { generateVariantCombinations } from '../src/modules/products/variant.utils';
 
 dotenv.config();
 
@@ -117,6 +119,39 @@ const CATEGORY_IMAGES: ReadonlyArray<readonly [string, string, number]> = [
   ['makeup-items', 'foundation', 27305408],
   ['skincare', 'serum', 8101534],
 ];
+
+const WOMEN_SIZES = ['S', 'M', 'L', 'XL'];
+const KIDS_SIZES = ['2-3 Y', '4-5 Y', '6-7 Y'];
+
+/** Size and colour choices for the sample dresses: [product slug, sizes, colours]. */
+const DRESS_VARIANTS: ReadonlyArray<readonly [string, string[], string[]]> = [
+  ['floral-midi-dress', WOMEN_SIZES, ['Maroon', 'Navy', 'Green']],
+  ['black-evening-gown', WOMEN_SIZES, ['Black', 'Wine', 'Navy']],
+  ['peplum-party-dress', WOMEN_SIZES, ['Beige', 'Pink', 'Lavender']],
+  ['kids-party-dress', KIDS_SIZES, ['Pink', 'White']],
+  ['purple-party-frock', KIDS_SIZES, ['Purple', 'Pink']],
+  ['sequin-birthday-frock', KIDS_SIZES, ['Purple', 'Red']],
+];
+
+/** Adds variants once, through the same service admin uses. A product that already has them is left alone. */
+async function seedDressVariants() {
+  for (const [slug, sizes, colours] of DRESS_VARIANTS) {
+    const product = await prisma.product.findUnique({ where: { slug } });
+    if (!product || product.hasVariants) continue;
+
+    const options = [
+      { name: 'Size', values: sizes.map((value) => ({ value, imageUrl: null })) },
+      { name: 'Color', values: colours.map((value) => ({ value, imageUrl: null })) },
+    ];
+    const price = Number(product.price);
+    await updateProduct(product.id, {
+      hasVariants: true,
+      price,
+      options,
+      variants: generateVariantCombinations(options, price).map((variant) => ({ ...variant, imageUrl: null, stockQuantity: 5 })),
+    });
+  }
+}
 
 async function upsertProductCategory(input: {
   name: string;
@@ -783,6 +818,7 @@ async function main(): Promise<void> {
   });
 
   await seedProductCatalog();
+  await seedDressVariants();
   await repairShopTiles();
 
   const serviceCategories = [

@@ -9,6 +9,8 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 | 2 | Deliver only to Tamil Nadu pincodes | Change | High | Open, needs owner answers |
 | 3 | Account tab keeps showing Notifications (or another page) | Bug | High | Open |
 | 4 | Order stays pending; payment only works from "Retry payment" | Bug | High | Open |
+| 5 | Order confirmation email does not arrive | Bug | High | Open, needs server logs |
+| 6 | Branded email template (logo, address) | Change | Medium | Open, needs owner details |
 
 ## 1. Cannot choose a location
 
@@ -39,3 +41,17 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 - **Suggested fix:** stop the checkout screen redirecting to the cart while an order is being placed, so payment can open.
 - **Suggested design:** keep creating the order as "payment pending" before payment (the server needs it to hold stock and to match the Razorpay payment), open payment immediately, show "Order confirmed" only after the server verifies payment, label unpaid orders "Payment pending", and cancel them automatically after a time limit (check first whether this already happens).
 - **Also check:** service bookings use the same payment screen.
+
+## 5. Order confirmation email does not arrive
+
+- **Reported:** ordering used to send a confirmation email to Gmail; on staging nothing arrives.
+- **In the code:** email goes through SMTP (`backend/src/services/email.service.ts`). Without SMTP settings nothing is sent and nothing is logged in production mode. A send failure is caught, so the order still succeeds.
+- **Possible causes (not checked):** SMTP settings missing on the server; the mail provider (Brevo) blocking the server IP, as it did for the laptop; the order never being paid because of item 4.
+- **Next step:** check the staging server settings and logs.
+
+## 6. Branded email template
+
+- **Wanted:** emails carry the Thara Boutique logo, address and contact details and look professional.
+- **In the code:** all emails are plain text (`backend/src/services/email.service.ts`).
+- **Suggested fix:** one shared HTML layout for order, booking, password reset and invoice emails, keeping the plain-text version too.
+- **Owner to answer:** logo file, business address, phone, support email, and whether to show a GSTIN.

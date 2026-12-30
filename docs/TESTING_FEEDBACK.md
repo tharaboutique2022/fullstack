@@ -19,6 +19,7 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 | 12 | Rework the whole navigation (Back button, tabs) | Bug | High | Open |
 | 13 | Push notifications do not arrive on the phone | Bug | High | Open, needs Firebase setup |
 | 14 | Admin site logs out on page refresh | Bug | High | Open |
+| 15 | App looks generic; products share the same image | Change | Medium | Open, needs real photos |
 
 ## 1. Cannot choose a location
 
@@ -112,3 +113,10 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 - **Cause (from the code):** after a reload the access token is gone, and the first call is `/api/auth/me`. `shared/src/apiClient.ts` never renews the session for paths starting `/api/auth/`, so the 401 logs the admin out although the refresh token is still valid.
 - **Suggested fix:** skip renewal only for the sign-in, refresh and logout calls, not for `/api/auth/me`, with a test.
 - **Also check:** the mobile app uses the same client, so it may be logged out when its access token expires.
+
+## 15. App looks generic, images repeat
+
+- **Reported:** the app looks cliché and products show the same image.
+- **Wanted:** different, proper images for the categories, brands and products, and a less generic look.
+- **In the code:** the sample data reuses one placeholder image (`backend/prisma/seed.ts`). The images are data, so they can be changed from admin without a new build.
+- **Suggested fix:** the owner uploads real product photos in admin. Until then, freely licensed photos per category can be put in the sample data. Design changes are a separate task.

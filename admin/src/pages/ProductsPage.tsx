@@ -35,13 +35,21 @@ export function ProductsPage() {
   const categories = categoriesQuery.data ?? [];
   const hasProductGroups = categories.some((category) => category.kind === 'leaf');
 
+  /** An error from the last save must not show on the next form. */
+  function clearSaveErrors() {
+    productMutations.create.reset();
+    productMutations.update.reset();
+  }
+
   function openCreateProduct() {
+    clearSaveErrors();
     const firstLeafId = categories.find((category) => category.kind === 'leaf')?.id ?? '';
     setProductForm({ ...emptyProductForm, categoryId: firstLeafId });
     setProductModal({ mode: 'create' });
   }
 
   function openEditProduct(product: Product) {
+    clearSaveErrors();
     setProductForm(productToFormValues(product));
     setProductModal({ mode: 'edit', product });
   }

@@ -104,6 +104,10 @@ export function formValuesToProductInput(values: ProductFormValues): ProductInpu
       values.stockQuantity === values.loadedStockQuantity
         ? undefined
         : Math.max(0, Math.floor(Number(values.stockQuantity) || 0)),
+    expectedStockQuantity:
+      values.loadedStockQuantity === undefined || values.stockQuantity === values.loadedStockQuantity
+        ? undefined
+        : Number(values.loadedStockQuantity),
     lowStockThreshold: Math.max(0, Math.floor(Number(values.lowStockThreshold) || 0)),
     isActive: values.isActive,
     // The server resolves uploaded images by id and keeps imageUrl (the cover) equal to the first one.
@@ -128,6 +132,8 @@ export function formValuesToProductInput(values: ProductFormValues): ProductInpu
       // Unchanged stock is not sent, so sales made while this form was open are kept.
       stockQuantity:
         variant.loadedStockQuantity === (variant.stockQuantity ?? 0) ? undefined : (variant.stockQuantity ?? 0),
+      expectedStockQuantity:
+        variant.loadedStockQuantity === (variant.stockQuantity ?? 0) ? undefined : variant.loadedStockQuantity,
       lowStockThreshold: variant.lowStockThreshold ?? 5,
       sku: variant.sku ?? null,
       imageUrl: variant.imageUrl ?? null,

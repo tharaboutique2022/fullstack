@@ -85,6 +85,7 @@ export function useProductMutations() {
     mutationFn: ({ id, body }: { id: string; body: Partial<ProductInput> }) =>
       catalogApi.updateProduct(id, body),
     onSuccess: () => invalidateProductCatalog(queryClient),
+    onError: () => invalidateProductCatalog(queryClient),
   });
 
   const remove = useMutation({

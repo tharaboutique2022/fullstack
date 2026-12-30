@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { authApi } from '@/api/auth';
 import { authKeys } from '@/lib/queryKeys';
+import { ApiClientError } from '@/lib/apiClient';
 import { clearToken, getToken } from '@/lib/authStorage';
 import { colors } from '@/theme/styles';
 
@@ -30,10 +31,13 @@ export function AuthBootstrap({ children }: { children: ReactNode }) {
         if (active) {
           queryClient.setQueryData(authKeys.me, user);
         }
-      } catch {
-        await clearToken();
-        if (active) {
-          queryClient.removeQueries({ queryKey: authKeys.me });
+      } catch (error) {
+        // Offline, slow or a server error: stay signed in. Only a refusal ends the session.
+        if (error instanceof ApiClientError && (error.status === 401 || error.status === 403)) {
+          await clearToken();
+          if (active) {
+            queryClient.removeQueries({ queryKey: authKeys.me });
+          }
         }
       } finally {
         if (active) {
@@ -46,6 +50,15 @@ export function AuthBootstrap({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
+  }, [queryClient]);
+
+  // Signed in but the profile could not be loaded (offline, server down): try again when the app is reopened.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      void queryClient.refetchQueries({ queryKey: authKeys.me, predicate: (query) => query.state.status === 'error' });
+    });
+    return () => subscription.remove();
   }, [queryClient]);
 
   if (!ready) {

@@ -62,6 +62,8 @@ export const productSchema = z.object({
   images: z.array(productGalleryItemSchema).max(MAX_PRODUCT_IMAGES).optional(),
   // stockStatus is derived from stockQuantity on the server (in_stock when quantity > 0).
   stockQuantity: z.coerce.number().int().min(0).optional(),
+  /** The stock the editor saw; the save is refused if it has changed since. */
+  expectedStockQuantity: z.coerce.number().int().min(0).optional(),
   lowStockThreshold: z.coerce.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
   hasVariants: z.boolean().optional(),
@@ -79,6 +81,7 @@ export const productSchema = z.object({
         optionValues: z.array(z.string().trim().min(1)).min(1),
         price: z.coerce.number().positive(),
         stockQuantity: z.coerce.number().int().min(0).optional(),
+        expectedStockQuantity: z.coerce.number().int().min(0).optional(),
         lowStockThreshold: z.coerce.number().int().min(0).optional(),
         sku: z.string().trim().optional().nullable(),
         imageUrl: optionalImageUrl,

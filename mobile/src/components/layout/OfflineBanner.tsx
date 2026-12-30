@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Network from 'expo-network';
@@ -32,7 +33,14 @@ export function OfflineBanner() {
     };
   }, [check]);
 
-  // The query library retries and refetches by itself once requests work again.
+  const queryClient = useQueryClient();
+  const wasOffline = useRef(false);
+  useEffect(() => {
+    // Back online: load again whatever failed meanwhile, the signed-in profile included.
+    if (!offline && wasOffline.current) void queryClient.invalidateQueries();
+    wasOffline.current = offline;
+  }, [offline, queryClient]);
+
   const retry = () => void check();
 
   if (!offline) return null;

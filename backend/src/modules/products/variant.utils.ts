@@ -16,6 +16,7 @@ export interface ProductVariantInput {
   optionValues: string[];
   price: number;
   stockQuantity?: number;
+  expectedStockQuantity?: number;
   lowStockThreshold?: number;
   sku?: string | null;
   imageUrl?: string | null;

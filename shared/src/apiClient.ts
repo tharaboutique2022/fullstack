@@ -38,6 +38,8 @@ export interface ApiClientLogger {
   onResponse?: (log: ApiResponseLog) => void;
 }
 
+const RENEWAL_FAILED = 'Could not reach the server to renew your session. Check your network and try again.';
+
 export interface ApiClientOptions {
   baseUrl: string;
   getToken?: () => string | null | Promise<string | null>;
@@ -62,12 +64,15 @@ export interface SessionRefresherOptions {
   /** Called when the server rejects the refresh token (revoked, expired, reused). */
   clearSession: () => void | Promise<void>;
   timeoutMs?: number;
+  /** Runs a renewal while holding a lock shared with whoever else uses the same refresh token (browser tabs). */
+  runExclusive?: (renew: () => Promise<boolean>) => Promise<boolean>;
 }
 
 /**
  * Builds the `refreshSession` callback for ApiClientOptions. Concurrent 401s share one in-flight refresh,
  * which matters because refresh tokens are single use: a second parallel call would look like token theft.
- * A network failure keeps the stored tokens (the user may just be offline); only a 401/400 clears them.
+ * Only a 401/400 clears the stored tokens and resolves false. A network or server failure throws, so the
+ * request fails without signing the user out (they may just be offline).
  */
 export function createSessionRefresher(options: SessionRefresherOptions): () => Promise<boolean> {
   let inFlight: Promise<boolean> | null = null;
@@ -89,13 +94,13 @@ export function createSessionRefresher(options: SessionRefresherOptions): () => 
         await options.clearSession();
         return false;
       }
-      if (!response.ok) return false;
+      if (!response.ok) throw new Error(RENEWAL_FAILED);
       const payload = (await response.json()) as ApiSuccessResponse<SessionTokens>;
-      if (!payload.success || !payload.data?.token || !payload.data.refreshToken) return false;
+      if (!payload.success || !payload.data?.token || !payload.data.refreshToken) throw new Error(RENEWAL_FAILED);
       await options.saveSession({ token: payload.data.token, refreshToken: payload.data.refreshToken });
       return true;
     } catch {
-      return false;
+      throw new Error(RENEWAL_FAILED);
     } finally {
       clearTimeout(timeoutId);
     }
@@ -103,7 +108,7 @@ export function createSessionRefresher(options: SessionRefresherOptions): () => 
 
   return () => {
     if (!inFlight) {
-      inFlight = run().finally(() => {
+      inFlight = (options.runExclusive ? options.runExclusive(run) : run()).finally(() => {
         inFlight = null;
       });
     }

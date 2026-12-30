@@ -87,6 +87,28 @@ describe('saving a variant product', () => {
     expect(await total()).toBe(0);
   });
 
+  it('refuses a stock edit made against a figure that has changed, and accepts a current one', async () => {
+    const { save, ids } = await setup();
+    await prisma.productVariant.update({ where: { id: ids['M / Red'] }, data: { stockQuantity: 2 } }); // a sale
+    const edit = (expectedStockQuantity: number) =>
+      save({ hasVariants: true, options, variants: [variant('S'), { ...variant('M', 8), expectedStockQuantity }] });
+
+    expect((await edit(3)).status).toBe(409);
+    expect((await prisma.productVariant.findUniqueOrThrow({ where: { id: ids['M / Red'] } })).stockQuantity).toBe(2);
+    expect((await edit(2)).status).toBe(200);
+  });
+
+  it('refuses a stale stock edit on a plain product', async () => {
+    const owner = await createUser('owner');
+    const product = await createProduct(500, { stockQuantity: 5 });
+    const res = await request(app)
+      .put(`/api/admin/products/${product.id}`)
+      .set(owner.auth)
+      .send({ stockQuantity: 9, expectedStockQuantity: 8 });
+    expect(res.status).toBe(409);
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).stockQuantity).toBe(5);
+  });
+
   it('can switch variants off after an order, and changes nothing when the input is invalid', async () => {
     const { product, save, ids } = await setup();
     await useVariant(product.id, ids['S / Red']);

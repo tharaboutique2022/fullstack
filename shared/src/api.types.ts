@@ -480,6 +480,8 @@ export interface ProductInput {
   imageUrl?: string | null;
   /** Source of truth for stock; stockStatus is derived from it on the server. */
   stockQuantity?: number;
+  /** What the editor saw; an update is refused (409) if the stock has changed since. */
+  expectedStockQuantity?: number;
   lowStockThreshold?: number;
   isActive?: boolean;
   hasVariants?: boolean;
@@ -501,6 +503,7 @@ export interface ProductVariantInput {
   optionValues: string[];
   price: number;
   stockQuantity?: number;
+  expectedStockQuantity?: number;
   lowStockThreshold?: number;
   sku?: string | null;
   imageUrl?: string | null;

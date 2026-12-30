@@ -44,6 +44,14 @@ interface ListOptions extends Partial<PaginationQuery> {
 
 type Tx = Prisma.TransactionClient;
 
+function assertStockUnchanged(current: number, next: number | undefined, expected: number | undefined, label: string) {
+  if (next !== undefined && expected !== undefined && current !== expected) {
+    throw AppError.conflict(
+      `Stock of ${label} changed to ${current} while you were editing. Close the form, open it again and re-enter it.`
+    );
+  }
+}
+
 /** A variant is identified by its option values, in option order. */
 const combinationKey = (values: string[]) => JSON.stringify(values.map((value) => value.trim()));
 
@@ -152,6 +160,9 @@ async function syncProductVariants(
       }
       return { optionValueId };
     });
+    if (current) {
+      assertStockUnchanged(current.stockQuantity, variant.stockQuantity, variant.expectedStockQuantity, variant.optionValues.join(' / '));
+    }
     // An omitted stock quantity leaves the current stock alone (orders may have changed it since the form loaded).
     const quantity = variant.stockQuantity ?? current?.stockQuantity ?? 0;
     const data = {
@@ -475,6 +486,7 @@ export async function updateProduct(id: string, data: Partial<ProductInput>) {
 
     // The total of the old variants means nothing once they are switched off, so it is never carried over.
     const stockQuantity = hasVariants ? undefined : (data.stockQuantity ?? (existing.hasVariants ? 0 : undefined));
+    assertStockUnchanged(current.quantity, stockQuantity, data.expectedStockQuantity, 'this product');
     if (stockQuantity !== undefined && stockQuantity !== current.quantity) {
       await recordStockChange(tx, {
         productId: id,

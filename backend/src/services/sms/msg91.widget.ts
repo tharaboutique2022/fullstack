@@ -37,11 +37,13 @@ export class Msg91Widget implements OtpWidgetVerifier {
     // MSG91 answers errors with HTTP 200, so only an explicit success counts.
     if (body.type !== 'success') {
       // Log the numeric code only, never the reply text.
-      logger.warn('MSG91 widget refused a token', { msg91Code: typeof body.code === 'number' ? body.code : null });
-      if (body.code === ALREADY_VERIFIED) {
+      // MSG91 sends the code as a number or a numeric string.
+      const code = Number(body.code) || null;
+      logger.warn('MSG91 widget refused a token', { msg91Code: code });
+      if (code === ALREADY_VERIFIED) {
         throw AppError.badRequest('This verification was already used. Request a new OTP.');
       }
-      if (body.code === INVALID_TOKEN) throw AppError.badRequest('Phone verification failed. Request a new OTP.');
+      if (code === INVALID_TOKEN) throw AppError.badRequest('Phone verification failed. Request a new OTP.');
       // Anything else (wrong or blocked auth key, MSG91 fault) is ours to fix: a 503 is reported, a new OTP would not help.
       throw unavailable();
     }

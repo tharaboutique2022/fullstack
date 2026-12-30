@@ -220,6 +220,7 @@ describe('MSG91 reply handling (no network)', () => {
   it.each([
     ['an invalid token', { code: 701, type: 'error', message: 'invalid access-token' }],
     ['a used token', { code: 702, type: 'error', message: 'access-token already verified' }],
+    ['a used token with the code as text', { code: '702', type: 'error', message: 'access-token already verified' }],
     ['success without a number', { type: 'success' }],
     ['an email identifier', { type: 'success', message: 'someone@example.com' }],
     ['a number outside India', { type: 'success', message: '14155550123' }],

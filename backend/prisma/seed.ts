@@ -55,6 +55,40 @@ const SERVICE_IMAGES: Record<string, string> = {
   gym: stockPhoto(33846716),
 };
 
+/** [parent slug, category slug, photo]. No brand logos: brand tiles get a neutral photo of what the brand sells. */
+const CATEGORY_IMAGES: ReadonlyArray<readonly [string, string, number]> = [
+  ['women', 'brands', 22481931],
+  ['women', 'western-wear', 3965545],
+  ['women', 'ethnic-wear', 35007881],
+  ['men', 'brands', 28919276],
+  ['men', 'shirt', 12641324],
+  ['men', 'trousers', 10133275],
+  ['men', 'ethnic-wear', 14664890],
+  ['kids', 'clothing', 5693888],
+  ['beauty', 'brands', 7290613],
+  ['beauty', 'makeup-items', 4889720],
+  ['beauty', 'skincare', 10574130],
+  ['brands', 'lakme', 2732197],
+  ['brands', 'maybelline', 15850945],
+  ['brands', 'mac', 32388555],
+  ['brands', 'adidas', 18699670],
+  ['brands', 'allen-solly', 41757841],
+  ['brands', 'peter-england', 35331038],
+  ['brands', 'armani', 6050409],
+  ['brands', 'nyx', 7256135],
+  ['brands', 'urban-decay', 15657763],
+  ['western-wear', 'dresses', 31683080],
+  ['western-wear', 'tops', 9558711],
+  ['ethnic-wear', 'kurtis', 35521738],
+  ['shirt', 'casual-shirts', 11176397],
+  ['shirt', 'formal-shirts', 8346218],
+  ['trousers', 'casual-trousers', 16230601],
+  ['clothing', 'kids-dresses', 12159459],
+  ['makeup-items', 'lipstick', 7810641],
+  ['makeup-items', 'foundation', 27305408],
+  ['skincare', 'serum', 8101534],
+];
+
 async function upsertProductCategory(input: {
   name: string;
   slug: string;
@@ -72,7 +106,7 @@ async function upsertProductCategory(input: {
     name: input.name,
     kind: input.kind,
     sortOrder: input.sortOrder ?? 0,
-    imageUrl: input.imageUrl ?? null,
+    imageUrl: input.imageUrl ?? undefined,
     isActive: true,
   };
 
@@ -287,6 +321,13 @@ async function seedProductCatalog() {
     parentId: beautySkincare.id,
     sortOrder: 1,
   });
+
+  for (const [parentSlug, slug, photo] of CATEGORY_IMAGES) {
+    await prisma.productCategory.updateMany({
+      where: { slug, parent: { slug: parentSlug }, imageUrl: null },
+      data: { imageUrl: stockPhoto(photo) },
+    });
+  }
 
   const sampleProducts = [
     {

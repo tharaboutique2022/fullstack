@@ -34,8 +34,11 @@ export function getProductListPrice(product: Product): number {
   return parsePrice(product.hasVariants ? product.priceFrom : product.price);
 }
 
-export function getProductBrand(product: Product): string {
-  return product.brand ?? product.category?.name ?? 'Thara Boutique';
+/** Brand line shown beside the product name; null for the store's own brand, which says nothing new. */
+export function getProductBrand(product: Product): string | null {
+  const brand = product.brand?.trim();
+  if (!brand || brand.toLowerCase() === 'thara boutique') return null;
+  return brand;
 }
 
 export function getCategoryImage(category: ProductCategory | ServiceCategory): string {

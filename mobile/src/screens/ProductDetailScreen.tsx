@@ -195,8 +195,10 @@ export function ProductDetailScreen() {
 
                 <View style={styles.titleRow}>
                   <View style={styles.titleCol}>
-                    <Text style={type.h2}>{getProductBrand(product)}</Text>
-                    <Text style={type.caption}>{product.name}</Text>
+                    <Text style={type.h2}>{product.name}</Text>
+                    {getProductBrand(product) ? (
+                      <Text style={type.caption}>{getProductBrand(product)}</Text>
+                    ) : null}
                   </View>
                   <Pressable
                     onPress={() =>

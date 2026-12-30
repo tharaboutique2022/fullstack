@@ -13,6 +13,7 @@ interface ProductCardProps {
 
 export const ProductCard = memo(function ProductCard({ product, onPress }: ProductCardProps) {
   const price = getProductListPrice(product);
+  const brand = getProductBrand(product);
 
   return (
     <Pressable onPress={() => onPress?.(product)} style={styles.card}>
@@ -29,12 +30,14 @@ export const ProductCard = memo(function ProductCard({ product, onPress }: Produ
           </View>
         ) : null}
       </View>
-      <Text style={styles.brand} numberOfLines={1}>
-        {getProductBrand(product)}
-      </Text>
       <Text style={styles.name} numberOfLines={2}>
         {product.name}
       </Text>
+      {brand ? (
+        <Text style={styles.brand} numberOfLines={1}>
+          {brand}
+        </Text>
+      ) : null}
       {product.ratingAverage && product.reviewCount ? (
         <RatingBadge rating={Number(product.ratingAverage.toFixed(1))} reviewCount={product.reviewCount} compact />
       ) : null}
@@ -77,6 +80,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   variantBadgeText: { fontSize: 10, fontWeight: '600', color: colors.secondary },
-  brand: { marginTop: 8, fontSize: 14, fontWeight: '700', color: colors.secondary },
-  name: { ...type.caption, color: colors.muted, minHeight: 32 },
+  name: { marginTop: 8, fontSize: 14, fontWeight: '700', color: colors.secondary },
+  brand: { ...type.caption, color: colors.muted },
 });

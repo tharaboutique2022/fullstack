@@ -17,7 +17,7 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 | 10 | Check whether WhatsApp can be integrated | To check | Low | Checked, see notes |
 | 11 | A "No internet" page or popup | Change | Medium | Fixed in code, check on a phone |
 | 12 | Rework the whole navigation (Back button, tabs) | Bug | High | Fixed in code, check on a phone |
-| 13 | Push notifications do not arrive on the phone | Bug | High | App config ready; waiting for Firebase setup by owner |
+| 13 | Push notifications do not arrive on the phone | Bug | High | Set up for staging, check on a phone |
 | 14 | Admin site logs out on page refresh | Bug | High | Fixed |
 | 15 | App looks generic; products share the same image | Change | Medium | Waiting for real photos from owner; redesign is a separate task |
 | 16 | Admin: product edit page shows an error, stock cannot be changed | Bug | High | Fixed |
@@ -111,7 +111,7 @@ Problems and changes noted while testing. Add new items at the bottom; fix them 
 - **Reported:** the notification shows inside the app, but no push notification comes to the phone.
 - **Likely cause (not confirmed):** Android push needs Firebase (FCM). The repository has no `google-services.json` and `mobile/app.config.js` does not point to one, so the app probably cannot get a push token.
 - **Suggested fix:** owner creates a Firebase project with an Android app for each package name in use (production, `.staging`, `.dev`), adds `google-services.json` to the app config, and uploads the FCM V1 service account key with `eas credentials` (never commit that key). Needs a new build. Check too that notification permission was granted.
-- **Done:** `mobile/app.config.js` uses `mobile/google-services.json` when the file exists. Still needed: the Firebase project, that file, the FCM V1 key in `eas credentials`, and a new build.
+- **Done:** `mobile/app.config.js` uses `mobile/google-services.json` when the file exists. Firebase project `thara-boutique-8490c` has the three Android apps. The staging app has its FCM V1 key in `eas credentials`, and staging build versionCode 4 includes the file. Still needed: a test on a phone, and the FCM V1 key for the production and dev apps before building them.
 
 ## 14. Admin site logs out on refresh
 

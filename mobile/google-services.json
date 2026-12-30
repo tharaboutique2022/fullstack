@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "897319958008",
+    "project_id": "thara-boutique-8490c",
+    "storage_bucket": "thara-boutique-8490c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:897319958008:android:9889092c6eac370f07120d",
+        "android_client_info": {
+          "package_name": "com.tharaboutique.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCknyJYpeuUouBnbUovAk4oR-tMpWZeuSY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:897319958008:android:1582d1652958a4cf07120d",
+        "android_client_info": {
+          "package_name": "com.tharaboutique.app.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCknyJYpeuUouBnbUovAk4oR-tMpWZeuSY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:897319958008:android:72103be91ae9009b07120d",
+        "android_client_info": {
+          "package_name": "com.tharaboutique.app.staging"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCknyJYpeuUouBnbUovAk4oR-tMpWZeuSY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

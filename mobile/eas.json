@@ -22,11 +22,12 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://REPLACE-WITH-STAGING-API-URL",
+        "EXPO_PUBLIC_API_BASE_URL": "https://staging-api.tharaboutique.store",
         "EXPO_PUBLIC_DEBUG_API": "false",
         "EXPO_PUBLIC_APP_ENV": "staging",
-        "EXPO_PUBLIC_MSG91_WIDGET_ID": "REPLACE-WITH-MSG91-WIDGET-ID",
-        "EXPO_PUBLIC_MSG91_WIDGET_TOKEN": "REPLACE-WITH-MSG91-WIDGET-TOKEN"
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_PUBLIC_MSG91_WIDGET_ID": "366c786d6173323931323232",
+        "EXPO_PUBLIC_MSG91_WIDGET_TOKEN": "603423T218o896e46b2f8071P1"
       },
       "autoIncrement": true
     },

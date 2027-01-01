@@ -1,0 +1,32 @@
+# Used by EAS instead of .gitignore, so it repeats those rules, then leaves out what the app build does not need.
+node_modules/
+dist/
+src/**/*.js
+src/**/*.d.ts
+src/**/*.js.map
+src/**/*.d.ts.map
+build/
+.env
+.env.local
+.env.*.local
+# Firebase service account keys (secret; upload with `eas credentials`)
+*firebase-adminsdk*.json
+*.log
+.DS_Store
+Thumbs.db
+coverage/
+.expo/
+.expo-shared/
+android/
+ios/
+uploads/
+
+# Local Expo bundle experiments
+.expo-bundle-test*/
+New Text Document.txt
+
+# Not part of the app
+/docs/
+/~/
+/.claude/
+*.docx
